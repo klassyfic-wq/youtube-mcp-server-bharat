@@ -1,4 +1,6 @@
 import { spawn } from "node:child_process";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
 import { mkdir, open, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -56,11 +58,10 @@ export async function createShortsPreview({ payload, allowedHosts, dataDir }) {
 
   const previewId = randomUUID();
   const outputDir = path.resolve(dataDir, "shorts", previewId);
-  await mkdir(outputDir, { recursive: true });
-  const sourcePath = path.join(outputDir, "source-video");
-  const outputPath = path.join(outputDir, "preview.mp4");
-  const subtitlesPath = subtitlesSrt ? path.join(outputDir, "captions.srt") : undefined;
-  let completed = false;
+  const workDir = await mkdtemp(path.join(tmpdir(), "yt-shorts-"));
+  const sourcePath = path.join(workDir, "source-video");
+  const outputPath = path.join(workDir, "preview.mp4");
+  const subtitlesPath = subtitlesSrt ? path.join(workDir, "captions.srt") : undefined;
   try {
     const sourceFile = await open(sourcePath, "w");
     let totalBytes = 0;
@@ -77,28 +78,24 @@ export async function createShortsPreview({ payload, allowedHosts, dataDir }) {
           }
           await sourceFile.writeFile(value);
         }
-      } finally {
-        reader.releaseLock();
-      }
-    } finally {
-      await sourceFile.close();
-    }
+      } finally { reader.releaseLock(); }
+    } finally { await sourceFile.close(); }
     if (!totalBytes) throw new Error("Source video is empty.");
     if (declaredLength > 0 && totalBytes !== declaredLength) throw new Error("Downloaded source size does not match its Content-Length.");
     if (subtitlesPath) await writeFile(subtitlesPath, subtitlesSrt, "utf8");
     const mediaDuration = Number(await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", sourcePath]));
     if (!Number.isFinite(mediaDuration) || endSeconds > mediaDuration + 0.05) throw new Error("Requested clip end is beyond the source video's duration.");
     await run("ffmpeg", buildShortsFfmpegArgs({ sourcePath, outputPath, startSeconds, endSeconds, subtitlesPath }));
-    const info = await stat(outputPath);
-    if (!info.size) throw new Error("FFmpeg returned an empty Shorts preview.");
-    completed = true;
+    const bytes = await readFile(outputPath);
+    if (!bytes.length) throw new Error("FFmpeg returned an empty Shorts preview.");
+    // FFmpeg encodes locally; write the completed MP4 once to the shared volume.
+    await mkdir(outputDir, { recursive: true });
+    const sharedOutput = path.join(outputDir, "preview.mp4");
+    await writeFile(sharedOutput, bytes);
+    const info = await stat(sharedOutput);
     return { previewId, status: "preview_ready", durationSeconds: Number((endSeconds - startSeconds).toFixed(3)), byteLength: info.size, aspectRatio: "9:16", audio: "source audio retained; caller must confirm audio rights", published: false };
   } finally {
-    await Promise.all([
-      rm(sourcePath, { force: true }),
-      subtitlesPath ? rm(subtitlesPath, { force: true }) : Promise.resolve(),
-      completed ? Promise.resolve() : rm(outputDir, { recursive: true, force: true }),
-    ]);
+    await rm(workDir, { recursive: true, force: true });
   }
 }
 export async function readShortsPreview({ previewId, dataDir }) {
