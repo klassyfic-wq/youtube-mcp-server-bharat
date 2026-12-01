@@ -11,6 +11,14 @@ on:
           - "no"
           - "yes"
         default: "no"
+      run_mode:
+        description: "Full deploy updates infrastructure; E2E-only tests the already deployed renderer."
+        required: true
+        type: choice
+        options:
+          - "full_deploy"
+          - "e2e_only"
+        default: "full_deploy"
 
 permissions:
   contents: read
@@ -66,6 +74,7 @@ jobs:
           project_id: ${{ env.PROJECT_ID }}
 
       - name: Bootstrap Terraform state bucket
+        if: ${{ inputs.run_mode == 'full_deploy' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -79,9 +88,11 @@ jobs:
           gcloud storage buckets update "gs://$TF_STATE_BUCKET" --versioning
 
       - name: Set up Terraform
+        if: ${{ inputs.run_mode == 'full_deploy' }}
         uses: hashicorp/setup-terraform@v3
 
       - name: Initialize remote Terraform state
+        if: ${{ inputs.run_mode == 'full_deploy' }}
         working-directory: infra/gcp
         run: |
           terraform init -input=false \
@@ -89,6 +100,7 @@ jobs:
             -backend-config="prefix=klassyfic/media-pipeline"
 
       - name: Bootstrap GCP resources
+        if: ${{ inputs.run_mode == 'full_deploy' }}
         working-directory: infra/gcp
         run: |
           terraform apply -input=false -auto-approve \
@@ -106,6 +118,7 @@ jobs:
             -var="renderer_image=placeholder"
 
       - name: Create renderer shared secret version if absent
+        if: ${{ inputs.run_mode == 'full_deploy' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -123,6 +136,7 @@ jobs:
           fi
 
       - name: Build and push renderer image
+        if: ${{ inputs.run_mode == 'full_deploy' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -165,6 +179,7 @@ jobs:
           fi
 
       - name: Apply complete GCP infrastructure
+        if: ${{ inputs.run_mode == 'full_deploy' }}
         working-directory: infra/gcp
         run: |
           set -euo pipefail
@@ -185,11 +200,13 @@ jobs:
             -var="renderer_image=$IMAGE"
 
       - name: Set up Node.js for Worker secret sync
+        if: ${{ inputs.run_mode == 'full_deploy' }}
         uses: actions/setup-node@v4
         with:
           node-version: 22
 
       - name: Sync renderer shared secret to Cloudflare Worker
+        if: ${{ inputs.run_mode == 'full_deploy' }}
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -211,6 +228,7 @@ jobs:
           npx wrangler secret put TTS_API_KEY --name youtube-mcp-server-bharat < "$secret_file"
 
       - name: Smoke test renderer health, Marathi TTS, and Vertex image generation
+        if: ${{ inputs.run_mode == 'full_deploy' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -347,6 +365,7 @@ jobs:
           fi
 
       - name: Report deployment outputs
+        if: ${{ inputs.run_mode == 'full_deploy' }}
         working-directory: infra/gcp
         run: |
           echo "Renderer URL:"
