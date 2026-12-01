@@ -86,6 +86,7 @@ sign_url() {
   gcloud storage sign-url "gs://$MEDIA_BUCKET/$object" \
     --duration=20m \
     --region="$REGION" \
+    --path-style-url \
     --impersonate-service-account="$SIGNER_SERVICE_ACCOUNT" \
     --format='value(signed_url)'
 }
