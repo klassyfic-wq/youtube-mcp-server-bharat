@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { encodeRenderManifest, decodeRenderManifest } from "./render-job-manifest.mjs";
+import { reconcileCloudRunResult } from "./cloud-run-reconcile.mjs";
 
 const PORT = Number(process.env.PORT || 8787);
 const SECRET = process.env.RENDERER_SHARED_SECRET;
@@ -57,35 +58,16 @@ async function dispatchCloudRunJob(jobId, manifest) {
 async function reconcileCloudRunExecution(jobId, record) {
   if (!CLOUD_RUN_JOBS_MODE || !record.executionName || !["queued", "rendering"].includes(record.status)) return record;
   const token = await googleAccessToken();
-  const endpoint = `https://run.googleapis.com/v2/${record.executionName.split("/").map(encodeURIComponent).join("/")}`;
-  const response = await fetch(endpoint, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(5000) });
-  if (!response.ok) throw new Error(`Cloud Run execution lookup failed: HTTP ${response.status}`);
+  const endpoint = "https://run.googleapis.com/v2/" + record.executionName.split("/").map(encodeURIComponent).join("/");
+  const response = await fetch(endpoint, { headers: { authorization: "Bearer " + token }, signal: AbortSignal.timeout(5000) });
+  if (!response.ok) throw new Error("Cloud Run execution lookup failed: HTTP " + response.status);
   const execution = await response.json();
-  const conditions = Array.isArray(execution.conditions) ? execution.conditions : [];
-  const completedCondition = conditions.find(condition => condition.type === "Completed");
-  const terminal = Boolean(execution.completionTime) ||
-    ["CONDITION_SUCCEEDED", "CONDITION_FAILED"].includes(completedCondition?.state);
-  if (!terminal) return record;
-  const succeeded = completedCondition?.state === "CONDITION_SUCCEEDED";
-  const conditionDetails = conditions
-    .filter(condition => condition.message || condition.reason)
-    .map(condition => ({ type: condition.type, state: condition.state, reason: condition.reason || null, message: condition.message || null }));
-  const next = {
-    ...record,
-    status: "failed",
-    // The worker writes its precise render error before exiting non-zero.
-    // Preserve it instead of replacing it with a generic execution message.
-    error: record.status === "failed" && record.error
-      ? record.error
-      : succeeded
-        ? "Cloud Run execution succeeded but no preview result was persisted; verify shared-volume consistency."
-        : "Cloud Run execution failed or was cancelled before a preview result was persisted.",
-    executionState: succeeded ? "succeeded" : "failed",
-    executionConditions: conditionDetails,
-    updatedAt: new Date().toISOString()
-  };
-  await persistJob(jobId, next);
-  return next;
+  const result = reconcileCloudRunResult(record, execution);
+  // A successful execution can finish before its GCSFuse-written status file
+  // becomes visible to the long-lived renderer service service mount. Never
+  // write the stale service-side record over the worker's preview_ready record.
+  if (result.persist) await persistJob(jobId, result.record);
+  return result.record;
 }
 async function withJobLock(jobId, operation) {
   const previous = jobLocks.get(jobId) || Promise.resolve();

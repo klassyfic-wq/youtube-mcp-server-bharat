@@ -40,19 +40,19 @@ test("dispatch response merges execution metadata without overwriting worker pro
   assert.match(source, /\{ \.\.\.latest, executionName, updatedAt:/);
 });
 
-test("Cloud Run status polling reconciles terminal executions missing a worker result", async () => {
+test("Cloud Run status polling delegates terminal execution reconciliation to the tested helper", async () => {
   const source = await readFile("renderer/server.mjs", "utf8");
   assert.match(source, /async function reconcileCloudRunExecution/);
-  assert.match(source, /execution\.completionTime/);
-  assert.match(source, /no preview result was persisted/);
+  assert.match(source, /reconcileCloudRunResult\(record, execution\)/);
+  assert.match(source, /if \(result\.persist\) await persistJob\(jobId, result\.record\)/);
   assert.match(source, /reconcileCloudRunExecution\(statusMatch\[1\], record\)/);
 });
 
-test("Cloud Run reconciliation uses v2 Completed condition terminal states", async () => {
-  const source = await readFile("renderer/server.mjs", "utf8");
+test("Cloud Run v2 terminal conditions are covered by reconciliation helper tests", async () => {
+  const source = await readFile("renderer/cloud-run-reconcile.mjs", "utf8");
+  assert.match(source, /condition\.type === "Completed"/);
   assert.match(source, /CONDITION_SUCCEEDED/);
   assert.match(source, /CONDITION_FAILED/);
-  assert.match(source, /condition\.type === "Completed"/);
 });
 
 test("job reads refresh from shared storage instead of trusting a process cache", async () => {
