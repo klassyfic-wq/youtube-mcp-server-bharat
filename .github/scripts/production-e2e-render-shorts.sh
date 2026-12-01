@@ -164,7 +164,12 @@ for attempt in $(seq 1 90); do
 done
 if [[ "$ready" != "1" ]]; then
   cat "$TMP_DIR/render-status.json"
-  echo "::error::Timed out waiting for production synthetic render."
+  EXECUTION_STATE="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("executionState","unknown"))' "$TMP_DIR/render-status.json")"
+  if [[ "$EXECUTION_STATE" == "succeeded" ]]; then
+    echo "::error::Cloud Run execution succeeded, but preview_ready is still not visible from the renderer service mount after 7.5 minutes. The renderer no longer overwrites the worker result; inspect GCSFuse visibility and Cloud Run job logs."
+  else
+    echo "::error::Timed out waiting for production synthetic render."
+  fi
   exit 1
 fi
 
