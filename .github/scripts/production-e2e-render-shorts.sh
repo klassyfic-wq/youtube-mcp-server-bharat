@@ -196,18 +196,7 @@ gcloud storage cp "$OUT_DIR/production-render.mp4" "gs://$MEDIA_BUCKET/$RUN_PREF
 SOURCE_URL="$(sign_url "$RUN_PREFIX/shorts-source.mp4")"
 export SOURCE_URL
 SHORTS_END="$(python3 -c 'import json,sys; print(min(4.0, float(json.load(open(sys.argv[1]))["format"]["duration"])-0.1))' "$OUT_DIR/render-probe.json")"
-python3 - "$TMP_DIR/shorts-request.json" "$SOURCE_URL" "$SHORTS_END" <<'PY'
-import json, sys
-end = float(sys.argv[3])
-assert end > 1.0, f"Synthetic render is too short for a Shorts preview: {end}"
-total_ms = int(round(end * 1000))
-seconds, millis = divmod(total_ms, 1000)
-payload = {
-    "sourceVideoUrl": sys.argv[2], "startSeconds": 0, "endSeconds": end,
-    "subtitlesSrt": f"1\\n00:00:00,000 --> 00:00:{seconds:02d},{millis:03d}\\nनमस्कार! चला, शिकूया!\\n"
-}
-json.dump(payload, open(sys.argv[1], "w", encoding="utf-8"), ensure_ascii=False)
-PY
+python3 .github/scripts/build-shorts-request.py "$TMP_DIR/shorts-request.json" "$SOURCE_URL" "$SHORTS_END"
 curl --config "$TMP_DIR/curl.conf" --fail-with-body --silent --show-error \
   -H 'Content-Type: application/json' --data-binary @"$TMP_DIR/shorts-request.json" \
   "$RENDERER_URL/v1/shorts/preview" -o "$TMP_DIR/shorts-response.json"
