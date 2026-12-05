@@ -94,6 +94,66 @@ async function analyzeTranscript(env: ShortsEnv, input: {
 
 export function registerYoutubeShortsDiscoveryTools(server: McpServer, env: ShortsEnv) {
   server.registerTool(
+    "revalidate_creative_commons_video",
+    {
+      description: "Independently revalidate a YouTube video's current public status and Creative Commons license metadata without requiring a transcript. This is metadata verification only, not legal clearance or permission to reuse third-party material.",
+      inputSchema: {
+        videoId: z.string().trim().regex(/^[A-Za-z0-9_-]{11}$/).describe("11-character YouTube video ID."),
+      },
+    },
+    async ({ videoId }) => {
+      try {
+        if (!env.YOUTUBE_API_KEY) throw new Error("YOUTUBE_API_KEY (YouTube Data API key) is not configured. No API request was made.");
+        const url = new URL("https://www.googleapis.com/youtube/v3/videos");
+        url.search = new URLSearchParams({
+          part: "snippet,contentDetails,status",
+          id: videoId,
+          key: env.YOUTUBE_API_KEY,
+        }).toString();
+        const details = await youtubeApi<{ items?: Array<{
+          id: string;
+          snippet?: { title?: string; channelTitle?: string; publishedAt?: string };
+          contentDetails?: { duration?: string };
+          status?: { privacyStatus?: string; license?: "youtube" | "creativeCommon"; embeddable?: boolean };
+        }> }>(url);
+        const video = details.items?.find(item => item.id === videoId);
+        if (!video) {
+          return result({
+            videoId,
+            verified: false,
+            public: false,
+            licenseMetadata: "unavailable",
+            decision: "reject",
+            reason: "Video was not found or is unavailable through YouTube Data API.",
+          });
+        }
+        const isPublic = video.status?.privacyStatus === "public";
+        const isCreativeCommon = video.status?.license === "creativeCommon";
+        const durationSeconds = parseYoutubeDuration(video.contentDetails?.duration ?? "");
+        const verified = isPublic && isCreativeCommon && durationSeconds > 0;
+        return result({
+          videoId,
+          videoUrl: `https://www.youtube.com/watch?v=${videoId}`,
+          title: video.snippet?.title ?? "",
+          channelTitle: video.snippet?.channelTitle ?? "",
+          publishedAt: video.snippet?.publishedAt ?? null,
+          public: isPublic,
+          licenseMetadata: video.status?.license ?? "unavailable",
+          duration: video.contentDetails?.duration ?? null,
+          durationSeconds,
+          embeddable: video.status?.embeddable ?? false,
+          verified,
+          decision: verified ? "metadata_verified_continue_to_rights_review" : "reject",
+          rightsStatus: "not_assessed",
+          note: "This confirms only current YouTube public-status and license metadata. It does not establish ownership or clear music, animation, characters, footage, or other third-party rights. No transcript or captions were fetched; no media was downloaded, rendered, or published.",
+        });
+      } catch (error) {
+        return failure(error);
+      }
+    },
+  );
+
+  server.registerTool(
     "search_public_youtube_videos",
     {
       description: "Search public YouTube videos for a user-specified topic, sorted by view count. Defaults to Creative Commons licence metadata. A Creative Commons label is only a discovery signal, not proof that every visual/audio element is cleared for reuse; rights must be reviewed before editing or publishing. This tool does not download video files.",
