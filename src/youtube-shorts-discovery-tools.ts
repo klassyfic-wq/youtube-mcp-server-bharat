@@ -28,6 +28,13 @@ function transcriptTimestamps(transcript: string): number[] {
   return timestamps;
 }
 
+
+function parseYoutubeDuration(value: string): number {
+  const match = value.match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/);
+  if (!match) throw new Error("YouTube returned an unsupported video duration.");
+  return Number(match[1] ?? 0) * 3600 + Number(match[2] ?? 0) * 60 + Number(match[3] ?? 0);
+}
+
 function result(value: unknown) {
   return { content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }] };
 }
@@ -201,4 +208,56 @@ export function registerYoutubeShortsDiscoveryTools(server: McpServer, env: Shor
       }
     },
   );
+
+  server.registerTool(
+    "analyze_creative_commons_video_for_shorts",
+    {
+      description: "Re-check that a selected YouTube video is public and marked Creative Commons, then analyze a user-supplied timestamped transcript for Shorts moments in one call. Does not download the video or captions, and CC metadata is not legal clearance; the separate rights attestation and authorized-source preview gate still apply.",
+      inputSchema: {
+        videoId: z.string().regex(/^[A-Za-z0-9_-]{11}$/),
+        transcript: z.string().trim().min(100).max(40000).describe("Timestamped transcript supplied by the user or obtained from a source they are authorized to access."),
+      },
+    },
+    async ({ videoId, transcript }) => {
+      try {
+        if (!env.YOUTUBE_API_KEY) throw new Error("YouTube Data API key is not configured. No API request was made.");
+        const url = new URL("https://www.googleapis.com/youtube/v3/videos");
+        url.search = new URLSearchParams({ part: "snippet,contentDetails,status", id: videoId, key: env.YOUTUBE_API_KEY }).toString();
+        const details = await youtubeApi<{ items?: Array<{
+          id: string;
+          snippet?: { title?: string; channelTitle?: string };
+          contentDetails?: { duration?: string };
+          status?: { privacyStatus?: string; license?: "youtube" | "creativeCommon" };
+        }> }>(url);
+        const video = details.items?.[0];
+        if (!video || video.id !== videoId) throw new Error("YouTube video was not found or is unavailable.");
+        if (video.status?.privacyStatus !== "public") throw new Error("Selected YouTube video is not public; no transcript analysis was performed.");
+        if (video.status?.license !== "creativeCommon") throw new Error("Selected video is not currently marked Creative Commons by YouTube; no transcript analysis was performed.");
+        const durationSeconds = parseYoutubeDuration(video.contentDetails?.duration ?? "");
+        if (durationSeconds < 1) throw new Error("YouTube returned an invalid video duration.");
+        const { analysis, aiProvider } = await analyzeTranscript(env, {
+          videoTitle: video.snippet?.title ?? videoId,
+          videoDurationSeconds: durationSeconds,
+          transcript,
+        });
+        return result({
+          videoId,
+          videoUrl: `https://www.youtube.com/watch?v=${videoId}`,
+          title: video.snippet?.title ?? "",
+          channelTitle: video.snippet?.channelTitle ?? "",
+          licenseMetadata: "creativeCommon",
+          videoDurationSeconds: durationSeconds,
+          aiProvider,
+          clipCount: analysis.clips.length,
+          clips: analysis.clips,
+          rightsStatus: "not_assessed",
+          nextAction: "Review each clip for context, verify all music and visual rights, prepare an attribution plan, and provide an authorized source media file before calling evaluate_short_source_rights and render_authorized_shorts_preview.",
+          note: "This tool verifies public/Creative Commons metadata and analyzes only the supplied transcript. It does not fetch captions, download media, bypass YouTube access controls, or publish anything. Creative Commons metadata alone is not legal clearance.",
+        });
+      } catch (error) {
+        return failure(error);
+      }
+    },
+  );
+
 }
