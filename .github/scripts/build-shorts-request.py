@@ -13,7 +13,7 @@ payload = {
     "sourceVideoUrl": source_url,
     "startSeconds": 0,
     "endSeconds": end,
-    "subtitlesSrt": f"1\n00:00:00,000 --> 00:00:{seconds:02d},{millis:03d}\nनमस्कार! चला, शिकूया!\n",
+    "subtitlesSrt": f"1\n00:00:00,000 --> 00:00:{seconds:02d},{millis:03d}\nनमस्कार! आपल्या चॅनेलमध्ये स्वागत आहे.\n",
 }
 with open(output_path, "w", encoding="utf-8") as output:
     json.dump(payload, output, ensure_ascii=False)
