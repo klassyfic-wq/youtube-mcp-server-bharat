@@ -43,9 +43,9 @@ test("AI script and scene planner persist validated artifacts and advance the jo
   const server = fakeServer();
   const env = {
     OAUTH_KV: kv,
-    AI_API_URL: "https://ai.example.test/v1/chat/completions",
-    AI_API_KEY: "test-key",
-    AI_MODEL: "test-model",
+    AI_FREE_API_URL: "https://ai.example.test/v1/chat/completions",
+    AI_FREE_API_KEY: "test-key",
+    AI_FREE_MODEL: "test-model",
   };
   registerVideoWorkflowTools(server, { userId: "planner-user", name: "Test", email: "test@example.com", accessToken: "" }, env);
   registerAiVideoPlanningTools(server, { userId: "planner-user", name: "Test", email: "test@example.com", accessToken: "" }, env);
@@ -108,7 +108,7 @@ test("AI planning fails clearly when no provider is configured and does not muta
   const job = await createJob(server);
   const result = await server.handlers.get("generate_video_script")({ jobId: job.jobId });
   assert.equal(result.isError, true);
-  assert.match(result.content[0].text, /AI provider is not configured/);
+  assert.match(result.content[0].text, /No free AI provider is configured/);
   const storedJob = JSON.parse(kv.values.get(`youtube:video-job:no-provider-user:${job.jobId}`));
   assert.equal(storedJob.stage, "brief");
   assert.equal(kv.values.has(`youtube:video-script:no-provider-user:${job.jobId}`), false);
@@ -120,9 +120,9 @@ test("scene planner rejects a duration mismatch without persisting scenes", asyn
   const server = fakeServer();
   const env = {
     OAUTH_KV: kv,
-    AI_API_URL: "https://ai.example.test/v1/chat/completions",
-    AI_API_KEY: "test-key",
-    AI_MODEL: "test-model",
+    AI_FREE_API_URL: "https://ai.example.test/v1/chat/completions",
+    AI_FREE_API_KEY: "test-key",
+    AI_FREE_MODEL: "test-model",
   };
   const auth = { userId: "duration-user", name: "Test", email: "test@example.com", accessToken: "" };
   registerVideoWorkflowTools(server, auth, env);
