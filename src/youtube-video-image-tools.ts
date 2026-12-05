@@ -104,10 +104,15 @@ export function registerVideoImageTools(server: McpServer, authProps: Props | un
       const track = manifest.voiceoverTracks.find(item => item.sceneNumber === sceneNumber);
       if (!track?.visualRequest?.prompt) throw new Error("Scene visual request does not exist in the media manifest.");
       const provider = configuredEndpoint(env);
+      // Keep generated artwork text-free. Marathi titles and subtitles are rendered separately with the configured Devanagari font, avoiding image-model spelling errors.
+      const visualPrompt = [
+        promptOverride ?? track.visualRequest.prompt,
+        "Create cinematic, high-quality visual artwork only. Do not render any text, letters, words, numbers, captions, subtitles, logos, watermarks, labels, signs, or typography. Avoid writing and pseudo-text even in the background. Keep the main subject clear, composition uncluttered, and lighting polished. All on-screen Marathi text will be added later as a separate, accurately typeset subtitle layer."
+      ].join("\\n\\n");
       const providerResponse = await fetch(provider.endpoint, {
         method: "POST",
         headers: { Authorization: `Bearer ${provider.apiKey}`, "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ model: provider.model, prompt: promptOverride ?? track.visualRequest.prompt, n: 1, size: track.visualRequest.aspectRatio === "9:16" ? "1024x1792" : track.visualRequest.aspectRatio === "1:1" ? "1024x1024" : "1792x1024", response_format: "b64_json" }),
+        body: JSON.stringify({ model: provider.model, prompt: visualPrompt, n: 1, size: track.visualRequest.aspectRatio === "9:16" ? "1024x1792" : track.visualRequest.aspectRatio === "1:1" ? "1024x1024" : "1792x1024", response_format: "b64_json" }),
         signal: AbortSignal.timeout(120_000),
       });
       if (!providerResponse.ok) {
