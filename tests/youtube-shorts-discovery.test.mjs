@@ -62,16 +62,16 @@ test("transcript analyzer validates returned clip bounds and requires an AI prov
     transcript: "[00:00:05] A timestamped transcript with enough content to analyze. ".repeat(2) + "[00:00:20] The next sentence provides another valid timestamp and enough context.",
   });
   assert.equal(missing.isError, true);
-  assert.match(missing.content[0].text, /AI provider is not configured/);
+  assert.match(missing.content[0].text, /No free AI provider is configured/);
 });
 
  
 test("transcript analysis returns validated best moments and timing metadata", async () => {
   const server = fakeServer();
   registerYoutubeShortsDiscoveryTools(server, {
-    AI_API_URL: "https://ai.example.test/v1/chat/completions",
-    AI_API_KEY: "test-ai-key",
-    AI_MODEL: "test-model",
+    AI_FREE_API_URL: "https://ai.example.test/v1/chat/completions",
+    AI_FREE_API_KEY: "test-ai-key",
+    AI_FREE_MODEL: "test-model",
   });
   const originalFetch = globalThis.fetch;
   let request;
@@ -111,9 +111,9 @@ test("transcript analysis returns validated best moments and timing metadata", a
 test("transcript analysis rejects missing, unordered, and out-of-range timestamps before AI call", async () => {
   const server = fakeServer();
   registerYoutubeShortsDiscoveryTools(server, {
-    AI_API_URL: "https://ai.example.test/v1/chat/completions",
-    AI_API_KEY: "test-ai-key",
-    AI_MODEL: "test-model",
+    AI_FREE_API_URL: "https://ai.example.test/v1/chat/completions",
+    AI_FREE_API_KEY: "test-ai-key",
+    AI_FREE_MODEL: "test-model",
   });
   const originalFetch = globalThis.fetch;
   let calls = 0;
@@ -142,9 +142,9 @@ test("transcript analysis rejects missing, unordered, and out-of-range timestamp
 test("transcript analyzer rejects AI-selected clips outside source duration", async () => {
   const server = fakeServer();
   registerYoutubeShortsDiscoveryTools(server, {
-    AI_API_URL: "https://ai.example.test/v1/chat/completions",
-    AI_API_KEY: "test-ai-key",
-    AI_MODEL: "test-model",
+    AI_FREE_API_URL: "https://ai.example.test/v1/chat/completions",
+    AI_FREE_API_KEY: "test-ai-key",
+    AI_FREE_MODEL: "test-model",
   });
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => Response.json({
