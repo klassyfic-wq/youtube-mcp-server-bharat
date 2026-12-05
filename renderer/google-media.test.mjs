@@ -53,6 +53,24 @@ test("Cloud TTS adapter requests Marathi Chirp 3 HD MP3 and returns audio bytes"
   assert.deepEqual(audio, Buffer.from([0x49,0x44,0x33,1,2,3]));
 });
 
-test("Cloud TTS adapter refuses non-Marathi voice IDs", async () => {
-  await assert.rejects(() => synthesizeCloudSpeech({ projectId: "p", text: "hello", voiceName: "en-US-Chirp3-HD-Achird", accessToken: "t" }), /Only configured Marathi/);
+test("Cloud TTS adapter supports per-job English and Hindi voices", async () => {
+  for (const [voiceName, languageCode, text] of [
+    ["en-US-Chirp3-HD-Achird", "en-US", "Hello!"],
+    ["hi-IN-Chirp3-HD-Kore", "hi-IN", "नमस्ते!"],
+  ]) {
+    let request;
+    await synthesizeCloudSpeech({
+      projectId: "p", text, voiceName, accessToken: "t",
+      fetchImpl: async (_url, init) => {
+        request = JSON.parse(init.body);
+        return new Response(JSON.stringify({ audioContent: Buffer.from([1, 2, 3]).toString("base64") }), { status: 200 });
+      },
+    });
+    assert.equal(request.voice.name, voiceName);
+    assert.equal(request.voice.languageCode, languageCode);
+  }
+});
+
+test("Cloud TTS adapter rejects malformed or unsupported voice IDs", async () => {
+  await assert.rejects(() => synthesizeCloudSpeech({ projectId: "p", text: "hello", voiceName: "not-a-voice", accessToken: "t" }), /supported Google Cloud TTS voice ID/);
 });
