@@ -224,11 +224,17 @@ PY
 
 cp "$TMP_DIR/render-status.json" "$OUT_DIR/render-status.json"
 cp "$TMP_DIR/shorts-response.json" "$OUT_DIR/shorts-response.json"
+if [[ "$IMAGE_SOURCE" == "synthetic-fallback" ]]; then
+  IMAGE_DESCRIPTION="Both videos used deterministic synthetic test frames and Marathi TTS."
+else
+  IMAGE_DESCRIPTION="Both videos reused a validated Vertex AI scene image and Marathi TTS."
+fi
 cat > "$OUT_DIR/README.txt" <<EOF
 Production synthetic E2E run: ${GITHUB_RUN_ID:-manual}-${GITHUB_RUN_ATTEMPT:-1}
 Render job ID: $JOB_ID
 Shorts preview ID: $SHORTS_ID
-Both videos were generated only from original Vertex AI scenes and Marathi TTS.
+Image source: $IMAGE_SOURCE
+$IMAGE_DESCRIPTION
 No third-party or YouTube source media was used. Nothing was uploaded or published to YouTube.
 EOF
 printf 'Production renderer E2E passed. Render job=%s Shorts preview=%s\n' "$JOB_ID" "$SHORTS_ID"
