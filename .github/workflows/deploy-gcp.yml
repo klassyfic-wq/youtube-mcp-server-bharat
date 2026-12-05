@@ -334,6 +334,10 @@ jobs:
           RENDERER_URL="$(gcloud run services describe klassyfic-video-renderer --region="$REGION" --project="$PROJECT_ID" --format='value(status.url)')"
           test -n "$RENDERER_URL"
           export RENDERER_URL
+          # E2E-only deliberately skips the paid Vertex smoke test, so use deterministic local test frames.
+          if [[ "${{ inputs.run_mode }}" == "e2e_only" ]]; then
+            export E2E_USE_SYNTHETIC_IMAGES=true
+          fi
           bash .github/scripts/production-e2e-render-shorts.sh
 
       - name: Upload production E2E preview videos and diagnostics
