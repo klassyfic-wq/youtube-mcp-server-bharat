@@ -92,6 +92,8 @@ test("AI script and scene planner persist validated artifacts and advance the jo
     assert.match(storedJob.artifacts.script, /^kv:\/\//);
     assert.match(storedJob.artifacts.scenes, /^kv:\/\//);
     assert.equal(call, 2);
+    assert.match(requests[1].messages[0].content, /Write all narration and on-screen text in the requested language/);
+    assert.doesNotMatch(requests[1].messages[0].content, /Marathi/);
     assert.match(requests[1].messages[0].content, /Never ask the image model to render words/);
     assert.match(requests[1].messages[0].content, /camera framing or angle/);
   } finally {
