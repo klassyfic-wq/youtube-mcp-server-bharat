@@ -27,6 +27,14 @@ Build two independent MCP workflows for Claude in the existing production archit
 - AI video generation providers may be paid-only. Keep a provider adapter and use a low-cost paid fallback only when explicitly configured, with per-job duration/scene caps and a hard spend ceiling. If the ceiling is absent or exceeded, fail closed or use the clearly labeled non-AI fallback.
 - Do not silently switch from a free provider to a paid provider.
 
+### Implemented provider adapter (PR #60)
+
+- `generate_video_script`, `plan_video_scenes`, and `analyze_transcript_for_shorts` share `src/ai-provider.ts`.
+- Configure the free-tier OpenAI-compatible endpoint with `AI_FREE_API_URL`, `AI_FREE_API_KEY`, and `AI_FREE_MODEL`.
+- Paid fallback remains off unless `AI_PAID_FALLBACK_ENABLED=true`; it also requires `AI_PAID_API_URL`, `AI_PAID_API_KEY`, `AI_PAID_MODEL`, `AI_PAID_INPUT_USD_PER_1M`, `AI_PAID_OUTPUT_USD_PER_1M`, and `AI_PAID_MAX_REQUEST_USD`.
+- The adapter estimates a conservative upper bound from UTF-8 input bytes plus the full configured output-token allowance. It blocks a paid call if pricing metadata is missing or the request exceeds the hard USD cap.
+- Tool responses identify the selected tier/model and estimated maximum request cost. This does not enable any provider credentials or paid usage by itself.
+
 ## Security and rights constraints
 
 - Never download YouTube media through unofficial scraping/downloading paths.
