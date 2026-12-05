@@ -174,8 +174,6 @@ if [[ "$ready" != "1" ]]; then
 fi
 
 curl --config "$TMP_DIR/curl.conf" --fail-with-body --silent --show-error \
-
-
   "$RENDERER_URL/preview/$JOB_ID" -o "$OUT_DIR/production-render.mp4"
 python3 - "$TMP_DIR/render-status.json" <<'PY'
 import json, sys
@@ -254,6 +252,7 @@ Render job ID: $JOB_ID
 Shorts preview ID: $SHORTS_ID
 Image source: $IMAGE_SOURCE
 $IMAGE_DESCRIPTION
+One AI-generated 720p image-to-video scene was rendered; the remaining scene used the existing FFmpeg motion fallback.
 Shorts used a separate clean synthetic source so the Shorts subtitle track is rendered exactly once.
 No third-party or YouTube source media was used. Nothing was uploaded or published to YouTube.
 EOF
