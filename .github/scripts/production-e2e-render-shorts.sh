@@ -191,11 +191,20 @@ assert float(data["format"]["duration"]) > 2, data
 print("Production MP4 playback/decode, 1920x1080 video and audio: PASS")
 PY
 
-# Reuse the synthetic rendered MP4 as the authorized test source for the Shorts route.
-gcloud storage cp "$OUT_DIR/production-render.mp4" "gs://$MEDIA_BUCKET/$RUN_PREFIX/shorts-source.mp4" --quiet
+# Build a clean authorized synthetic source for Shorts. The production render
+# already has burned-in scene captions, so reusing it would overlay a second SRT
+# track and create duplicate/clipped Marathi subtitles in the vertical preview.
+SHORTS_END="$(python3 -c 'import subprocess,sys; d=float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",sys.argv[1]],text=True)); print(min(4.0,d-0.1))' "$TMP_DIR/scene-1.mp3")"
+ffmpeg -hide_banner -v error -y \
+  -loop 1 -framerate 30 -i "$TMP_DIR/scene-1.png" \
+  -i "$TMP_DIR/scene-1.mp3" -t "$SHORTS_END" \
+  -vf "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2" \
+  -c:v libx264 -preset veryfast -pix_fmt yuv420p -c:a aac -b:a 160k -shortest \
+  "$OUT_DIR/shorts-source.mp4"
+ffmpeg -hide_banner -v error -i "$OUT_DIR/shorts-source.mp4" -f null -
+gcloud storage cp "$OUT_DIR/shorts-source.mp4" "gs://$MEDIA_BUCKET/$RUN_PREFIX/shorts-source.mp4" --quiet
 SOURCE_URL="$(sign_url "$RUN_PREFIX/shorts-source.mp4")"
 export SOURCE_URL
-SHORTS_END="$(python3 -c 'import json,sys; print(min(4.0, float(json.load(open(sys.argv[1]))["format"]["duration"])-0.1))' "$OUT_DIR/render-probe.json")"
 python3 .github/scripts/build-shorts-request.py "$TMP_DIR/shorts-request.json" "$SOURCE_URL" "$SHORTS_END"
 curl --config "$TMP_DIR/curl.conf" --fail-with-body --silent --show-error \
   -H 'Content-Type: application/json' --data-binary @"$TMP_DIR/shorts-request.json" \
@@ -235,6 +244,7 @@ Render job ID: $JOB_ID
 Shorts preview ID: $SHORTS_ID
 Image source: $IMAGE_SOURCE
 $IMAGE_DESCRIPTION
+Shorts used a separate clean synthetic source so the Shorts subtitle track is rendered exactly once.
 No third-party or YouTube source media was used. Nothing was uploaded or published to YouTube.
 EOF
 printf 'Production renderer E2E passed. Render job=%s Shorts preview=%s\n' "$JOB_ID" "$SHORTS_ID"
