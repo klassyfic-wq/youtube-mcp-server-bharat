@@ -108,7 +108,7 @@ export function registerVideoImageTools(server: McpServer, authProps: Props | un
       const visualPrompt = [
         promptOverride ?? track.visualRequest.prompt,
         "Create cinematic, high-quality visual artwork only. Do not render any text, letters, words, numbers, captions, subtitles, logos, watermarks, labels, signs, or typography. Avoid writing and pseudo-text even in the background. Keep the main subject clear, composition uncluttered, and lighting polished. All on-screen Marathi text will be added later as a separate, accurately typeset subtitle layer."
-      ].join("\\n\\n");
+      ].join(" ");
       const providerResponse = await fetch(provider.endpoint, {
         method: "POST",
         headers: { Authorization: `Bearer ${provider.apiKey}`, "Content-Type": "application/json", Accept: "application/json" },
