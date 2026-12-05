@@ -332,7 +332,8 @@ async function render(jobId, manifest, edits = {}) {
       const audioDuration = await probeDuration(audio);
       const durationForScene = Number(Math.max(track.durationSeconds, audioDuration).toFixed(3));
       actualDurations.push(durationForScene);
-      const overlay = typeof track.onScreenText === "string" ? track.onScreenText.trim().slice(0, 200) : "";
+      // Narration subtitles are burned in once after scene joining. Keep per-scene text opt-in to avoid duplicate Marathi captions by default.
+      const overlay = manifest.renderSceneOverlays === true && typeof track.onScreenText === "string" ? track.onScreenText.trim().slice(0, 200) : "";
       let overlayFile;
       if (overlay) {
         overlayFile = path.join(work, `scene-${index}.overlay.txt`);
