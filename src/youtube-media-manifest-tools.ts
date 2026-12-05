@@ -6,7 +6,7 @@ type MediaEnv = Env;
 type StoredJob = {
   jobId: string;
   userId: string;
-  brief: { language: string; durationMinutes: number; aspectRatio: "16:9" | "9:16" | "1:1" };
+  brief: { language: string; durationMinutes: number; aspectRatio: "16:9" | "9:16" | "1:1"; voiceId?: string };
   stage: "brief" | "script" | "assets" | "render" | "review" | "upload" | "completed";
   artifacts: Record<string, string>;
   updatedAt: string;
@@ -187,7 +187,7 @@ export function registerVideoMediaManifestTools(server: McpServer, authProps: Pr
               language: job.brief.language,
               outputFormat: "mp3",
               sampleRateHz: 48000,
-              voiceId: null,
+              voiceId: job.brief.voiceId ?? null,
               provider: "unselected",
             },
             visualRequest: { prompt: scene.visualPrompt, aspectRatio: job.brief.aspectRatio },
