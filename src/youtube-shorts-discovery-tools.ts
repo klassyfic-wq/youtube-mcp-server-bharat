@@ -103,7 +103,7 @@ export function registerYoutubeShortsDiscoveryTools(server: McpServer, env: Shor
     },
     async ({ videoId }) => {
       try {
-        if (!env.YOUTUBE_API_KEY) throw new Error("YouTube Data API key is not configured. No API request was made.");
+        if (!env.YOUTUBE_API_KEY) throw new Error("YOUTUBE_API_KEY (YouTube Data API key) is not configured. No API request was made.");
         const url = new URL("https://www.googleapis.com/youtube/v3/videos");
         url.search = new URLSearchParams({
           part: "snippet,contentDetails,status",
