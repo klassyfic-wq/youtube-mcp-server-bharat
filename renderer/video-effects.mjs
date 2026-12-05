@@ -40,8 +40,11 @@ export function buildSceneJoinArgs({ clipPaths, durations, transitions = [], out
   if (clipPaths.length === 1) return ["-y", "-i", clipPaths[0], "-c", "copy", outputPath];
   const args = ["-y"];
   for (const clipPath of clipPaths) args.push("-i", clipPath);
-  const graph = [];
-  let videoLabel = "0:v";
+  const graph = ["[0:v]fps=30,settb=AVTB,setpts=PTS-STARTPTS,format=yuv420p,setsar=1[v0]"];
+  for (let index = 1; index < clipPaths.length; index++) {
+    graph.push(`[${index}:v]fps=30,settb=AVTB,setpts=PTS-STARTPTS,format=yuv420p,setsar=1[normalized${index}]`);
+  }
+  let videoLabel = "v0";
   let audioLabel = "0:a";
   let outputDuration = durations[0];
   let priorOverlap = 0;
@@ -52,7 +55,7 @@ export function buildSceneJoinArgs({ clipPaths, durations, transitions = [], out
     const offset = Math.max(0, outputDuration - overlap);
     const nextVideo = `v${index}`;
     const nextAudio = `a${index}`;
-    graph.push(`[${videoLabel}][${index}:v]xfade=transition=${transition}:duration=${overlap.toFixed(3)}:offset=${offset.toFixed(3)}[${nextVideo}]`);
+    graph.push(`[${videoLabel}][normalized${index}]xfade=transition=${transition}:duration=${overlap.toFixed(3)}:offset=${offset.toFixed(3)}[${nextVideo}]`);
     graph.push(`[${audioLabel}][${index}:a]acrossfade=d=${overlap.toFixed(3)}:c1=tri:c2=tri[${nextAudio}]`);
     videoLabel = nextVideo;
     audioLabel = nextAudio;
