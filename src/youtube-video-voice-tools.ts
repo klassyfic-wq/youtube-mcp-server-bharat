@@ -55,8 +55,8 @@ function failure(error: unknown) {
 }
 
 function configuredEndpoint(env: TtsEnv): URL {
-  if (!env.TTS_API_URL || !env.TTS_API_KEY || !env.TTS_MODEL || !env.TTS_VOICE) {
-    throw new Error("TTS provider is not configured. Set TTS_API_URL, TTS_API_KEY, TTS_MODEL, and TTS_VOICE as Worker variables/secrets. No provider has been called.");
+  if (!env.TTS_API_URL || !env.TTS_API_KEY || !env.TTS_MODEL) {
+    throw new Error("TTS provider is not configured. Set TTS_API_URL, TTS_API_KEY, and TTS_MODEL as Worker variables/secrets. No provider has been called.");
   }
   let endpoint: URL;
   try {
@@ -108,6 +108,8 @@ export function registerVideoVoiceTools(server: McpServer, authProps: Props | un
         if (!track) throw new Error("Scene number does not exist in the media manifest.");
 
         const endpoint = configuredEndpoint(env);
+        const voice = track.ttsRequest.voiceId ?? env.TTS_VOICE;
+        if (!voice) throw new Error("No TTS voice selected. Set voiceId on create_video_job or configure TTS_VOICE as a default. No provider was called.");
         const format = track.ttsRequest.outputFormat;
         const requestId = crypto.randomUUID();
         const ttsResponse = await fetch(endpoint, {
@@ -120,7 +122,7 @@ export function registerVideoVoiceTools(server: McpServer, authProps: Props | un
           },
           body: JSON.stringify({
             model: env.TTS_MODEL,
-            voice: track.ttsRequest.voiceId ?? env.TTS_VOICE,
+            voice,
             input: track.ttsRequest.text,
             response_format: format,
             ...(track.ttsRequest.sampleRateHz ? { sample_rate: track.ttsRequest.sampleRateHz } : {}),
