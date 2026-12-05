@@ -1,5 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { buildSceneJoinArgs, buildSceneVideoFilter } from "./video-effects.mjs";
 
 test("builds a vertical scene filter with subtle push-in motion", () => {
@@ -39,4 +43,30 @@ test("builds sequential xfade and audio crossfade transitions from the scene pla
 test("copies a single scene without applying a transition", () => {
   const args = buildSceneJoinArgs({ clipPaths: ["/tmp/a.mp4"], durations: [5], outputPath: "/tmp/joined.mp4" });
   assert.deepEqual(args, ["-y", "-i", "/tmp/a.mp4", "-c", "copy", "/tmp/joined.mp4"]);
+});
+
+test("joins mixed 24fps and 30fps clips without xfade timebase errors", { timeout: 30000 }, () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "mixed-fps-xfade-"));
+  try {
+    const first = path.join(root, "24fps.mp4");
+    const second = path.join(root, "30fps.mp4");
+    const output = path.join(root, "joined.mp4");
+    for (const [file, fps, color] of [[first, 24, "red"], [second, 30, "blue"]]) {
+      const made = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y",
+        "-f", "lavfi", "-i", `color=c=${color}:s=320x180:r=${fps}:d=2`,
+        "-f", "lavfi", "-i", "sine=frequency=440:duration=2",
+        "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", file], { encoding: "utf8" });
+      if (made.error?.code === "ENOENT") return;
+      assert.equal(made.status, 0, made.stderr);
+    }
+    const args = buildSceneJoinArgs({ clipPaths: [first, second], durations: [2, 2], transitions: ["cut", "dissolve"], outputPath: output });
+    const joined = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", ...args.slice(1)], { encoding: "utf8" });
+    assert.equal(joined.status, 0, joined.stderr);
+    const probe = spawnSync("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", output], { encoding: "utf8" });
+    assert.equal(probe.status, 0, probe.stderr);
+    assert.match(probe.stdout, /video/);
+    assert.match(probe.stdout, /audio/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
