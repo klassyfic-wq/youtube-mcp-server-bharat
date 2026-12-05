@@ -122,7 +122,7 @@ for i, (image, audio, narration, overlay, transition) in enumerate([
     cursor += d
 manifest = {
     "jobId": os.environ["JOB_ID"], "aspectRatio": "16:9",
-    "voiceoverTracks": tracks, "subtitles": {"content": ""}
+    "voiceoverTracks": tracks, "subtitles": {"content": ""}, "enableAiMotion": True
 }
 with open(os.path.join(base, "manifest.json"), "w", encoding="utf-8") as f:
     json.dump({"jobId": os.environ["JOB_ID"], "manifest": manifest}, f, ensure_ascii=False)
