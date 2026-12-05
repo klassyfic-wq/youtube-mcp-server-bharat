@@ -19,7 +19,7 @@ test("production Shorts E2E request contains real SRT line breaks", async () => 
     const payload = JSON.parse(await readFile(output, "utf8"));
     assert.equal(
       payload.subtitlesSrt,
-      "1\n00:00:00,000 --> 00:00:03,250\nनमस्कार! चला, शिकूया!\n",
+      "1\n00:00:00,000 --> 00:00:03,250\nनमस्कार! आपल्या चॅनेलमध्ये स्वागत आहे.\n",
     );
     assert.equal(payload.subtitlesSrt.includes("\\n"), false);
   } finally {
