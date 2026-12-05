@@ -69,7 +69,7 @@ test("AI script and scene planner persist validated artifacts and advance the jo
   let call = 0;
   const requests = [];
   globalThis.fetch = async (url, init) => {
-    assert.equal(String(url), env.AI_API_URL);
+    assert.equal(String(url), env.AI_FREE_API_URL);
     assert.equal(new Headers(init.headers).get("Authorization"), "Bearer test-key");
     call++;
     requests.push(JSON.parse(init.body));
