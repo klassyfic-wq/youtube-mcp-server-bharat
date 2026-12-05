@@ -52,7 +52,7 @@ function readProvider(env: AiProviderEnv, name: "free" | "paid"): ProviderConfig
   return { name, url, key, model };
 }
 
-function paidRequestCeiling(env: AiProviderEnv, inputChars: number, maxOutputTokens: number): number {
+function paidRequestCeiling(env: AiProviderEnv, inputBytes: number, maxOutputTokens: number): number {
   const inputRate = Number(env.AI_PAID_INPUT_USD_PER_1M);
   const outputRate = Number(env.AI_PAID_OUTPUT_USD_PER_1M);
   const ceiling = Number(env.AI_PAID_MAX_REQUEST_USD);
@@ -60,8 +60,8 @@ function paidRequestCeiling(env: AiProviderEnv, inputChars: number, maxOutputTok
       inputRate < 0 || outputRate < 0 || ceiling <= 0) {
     throw new Error("Paid fallback blocked: configure positive AI_PAID_MAX_REQUEST_USD and non-negative per-million input/output rates.");
   }
-  // Conservative estimate: four UTF-8 characters per input token plus the full output-token allowance.
-  const estimatedInputTokens = Math.ceil(inputChars / 4);
+  // Conservative byte-level upper bound plus the full output-token allowance.
+  const estimatedInputTokens = Math.ceil(inputBytes);
   const estimated = (estimatedInputTokens * inputRate + maxOutputTokens * outputRate) / 1_000_000;
   if (estimated > ceiling) {
     throw new Error(`Paid fallback blocked: estimated maximum request cost $${estimated.toFixed(6)} exceeds the configured $${ceiling.toFixed(6)} cap.`);
@@ -125,7 +125,7 @@ export async function callAiProvider(
   }
   const estimatedMaxCostUsd = paidRequestCeiling(
     env,
-    messages.reduce((sum, message) => sum + message.content.length, 0),
+    new TextEncoder().encode(messages.map(message => message.content).join("\n")).length,
     maxOutputTokens,
   );
   return {
