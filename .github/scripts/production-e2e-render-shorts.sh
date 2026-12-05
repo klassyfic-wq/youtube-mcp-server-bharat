@@ -122,7 +122,7 @@ for i, (image, audio, narration, overlay, transition) in enumerate([
     cursor += d
 manifest = {
     "jobId": os.environ["JOB_ID"], "aspectRatio": "16:9",
-    "voiceoverTracks": tracks, "subtitles": {"content": ""}
+    "voiceoverTracks": tracks, "subtitles": {"content": ""}, "enableAiMotion": True
 }
 with open(os.path.join(base, "manifest.json"), "w", encoding="utf-8") as f:
     json.dump({"jobId": os.environ["JOB_ID"], "manifest": manifest}, f, ensure_ascii=False)
@@ -175,6 +175,14 @@ fi
 
 curl --config "$TMP_DIR/curl.conf" --fail-with-body --silent --show-error \
   "$RENDERER_URL/preview/$JOB_ID" -o "$OUT_DIR/production-render.mp4"
+python3 - "$TMP_DIR/render-status.json" <<'PY'
+import json, sys
+status = json.load(open(sys.argv[1], encoding="utf-8"))
+motion = status.get("aiMotionScenes", [])
+assert len(motion) == 1, f"Expected exactly one AI-generated motion scene (cost cap), got: {motion}"
+print(f"Production AI motion scene: PASS ({motion[0].get('model', 'model unavailable')})")
+PY
+
 ffprobe -v error -show_entries stream=codec_type,width,height,duration -show_entries format=duration \
   -of json "$OUT_DIR/production-render.mp4" > "$OUT_DIR/render-probe.json"
 ffmpeg -hide_banner -v error -i "$OUT_DIR/production-render.mp4" -f null -
@@ -244,6 +252,7 @@ Render job ID: $JOB_ID
 Shorts preview ID: $SHORTS_ID
 Image source: $IMAGE_SOURCE
 $IMAGE_DESCRIPTION
+One AI-generated 720p image-to-video scene was rendered; the remaining scene used the existing FFmpeg motion fallback.
 Shorts used a separate clean synthetic source so the Shorts subtitle track is rendered exactly once.
 No third-party or YouTube source media was used. Nothing was uploaded or published to YouTube.
 EOF

@@ -9,6 +9,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { encodeRenderManifest, decodeRenderManifest } from "./render-job-manifest.mjs";
 import { reconcileCloudRunResult } from "./cloud-run-reconcile.mjs";
+import { generateImageToVideo, imageToVideoPrompt } from "./ai-motion.mjs";
 
 const PORT = Number(process.env.PORT || 8787);
 const SECRET = process.env.RENDERER_SHARED_SECRET;
@@ -21,6 +22,8 @@ const CLOUD_RUN_PROJECT = process.env.CLOUD_RUN_PROJECT;
 const CLOUD_RUN_LOCATION = process.env.CLOUD_RUN_LOCATION;
 const RENDERER_JOB_NAME = process.env.RENDERER_JOB_NAME;
 const CLOUD_RUN_JOBS_MODE = process.env.RENDER_EXECUTION_MODE === "cloud-run-jobs";
+const AI_MOTION_ENABLED = process.env.RENDER_AI_MOTION_ENABLED === "true";
+const AI_MOTION_BUCKET = process.env.RENDERER_MEDIA_BUCKET;
 
 async function googleAccessToken() {
   const response = await fetch("http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token", {
@@ -321,7 +324,7 @@ async function render(jobId, manifest, edits = {}) {
   const finalDir = path.resolve(DATA_DIR, jobId);
   try {
     await mkdir(finalDir, { recursive: true });
-    const clips = []; const actualDurations = [];
+    const clips = []; const actualDurations = []; const aiMotionScenes = [];
     const width = manifest.aspectRatio === "9:16" ? 1080 : manifest.aspectRatio === "1:1" ? 1080 : 1920;
     const height = manifest.aspectRatio === "9:16" ? 1920 : manifest.aspectRatio === "1:1" ? 1080 : 1080;
     for (const [index, track] of tracks.entries()) {
@@ -340,8 +343,49 @@ async function render(jobId, manifest, edits = {}) {
         await writeFile(overlayFile, overlay, "utf8");
       }
       // Marathi captions use drawtext=fontfile=/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf inside the shared filter helper.
-      const videoFilter = buildSceneVideoFilter({ width, height, durationSeconds: durationForScene, sceneNumber: track.sceneNumber, overlayFile });
-      await run("ffmpeg", ["-y","-loop","1","-framerate","30","-i",image,"-i",audio,"-t",String(durationForScene),"-vf",videoFilter,"-af",`apad,atrim=duration=${durationForScene}`,"-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-ar","48000","-movflags","+faststart","-shortest",clip]);
+      // AI motion is explicitly opt-in per manifest and runtime, and capped to one scene per job by default.
+      // All narration remains the authoritative audio track; generated video audio is discarded.
+      const canGenerateAiMotion = AI_MOTION_ENABLED && AI_MOTION_BUCKET && manifest.enableAiMotion === true && aiMotionScenes.length < 1;
+      let generatedVideoPath;
+      if (canGenerateAiMotion) {
+        const imageBytes = await readFile(image);
+        const isPng = imageBytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
+        const isJpeg = imageBytes[0] === 0xff && imageBytes[1] === 0xd8 && imageBytes[2] === 0xff;
+        if (!isPng && !isJpeg) throw new Error("AI motion input image is not a valid PNG/JPEG.");
+        const motionDir = path.join(finalDir, "ai-motion");
+        await mkdir(motionDir, { recursive: true });
+        const inputName = "input-scene-" + index + (isJpeg ? ".jpg" : ".png");
+        const inputPath = path.join(motionDir, inputName);
+        await writeFile(inputPath, imageBytes);
+        const inputUri = "gs://" + AI_MOTION_BUCKET + "/" + jobId + "/ai-motion/" + inputName;
+        const outputPrefix = "gs://" + AI_MOTION_BUCKET + "/" + jobId + "/ai-motion/output-scene-" + index + "/";
+        const token = await googleAccessToken();
+        const motion = await generateImageToVideo({
+          projectId: process.env.GOOGLE_CLOUD_PROJECT || CLOUD_RUN_PROJECT,
+          accessToken: token,
+          inputImageUri: inputUri,
+          outputPrefix,
+          bucket: AI_MOTION_BUCKET,
+          prompt: imageToVideoPrompt(track),
+          aspectRatio: manifest.aspectRatio === "9:16" ? "9:16" : "16:9",
+          durationSeconds: Math.min(15, Math.max(3, Math.ceil(durationForScene))),
+        });
+        generatedVideoPath = path.join(DATA_DIR, motion.objectName);
+        let available = false;
+        for (let attempt = 0; attempt < 30; attempt++) {
+          try { await stat(generatedVideoPath); available = true; break; }
+          catch { await new Promise(resolve => setTimeout(resolve, 1000)); }
+        }
+        if (!available) throw new Error("AI motion video was generated but is not visible on the shared media volume.");
+        aiMotionScenes.push({ sceneNumber: track.sceneNumber, model: motion.model, interactionId: motion.interactionId });
+      }
+      if (generatedVideoPath) {
+        const scaleCrop = "scale=" + width + ":" + height + ":force_original_aspect_ratio=increase,crop=" + width + ":" + height + ",setsar=1";
+        await run("ffmpeg", ["-y","-stream_loop","-1","-i",generatedVideoPath,"-i",audio,"-t",String(durationForScene),"-map","0:v:0","-map","1:a:0","-vf",scaleCrop,"-af",`apad,atrim=duration=${durationForScene}`,"-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-ar","48000","-movflags","+faststart","-shortest",clip]);
+      } else {
+        const videoFilter = buildSceneVideoFilter({ width, height, durationSeconds: durationForScene, sceneNumber: track.sceneNumber, overlayFile });
+        await run("ffmpeg", ["-y","-loop","1","-framerate","30","-i",image,"-i",audio,"-t",String(durationForScene),"-vf",videoFilter,"-af",`apad,atrim=duration=${durationForScene}`,"-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-ar","48000","-movflags","+faststart","-shortest",clip]);
+      }
       clips.push(clip);
     }
     const rawVideo = path.join(work, "joined.mp4");
@@ -362,7 +406,7 @@ async function render(jobId, manifest, edits = {}) {
     const output = path.join(finalDir, "preview.mp4");
     await writeFile(output, bytes);
     const info = await stat(output);
-    return { jobId, status: "preview_ready", previewPath: output, byteLength: info.size, durationSeconds: actualDurations.reduce((a,b)=>a+b,0), sceneCount: tracks.length, revision: (jobs.get(jobId)?.revision || 0) + 1 };
+    return { jobId, status: "preview_ready", previewPath: output, byteLength: info.size, durationSeconds: actualDurations.reduce((a,b)=>a+b,0), sceneCount: tracks.length, aiMotionScenes, revision: (jobs.get(jobId)?.revision || 0) + 1 };
   } finally { await rm(work, { recursive: true, force: true }); }
 }
 const app = http.createServer(async (req,res) => {

@@ -3,6 +3,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg ca-certi
 WORKDIR /app
 COPY server.mjs ./server.mjs
 COPY google-media.mjs ./google-media.mjs
+COPY ai-motion.mjs ./ai-motion.mjs
 COPY video-effects.mjs ./video-effects.mjs
 COPY shorts-preview.mjs ./shorts-preview.mjs
 COPY render-job-manifest.mjs ./render-job-manifest.mjs

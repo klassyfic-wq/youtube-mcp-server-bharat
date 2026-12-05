@@ -363,6 +363,7 @@ jobs:
           fi
           if [[ -n "${E2E_JOB_ID:-}" ]]; then
             gcloud storage rm "gs://$MEDIA_BUCKET/jobs/$E2E_JOB_ID.json" "gs://$MEDIA_BUCKET/$E2E_JOB_ID/preview.mp4" --quiet || echo "::warning::Could not remove synthetic E2E render records."
+            gcloud storage rm --recursive "gs://$MEDIA_BUCKET/$E2E_JOB_ID/ai-motion/**" --quiet || echo "::warning::Could not remove AI motion E2E assets."
           fi
           if [[ -n "${E2E_SHORTS_ID:-}" ]]; then
             gcloud storage rm "gs://$MEDIA_BUCKET/shorts/$E2E_SHORTS_ID/preview.mp4" --quiet || echo "::warning::Could not remove synthetic E2E Shorts preview."

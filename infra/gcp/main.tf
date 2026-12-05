@@ -169,6 +169,14 @@ resource "google_cloud_run_v2_job" "renderer" {
           value = "/data"
         }
         env {
+          name  = "RENDERER_MEDIA_BUCKET"
+          value = google_storage_bucket.media.name
+        }
+        env {
+          name  = "RENDER_AI_MOTION_ENABLED"
+          value = "true"
+        }
+        env {
           name  = "GOOGLE_CLOUD_PROJECT"
           value = var.project_id
         }
@@ -239,6 +247,14 @@ resource "google_cloud_run_v2_service" "renderer" {
       env {
         name  = "RENDERER_DATA_DIR"
         value = "/data"
+      }
+      env {
+        name  = "RENDERER_MEDIA_BUCKET"
+        value = google_storage_bucket.media.name
+      }
+      env {
+        name  = "RENDER_AI_MOTION_ENABLED"
+        value = "true"
       }
       env {
         name  = "RENDER_EXECUTION_MODE"
