@@ -342,6 +342,7 @@ async function render(jobId, manifest, edits = {}) {
         overlayFile = path.join(work, `scene-${index}.overlay.txt`);
         await writeFile(overlayFile, overlay, "utf8");
       }
+      // Marathi captions use drawtext=fontfile=/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf inside the shared filter helper.
       // AI motion is explicitly opt-in per manifest and runtime, and capped to one scene per job by default.
       // All narration remains the authoritative audio track; generated video audio is discarded.
       const canGenerateAiMotion = AI_MOTION_ENABLED && AI_MOTION_BUCKET && manifest.enableAiMotion === true && aiMotionScenes.length < 1;
