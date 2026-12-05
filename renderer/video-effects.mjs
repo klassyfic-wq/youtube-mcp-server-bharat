@@ -40,8 +40,11 @@ export function buildSceneJoinArgs({ clipPaths, durations, transitions = [], out
   if (clipPaths.length === 1) return ["-y", "-i", clipPaths[0], "-c", "copy", outputPath];
   const args = ["-y"];
   for (const clipPath of clipPaths) args.push("-i", clipPath);
-  const graph = [];
-  let videoLabel = "0:v";
+  const graph = ["[0:v]fps=30,settb=AVTB,setpts=PTS-STARTPTS,format=yuv420p,setsar=1[v0]"];
+  for (let index = 1; index < clipPaths.length; index++) {
+    graph.push(`[${index}:v]fps=30,settb=AVTB,setpts=PTS-STARTPTS,format=yuv420p,setsar=1[normalized${index}]`);
+  }
+  let videoLabel = "v0";
   let audioLabel = "0:a";
   let outputDuration = durations[0];
   let priorOverlap = 0;
