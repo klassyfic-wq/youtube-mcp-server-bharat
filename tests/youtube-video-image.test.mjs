@@ -40,6 +40,8 @@ test("image adapter generates, validates and privately stores a scene image", as
     assert.equal(generated.status, "generated");
     assert.equal(generated.format, "png");
     assert.equal(requestBody.model, "test-image");
+    assert.match(requestBody.prompt, /Do not render any text, letters, words, numbers, captions, subtitles, logos, watermarks, labels, signs, or typography/);
+    assert.match(requestBody.prompt, /Marathi text will be added later as a separate/);
     const manifest = JSON.parse(kv.values.get(`youtube:video-media-manifest:${userId}:${jobId}`));
     assert.equal(manifest.voiceoverTracks[0].imageStatus, "generated");
     const link = parse(await server.handlers.get("create_video_image_download_link")({ jobId, sceneNumber: 1 }));
