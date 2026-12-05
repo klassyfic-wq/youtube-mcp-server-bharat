@@ -81,6 +81,27 @@ test("TTS generates and stores a validated scene audio artifact", async () => {
   }
 });
 
+test("a job-selected voice works without a deployment-wide default voice", async () => {
+  const originalFetch = globalThis.fetch;
+  const kv = fakeKv();
+  seed(kv);
+  const manifestKey = `youtube:video-media-manifest:${userId}:${jobId}`;
+  const manifest = JSON.parse(kv.values.get(manifestKey));
+  manifest.voiceoverTracks[0].ttsRequest.voiceId = "en-test-voice";
+  await kv.put(manifestKey, JSON.stringify(manifest));
+  const server = fakeServer();
+  const env = { OAUTH_KV: kv, TTS_API_URL: "https://tts.example.test/v1/audio/speech", TTS_API_KEY: "test-secret", TTS_MODEL: "test-tts" };
+  registerVideoVoiceTools(server, auth, env);
+  globalThis.fetch = async (_url, init) => {
+    assert.equal(JSON.parse(init.body).voice, "en-test-voice");
+    return new Response(new Uint8Array([0x49, 0x44, 0x33]), { status: 200, headers: { "content-type": "audio/mpeg" } });
+  };
+  try {
+    const result = parse(await server.handlers.get("generate_video_voiceover")({ jobId, sceneNumber: 1 }));
+    assert.equal(result.status, "generated");
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 test("TTS refuses to call a provider when configuration is missing", async () => {
   const kv = fakeKv();
   seed(kv);
