@@ -46,8 +46,11 @@ export async function generateVertexImage({ projectId, location = "global", mode
 
 export async function synthesizeCloudSpeech({ projectId, text, voiceName = "mr-IN-Chirp3-HD-Achird", accessToken, fetchImpl = fetch }) {
   if (!projectId || !accessToken || typeof text !== "string" || !text.trim() || text.length > 5000) throw new Error("Invalid Cloud Text-to-Speech request.");
-  if (!/^mr-IN-(?:Chirp3-HD|Standard|Wavenet)-[A-Za-z0-9]+$/.test(voiceName)) throw new Error("Only configured Marathi (mr-IN) voices are allowed.");
-  const languageCode = voiceName.slice(0, 5);
+  const voiceMatch = typeof voiceName === "string"
+    ? voiceName.match(/^([a-z]{2,3}(?:-[A-Z][a-z]{3})?-[A-Z]{2})-(?:Chirp3-HD|Standard|Wavenet|Neural2|Studio|Polyglot)-[A-Za-z0-9]+$/)
+    : null;
+  if (!voiceMatch) throw new Error("voiceName must be a supported Google Cloud TTS voice ID with a valid language and region.");
+  const languageCode = voiceMatch[1];
   const response = await fetchImpl("https://texttospeech.googleapis.com/v1/text:synthesize", {
     method: "POST",
     headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json", "x-goog-user-project": projectId },
