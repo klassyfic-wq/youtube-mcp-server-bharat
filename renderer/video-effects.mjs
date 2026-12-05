@@ -55,7 +55,7 @@ export function buildSceneJoinArgs({ clipPaths, durations, transitions = [], out
     const offset = Math.max(0, outputDuration - overlap);
     const nextVideo = `v${index}`;
     const nextAudio = `a${index}`;
-    graph.push(`[${videoLabel}][${index}:v]xfade=transition=${transition}:duration=${overlap.toFixed(3)}:offset=${offset.toFixed(3)}[${nextVideo}]`);
+    graph.push(`[${videoLabel}][normalized${index}]xfade=transition=${transition}:duration=${overlap.toFixed(3)}:offset=${offset.toFixed(3)}[${nextVideo}]`);
     graph.push(`[${audioLabel}][${index}:a]acrossfade=d=${overlap.toFixed(3)}:c1=tri:c2=tri[${nextAudio}]`);
     videoLabel = nextVideo;
     audioLabel = nextAudio;
