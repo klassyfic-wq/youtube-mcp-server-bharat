@@ -1,6 +1,8 @@
 const MODEL = "gemini-omni-1.2-flash";
 const API = "https://aiplatform.googleapis.com/v1beta1";
-const MAX_WAIT_MS = 12 * 60 * 1000;
+export const AI_MOTION_MAX_WAIT_MS = 25 * 60 * 1000;
+export const AI_MOTION_REQUEST_TIMEOUT_MS = 10 * 60 * 1000;
+export const AI_MOTION_POLL_TIMEOUT_MS = 60 * 1000;
 
 function safeGsUri(value, bucket, prefix) {
   const bucketPrefix = "gs://" + bucket + "/";
@@ -17,17 +19,23 @@ export async function generateImageToVideo({ projectId, accessToken, inputImageU
   if (!["16:9", "9:16"].includes(aspectRatio)) throw new Error("Unsupported AI motion aspect ratio.");
   if (!Number.isInteger(durationSeconds) || durationSeconds < 3 || durationSeconds > 15) throw new Error("AI motion duration must be between 3 and 15 seconds.");
   const endpoint = API + "/projects/" + encodeURIComponent(projectId) + "/locations/global/interactions";
-  const response = await fetchImpl(endpoint, { method: "POST", headers: { authorization: "Bearer " + accessToken, "content-type": "application/json" }, body: JSON.stringify({ model: MODEL, background: true, input: [{ type: "text", text: prompt }, { type: "image", uri: inputImageUri, mime_type: inputImageUri.endsWith(".jpg") || inputImageUri.endsWith(".jpeg") ? "image/jpeg" : "image/png" }], response_format: [{ type: "video", delivery: "uri", gcs_uri: outputPrefix, aspect_ratio: aspectRatio, resolution: "720p", duration: durationSeconds + "s" }], generation_config: { video_config: { task: "image_to_video" } } }), signal: AbortSignal.timeout(60000) });
+  const response = await fetchImpl(endpoint, { method: "POST", headers: { authorization: "Bearer " + accessToken, "content-type": "application/json" }, body: JSON.stringify({ model: MODEL, background: true, input: [{ type: "text", text: prompt }, { type: "image", uri: inputImageUri, mime_type: inputImageUri.endsWith(".jpg") || inputImageUri.endsWith(".jpeg") ? "image/jpeg" : "image/png" }], response_format: [{ type: "video", delivery: "uri", gcs_uri: outputPrefix, aspect_ratio: aspectRatio, resolution: "720p", duration: durationSeconds + "s" }], generation_config: { video_config: { task: "image_to_video" } } }), signal: AbortSignal.timeout(AI_MOTION_REQUEST_TIMEOUT_MS) });
   const started = await response.json().catch(() => ({}));
-  if (!response.ok || typeof started.id !== "string" || !started.id) throw new Error("Gemini image-to-video request failed: HTTP " + response.status + ".");
+  if (!response.ok || typeof started.id !== "string" || !started.id) {
+    const detail = typeof started.error?.message === "string" ? started.error.message.slice(0, 500) : "";
+    throw new Error("Gemini image-to-video request failed: HTTP " + response.status + (detail ? " — " + detail : "."));
+  }
   const pollUrl = endpoint + "/" + encodeURIComponent(started.id);
-  const deadline = now() + MAX_WAIT_MS;
+  const deadline = now() + AI_MOTION_MAX_WAIT_MS;
   let interaction = started;
   while (interaction.status !== "completed" && interaction.status !== "failed" && now() < deadline) {
     await sleepImpl(5000);
-    const poll = await fetchImpl(pollUrl, { headers: { authorization: "Bearer " + accessToken }, signal: AbortSignal.timeout(30000) });
+    const poll = await fetchImpl(pollUrl, { headers: { authorization: "Bearer " + accessToken }, signal: AbortSignal.timeout(AI_MOTION_POLL_TIMEOUT_MS) });
     interaction = await poll.json().catch(() => ({}));
-    if (!poll.ok) throw new Error("Gemini image-to-video polling failed: HTTP " + poll.status + ".");
+    if (!poll.ok) {
+      const detail = typeof interaction.error?.message === "string" ? interaction.error.message.slice(0, 500) : "";
+      throw new Error("Gemini image-to-video polling failed: HTTP " + poll.status + (detail ? " — " + detail : "."));
+    }
   }
   if (interaction.status !== "completed") throw new Error(interaction.status === "failed" ? "Gemini image-to-video generation failed." : "Gemini image-to-video generation timed out after 12 minutes.");
   const video = interaction.steps?.flatMap(step => step.content ?? []).find(item => item.type === "video" && item.uri);
