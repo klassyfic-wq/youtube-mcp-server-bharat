@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generateImageToVideo, imageToVideoPrompt } from "./ai-motion.mjs";
+import { generateImageToVideo, imageToVideoPrompt, AI_MOTION_MAX_WAIT_MS, AI_MOTION_REQUEST_TIMEOUT_MS, AI_MOTION_POLL_TIMEOUT_MS } from "./ai-motion.mjs";
+
+test("uses bounded timeouts suitable for long-running Gemini Omni interactions", () => {
+  assert.ok(AI_MOTION_REQUEST_TIMEOUT_MS >= 10 * 60 * 1000);
+  assert.ok(AI_MOTION_POLL_TIMEOUT_MS >= 60 * 1000);
+  assert.ok(AI_MOTION_MAX_WAIT_MS >= 25 * 60 * 1000);
+});
 
 test("generates one bounded 720p image-to-video scene and validates the private output URI", async () => {
   const calls = [];
