@@ -162,13 +162,6 @@ for attempt in $(seq 1 90); do
   fi
   sleep 5
 done
-python3 - "$TMP_DIR/render-status.json" <<'PY'
-import json, sys
-status = json.load(open(sys.argv[1], encoding="utf-8"))
-motion = status.get("aiMotionScenes", [])
-assert len(motion) == 1, f"Expected exactly one AI-generated motion scene (cost cap), got: {motion}"
-print(f"Production AI motion scene: PASS ({motion[0].get('model', 'model unavailable')})")
-PY
 if [[ "$ready" != "1" ]]; then
   cat "$TMP_DIR/render-status.json"
   EXECUTION_STATE="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("executionState","unknown"))' "$TMP_DIR/render-status.json")"
@@ -181,6 +174,15 @@ if [[ "$ready" != "1" ]]; then
 fi
 
 curl --config "$TMP_DIR/curl.conf" --fail-with-body --silent --show-error \
+python3 - "$TMP_DIR/render-status.json" <<'PY'
+import json, sys
+status = json.load(open(sys.argv[1], encoding="utf-8"))
+motion = status.get("aiMotionScenes", [])
+assert len(motion) == 1, f"Expected exactly one AI-generated motion scene (cost cap), got: {motion}"
+print(f"Production AI motion scene: PASS ({motion[0].get('model', 'model unavailable')})")
+PY
+
+
   "$RENDERER_URL/preview/$JOB_ID" -o "$OUT_DIR/production-render.mp4"
 ffprobe -v error -show_entries stream=codec_type,width,height,duration -show_entries format=duration \
   -of json "$OUT_DIR/production-render.mp4" > "$OUT_DIR/render-probe.json"
