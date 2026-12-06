@@ -247,7 +247,9 @@ async function body(req, max = 2 * 1024 * 1024) {
 }
 function safeAssetUrl(value) {
   const url = new URL(value);
-  if (url.protocol !== "https:" || url.username || url.password || url.hash || !ALLOWED_HOSTS.has(url.hostname.toLowerCase())) throw new Error("Asset URL host is not allowlisted or URL is not safe HTTPS.");
+  const hostname = url.hostname.toLowerCase();
+  const allowed = [...ALLOWED_HOSTS].some(host => hostname === host || hostname.endsWith("." + host));
+  if (url.protocol !== "https:" || url.username || url.password || url.hash || !allowed) throw new Error("Asset URL host is not allowlisted or URL is not safe HTTPS.");
   return url;
 }
 async function download(url, target, maxBytes) {
