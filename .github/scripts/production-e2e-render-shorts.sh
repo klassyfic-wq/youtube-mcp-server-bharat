@@ -122,7 +122,7 @@ for i, (image, audio, narration, overlay, transition) in enumerate([
     cursor += d
 manifest = {
     "jobId": os.environ["JOB_ID"], "aspectRatio": "16:9",
-    "voiceoverTracks": tracks, "subtitles": {"content": ""}, "enableAiMotion": True
+    "voiceoverTracks": tracks, "subtitles": {"content": ""}, "enableAiMotion": True, "requireAiMotionForAllScenes": True
 }
 with open(os.path.join(base, "manifest.json"), "w", encoding="utf-8") as f:
     json.dump({"jobId": os.environ["JOB_ID"], "manifest": manifest}, f, ensure_ascii=False)
@@ -179,7 +179,7 @@ python3 - "$TMP_DIR/render-status.json" <<'PY'
 import json, sys
 status = json.load(open(sys.argv[1], encoding="utf-8"))
 motion = status.get("aiMotionScenes", [])
-assert len(motion) == 1, f"Expected exactly one AI-generated motion scene (cost cap), got: {motion}"
+assert len(motion) == 2, f"Strict multi-scene E2E requires genuine AI motion for both scenes, got: {motion}"
 print(f"Production AI motion scene: PASS ({motion[0].get('model', 'model unavailable')})")
 PY
 
