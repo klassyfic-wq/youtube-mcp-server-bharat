@@ -20,9 +20,9 @@ Turn a user topic into a complete, multi-scene AI-generated video and verify the
 - [ ] Record provider/model, cost estimate and per-scene failures.
 
 ### 3. Genuine AI motion for every scene
-- [ ] Trace current Gemini Omni image-to-video path and FFmpeg fallback behavior.
+- [x] Trace current Gemini Omni image-to-video path and FFmpeg fallback behavior.
 - [x] Add strict mode for genuine image-to-video motion across every scene, capped at three scenes.
-- [ ] Preserve scene identity, avoid morphing/flicker, and bound duration/resolution.
+- [ ] Preserve scene identity, avoid morphing/flicker, and bound duration/resolution; review the generated contact sheet and motion quality after the production run.
 - [x] Preserve per-scene provider/model/interaction metadata in render results.
 - [x] Strict mode fails closed if any scene lacks a confirmed provider-generated motion clip.
 - [x] Bound each scene to a 12-minute provider wait budget; three scenes fit within the 60-minute Cloud Run Job timeout. No automatic retry is issued for ambiguous generation outcomes.
@@ -45,22 +45,32 @@ Turn a user topic into a complete, multi-scene AI-generated video and verify the
 ### 6. Automated tests
 - [ ] Unit tests for planning schema, scene coverage and duration arithmetic.
 - [ ] Unit tests for image artifact validation and scene-to-manifest mapping.
-- [ ] Tests proving every scene uses the AI-motion provider when strict mode is enabled.
+- [x] Tests proving every scene uses the AI-motion provider when strict mode is enabled.
 - [ ] Tests for timeout, provider errors, retries, cost caps and no silent fallback.
-- [ ] Renderer tests for transitions, FPS normalization, audio and subtitles.
+- [x] Renderer tests for transitions, FPS normalization, audio and subtitles.
 - [ ] Regression tests for existing Shorts and landscape workflows.
 
 ### 7. Production E2E
-- [ ] Use one small synthetic topic and 3+ scenes in the existing production pipeline.
-- [ ] Run all scenes through genuine AI motion; verify provider metadata per scene.
+- [x] Expand the existing production synthetic render script to three scenes; execute the production run and verify actual output still pending.
+- [x] Require three distinct provider interactions and scene numbers 1, 2, 3; production execution still pending.
 - [ ] Verify selected free provider first and paid fallback only when explicitly enabled and within configured per-request cap.
 - [ ] Generate voiceover and synchronized subtitles.
-- [ ] Render private MP4 and verify HTTP playback, ffprobe codec/resolution/FPS/duration/audio streams.
-- [ ] Inspect preview visually for scene continuity, motion quality, text correctness and audio sync.
-- [ ] Save a short-lived CI artifact/report; remove temporary GCP assets.
+- [x] Script HTTP playback/decode and ffprobe resolution/audio/duration checks; production execution still pending.
+- [ ] Inspect generated contact sheet and MP4 visually for scene continuity, motion quality, text correctness and audio sync (human review after run).
+- [x] Save a short-lived CI artifact/report including render contact sheet and audio loudness diagnostics; remove temporary GCP assets.
 - [ ] Confirm no YouTube upload or publish action occurred.
 
-### 8. Deployment and acceptance
+### 8. Shorts discovery and rights-to-preview E2E
+- [x] Add an integration test covering Internet Archive discovery, exact CC license revalidation, attribution, and the fail-closed human rights gate.
+- [ ] Run the full discovery-to-authorized-source private Shorts preview on a real human-reviewed source file; the production Shorts render currently uses a synthetic authorized test source.
+- [ ] Verify public YouTube metadata inspection, source transcript/clip selection, and rights evidence in one end-to-end flow.
+
+## 9. Topic-to-private-preview orchestration
+- [ ] Add one authenticated orchestration entry point that generates the script and scene plan, creates per-scene images and voiceovers, prepares the manifest, dispatches strict AI motion rendering, and returns a private preview link.
+- [ ] Make orchestration resumable/idempotent, with stage-level status, retries, and provider/cost metadata.
+- [ ] Verify a real topic-to-private-preview run in production without public upload.
+
+## 10. Deployment and acceptance
 - [ ] Run type-check, complete unit suite and CI.
 - [ ] Review and fix all failures before merge.
 - [ ] Merge only after CI passes.
