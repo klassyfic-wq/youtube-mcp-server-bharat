@@ -43,10 +43,10 @@ Turn a user topic into a complete, multi-scene AI-generated video and verify the
 - [ ] Keep preview artifacts private and clean temporary assets after verification.
 
 ### 6. Automated tests
-- [ ] Unit tests for planning schema, scene coverage and duration arithmetic.
+- [x] Unit tests for planning schema, scene coverage and duration arithmetic.
 - [ ] Unit tests for image artifact validation and scene-to-manifest mapping.
 - [x] Tests proving every scene uses the AI-motion provider when strict mode is enabled.
-- [ ] Tests for timeout, provider errors, retries, cost caps and no silent fallback.
+- [ ] Tests for timeout, provider errors, resumable retries, media cost caps and no silent fallback.
 - [x] Renderer tests for transitions, FPS normalization, audio and subtitles.
 - [ ] Regression tests for existing Shorts and landscape workflows.
 
@@ -66,8 +66,9 @@ Turn a user topic into a complete, multi-scene AI-generated video and verify the
 - [ ] Verify public YouTube metadata inspection, source transcript/clip selection, and rights evidence in one end-to-end flow.
 
 ## 9. Topic-to-private-preview orchestration
-- [ ] Add one authenticated orchestration entry point that generates the script and scene plan, creates per-scene images and voiceovers, prepares the manifest, dispatches strict AI motion rendering, and returns a private preview link.
-- [ ] Make orchestration resumable/idempotent, with stage-level status, retries, and provider/cost metadata.
+- [x] Add one authenticated orchestration entry point that generates the script and scene plan, creates per-scene images and voiceovers, prepares the manifest, and dispatches strict AI motion rendering; status polling and private preview link remain explicit follow-up calls.
+- [x] Add an optional idempotency key to prevent duplicate provider charges on a repeated request.
+- [ ] Add recovery/resume for partially completed provider stages and explicit per-image/TTS/video cost estimation; configured media charges currently require a separate explicit confirmation.
 - [ ] Verify a real topic-to-private-preview run in production without public upload.
 
 ## 10. Deployment and acceptance
