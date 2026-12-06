@@ -4,6 +4,7 @@ interface Env {
   GOOGLE_CLIENT_SECRET: string;
   HOSTED_DOMAIN: string;
   TOKEN_ENCRYPTION_KEY: string;
+  YOUTUBE_API_KEY?: string;
 }
 
 declare namespace Cloudflare {
@@ -13,5 +14,6 @@ declare namespace Cloudflare {
     GOOGLE_CLIENT_SECRET: string;
     HOSTED_DOMAIN: string;
     TOKEN_ENCRYPTION_KEY: string;
+    YOUTUBE_API_KEY?: string;
   }
 }
