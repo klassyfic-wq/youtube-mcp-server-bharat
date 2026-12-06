@@ -7,6 +7,7 @@ import { GoogleHandler } from "./google-handler";
 import { registerYoutubeManagementTools } from "./youtube-management-tools";
 import { registerYoutubeUploadTools } from "./youtube-upload-tools";
 import { registerVideoWorkflowTools } from "./youtube-video-workflow-tools";
+import { registerTopicVideoOrchestrator } from "./youtube-topic-video-orchestrator";
 import { registerYoutubeShortsDiscoveryTools } from "./youtube-shorts-discovery-tools";
 import { registerPublicYoutubeRightsInspectionTool, registerYoutubeShortsRightsTools } from "./youtube-shorts-rights-tools";
 import { registerOpenVideoSourceTools } from "./open-video-source-tools";
@@ -127,6 +128,7 @@ function createServer() {
   registerYoutubeManagementTools(server, authProps, env);
   registerYoutubeUploadTools(server, authProps, env);
   registerVideoWorkflowTools(server, authProps, env);
+  registerTopicVideoOrchestrator(server, authProps, env);
   registerYoutubeShortsDiscoveryTools(server, env);
   registerYoutubeShortsRightsTools(server);
   registerPublicYoutubeRightsInspectionTool(server, env);

@@ -55,13 +55,14 @@ def make_png(path, variant):
     data += chunk(b"IHDR", struct.pack(">2I5B",W,H,8,2,0,0,0))
     data += chunk(b"IDAT", zlib.compress(b"".join(rows),6)) + chunk(b"IEND",b"")
     path.write_bytes(data)
-for n in (1,2):
+for n in (1,2,3):
     p=base/f"scene-{n}.png"; make_png(p,n); assert p.stat().st_size>1000
     print(f"Synthetic E2E scene {n}: PASS ({p.stat().st_size} bytes)")
 PY
 elif [[ -n "${E2E_VERTEX_IMAGE_PATH:-}" && -s "${E2E_VERTEX_IMAGE_PATH}" ]]; then
   cp "$E2E_VERTEX_IMAGE_PATH" "$TMP_DIR/scene-1.png"
   cp "$E2E_VERTEX_IMAGE_PATH" "$TMP_DIR/scene-2.png"
+  cp "$E2E_VERTEX_IMAGE_PATH" "$TMP_DIR/scene-3.png"
   echo "Reusing the validated Vertex AI smoke-test image for both E2E scenes."
 else
   echo "::error::No validated Vertex image artifact was provided to the E2E step."
@@ -76,15 +77,19 @@ curl --config "$TMP_DIR/curl.conf" --fail-with-body --silent --show-error \
   -H 'Content-Type: application/json' \
   -d '{"input":"चला, आज काहीतरी नवीन शिकूया!","voice":"mr-IN-Chirp3-HD-Achird","response_format":"mp3"}' \
   "$RENDERER_URL/v1/audio/speech" -o "$TMP_DIR/scene-2.mp3"
+curl --config "$TMP_DIR/curl.conf" --fail-with-body --silent --show-error \
+  -H 'Content-Type: application/json' \
+  -d '{"input":"आणि मजेदार गोष्टी शोधूया!","voice":"mr-IN-Chirp3-HD-Achird","response_format":"mp3"}' \
+  "$RENDERER_URL/v1/audio/speech" -o "$TMP_DIR/scene-3.mp3"
 
-for asset in scene-1.png scene-2.png scene-1.mp3 scene-2.mp3; do
+for asset in scene-1.png scene-2.png scene-3.png scene-1.mp3 scene-2.mp3 scene-3.mp3; do
   gcloud storage cp "$TMP_DIR/$asset" "gs://$MEDIA_BUCKET/$RUN_PREFIX/$asset" --quiet
 done
 
 sign_url() {
   local object="$1"
   gcloud storage sign-url "gs://$MEDIA_BUCKET/$object" \
-    --duration=20m \
+    --duration=60m \
     --region="$REGION" \
     --path-style-url \
     --impersonate-service-account="$SIGNER_SERVICE_ACCOUNT" \
@@ -92,9 +97,11 @@ sign_url() {
 }
 IMAGE_1_URL="$(sign_url "$RUN_PREFIX/scene-1.png")"
 IMAGE_2_URL="$(sign_url "$RUN_PREFIX/scene-2.png")"
+IMAGE_3_URL="$(sign_url "$RUN_PREFIX/scene-3.png")"
 AUDIO_1_URL="$(sign_url "$RUN_PREFIX/scene-1.mp3")"
 AUDIO_2_URL="$(sign_url "$RUN_PREFIX/scene-2.mp3")"
-export JOB_ID IMAGE_1_URL IMAGE_2_URL AUDIO_1_URL AUDIO_2_URL TMP_DIR
+AUDIO_3_URL="$(sign_url "$RUN_PREFIX/scene-3.mp3")"
+export JOB_ID IMAGE_1_URL IMAGE_2_URL IMAGE_3_URL AUDIO_1_URL AUDIO_2_URL AUDIO_3_URL TMP_DIR
 python3 <<'PY'
 import json, os, subprocess
 def duration(path):
@@ -111,12 +118,14 @@ for i, (image, audio, narration, overlay, transition) in enumerate([
      "नमस्कार! आपल्या चॅनेलमध्ये स्वागत आहे.", "नमस्कार! स्वागत आहे", "cut"),
     (os.environ["IMAGE_2_URL"], os.path.join(base, "scene-2.mp3"),
      "चला, आज काहीतरी नवीन शिकूया!", "चला, शिकूया!", "dissolve"),
+    (os.environ["IMAGE_3_URL"], os.path.join(base, "scene-3.mp3"),
+     "आणि मजेदार गोष्टी शोधूया!", "मजेदार गोष्टी!", "dissolve"),
 ], start=1):
     d = duration(audio)
     tracks.append({
         "sceneNumber": i, "startSeconds": round(cursor, 3), "durationSeconds": round(d, 3),
         "imageUrl": image,
-        "audioUrl": os.environ["AUDIO_1_URL"] if i == 1 else os.environ["AUDIO_2_URL"],
+        "audioUrl": os.environ[f"AUDIO_{i}_URL"],
         "narrationText": narration, "onScreenText": overlay, "transition": transition
     })
     cursor += d
@@ -141,7 +150,7 @@ print("Production Cloud Run render dispatch: PASS")
 PY
 
 ready=0
-for attempt in $(seq 1 360); do
+for attempt in $(seq 1 540); do
   curl --config "$TMP_DIR/curl.conf" --fail-with-body --silent --show-error \
     "$RENDERER_URL/jobs/$JOB_ID" -o "$TMP_DIR/render-status.json"
   STATUS="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("status",""))' "$TMP_DIR/render-status.json")"
@@ -166,7 +175,7 @@ if [[ "$ready" != "1" ]]; then
   cat "$TMP_DIR/render-status.json"
   EXECUTION_STATE="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("executionState","unknown"))' "$TMP_DIR/render-status.json")"
   if [[ "$EXECUTION_STATE" == "succeeded" ]]; then
-    echo "::error::Cloud Run execution succeeded, but preview_ready is still not visible from the renderer service mount after 30 minutes. The renderer no longer overwrites the worker result; inspect Gemini Omni interaction status and Cloud Run job logs."
+    echo "::error::Cloud Run execution succeeded, but preview_ready is still not visible from the renderer service mount after 45 minutes. The renderer no longer overwrites the worker result; inspect Gemini Omni interaction status and Cloud Run job logs."
   else
     echo "::error::Timed out waiting for production synthetic render."
   fi
@@ -179,8 +188,12 @@ python3 - "$TMP_DIR/render-status.json" <<'PY'
 import json, sys
 status = json.load(open(sys.argv[1], encoding="utf-8"))
 motion = status.get("aiMotionScenes", [])
-assert len(motion) == 2, f"Strict multi-scene E2E requires genuine AI motion for both scenes, got: {motion}"
-print(f"Production AI motion scene: PASS ({motion[0].get('model', 'model unavailable')})")
+assert len(motion) == 3, f"Strict 3-scene E2E requires genuine AI motion for all scenes, got: {motion}"
+scene_numbers = sorted(item.get('sceneNumber') for item in motion)
+assert scene_numbers == [1, 2, 3], f"AI motion metadata does not cover scenes 1, 2, 3: {motion}"
+assert len({item.get('interactionId') for item in motion if item.get('interactionId')}) == 3, f"Expected distinct provider interactions for all scenes: {motion}"
+assert all(item.get('model') for item in motion), f"Missing provider model metadata: {motion}"
+print("Production AI motion scenes 1, 2, 3: PASS (three distinct provider interactions)")
 PY
 
 ffprobe -v error -show_entries stream=codec_type,width,height,duration -show_entries format=duration \
@@ -198,6 +211,10 @@ assert abs(float(video["duration"]) - float(audio["duration"])) < 0.75, (video, 
 assert float(data["format"]["duration"]) > 2, data
 print("Production MP4 playback/decode, 1920x1080 video and audio: PASS")
 PY
+
+# Create visual/audio QA diagnostics for human review from the actual rendered MP4.
+ffmpeg -hide_banner -v error -y -i "$OUT_DIR/production-render.mp4" -vf "fps=1/2,scale=480:-1,tile=3x1" -frames:v 1 "$OUT_DIR/render-contact-sheet.jpg"
+ffmpeg -hide_banner -i "$OUT_DIR/production-render.mp4" -af volumedetect -f null - 2> "$OUT_DIR/audio-quality.txt"
 
 # Build a clean authorized synthetic source for Shorts. The production render
 # already has burned-in scene captions, so reusing it would overlay a second SRT
@@ -244,7 +261,7 @@ cp "$TMP_DIR/shorts-response.json" "$OUT_DIR/shorts-response.json"
 if [[ "$IMAGE_SOURCE" == "synthetic-fallback" ]]; then
   IMAGE_DESCRIPTION="Both videos used deterministic synthetic test frames and Marathi TTS."
 else
-  IMAGE_DESCRIPTION="Both videos reused a validated Vertex AI scene image and Marathi TTS."
+  IMAGE_DESCRIPTION="All three render scenes reused a validated Vertex AI scene image and Marathi TTS."
 fi
 cat > "$OUT_DIR/README.txt" <<EOF
 Production synthetic E2E run: ${GITHUB_RUN_ID:-manual}-${GITHUB_RUN_ATTEMPT:-1}
@@ -252,7 +269,7 @@ Render job ID: $JOB_ID
 Shorts preview ID: $SHORTS_ID
 Image source: $IMAGE_SOURCE
 $IMAGE_DESCRIPTION
-One AI-generated 720p image-to-video scene was rendered; the remaining scene used the existing FFmpeg motion fallback.
+Three distinct 720p image-to-video provider interactions are required, one for each synthetic scene; strict mode fails if any scene falls back to FFmpeg still-image motion.
 Shorts used a separate clean synthetic source so the Shorts subtitle track is rendered exactly once.
 No third-party or YouTube source media was used. Nothing was uploaded or published to YouTube.
 EOF
