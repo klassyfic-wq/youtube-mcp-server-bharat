@@ -13,9 +13,11 @@ export function registerYoutubeShortsRightsTools(server: McpServer) {
   server.registerTool(
     "evaluate_short_source_rights",
     {
-      description: "Evaluate the user's rights attestations before any source-media Shorts editing. A YouTube licence label alone never clears third-party music/footage. This tool does not independently verify legal ownership or permission and does not download or edit media.",
+      description: "Evaluate rights attestations for a YouTube or other openly licensed video source before Shorts editing. A license label alone never clears third-party music/footage. This tool does not independently verify legal ownership or permission and does not download or edit media.",
       inputSchema: {
-        videoId: z.string().regex(/^[A-Za-z0-9_-]{11}$/),
+        videoId: z.string().regex(/^[A-Za-z0-9_-]{11}$/).optional(),
+        sourceId: z.string().trim().min(1).max(200).optional(),
+        sourceProvider: z.enum(["youtube", "internetArchive", "other"]).default("youtube"),
         licenseMetadata: z.enum(["creativeCommon", "youtube", "unknown"]),
         creatorPermissionConfirmed: z.boolean().describe("For standard/unknown licence, confirm documented permission from the rights holder."),
         thirdPartyAudioCleared: z.boolean().describe("Confirm music, voice, and other third-party audio are cleared or removed."),
@@ -26,6 +28,7 @@ export function registerYoutubeShortsRightsTools(server: McpServer) {
       },
     },
     async (input) => {
+      if (!input.videoId && !input.sourceId) return result({ decision: "blocked", mayProceedToShortsPreview: false, blockers: ["Provide a YouTube videoId or a sourceId from an authorized catalog."], note: "No media was fetched, rendered, uploaded or published." });
       const blockers: string[] = [];
       if (input.licenseMetadata !== "creativeCommon" && !input.creatorPermissionConfirmed) {
         blockers.push("Documented creator/rightsholder permission is required for a standard or unknown licence.");
@@ -40,7 +43,9 @@ export function registerYoutubeShortsRightsTools(server: McpServer) {
         blockers.push("Human review of the source and supporting rights evidence is still required.");
       }
       return result({
-        videoId: input.videoId,
+        videoId: input.videoId ?? null,
+        sourceId: input.sourceId ?? input.videoId,
+        sourceProvider: input.sourceProvider,
         decision: blockers.length === 0 ? "approved_for_preview" : blockers.some(blocker => blocker.startsWith("Human review")) && blockers.length === 1 ? "attestations_complete_pending_human_review" : "blocked",
         mayProceedToShortsPreview: blockers.length === 0,
         blockers,
