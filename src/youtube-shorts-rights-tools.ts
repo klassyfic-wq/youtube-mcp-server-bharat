@@ -57,3 +57,178 @@ export function registerYoutubeShortsRightsTools(server: McpServer) {
     },
   );
 }
+
+type PublicYoutubeRightsEnv = { YOUTUBE_API_KEY?: string };
+
+type YoutubeVideoResource = {
+  id: string;
+  snippet?: {
+    title?: string;
+    description?: string;
+    channelId?: string;
+    channelTitle?: string;
+    publishedAt?: string;
+    tags?: string[];
+    categoryId?: string;
+    defaultLanguage?: string;
+    defaultAudioLanguage?: string;
+  };
+  status?: {
+    privacyStatus?: string;
+    license?: "youtube" | "creativeCommon";
+    embeddable?: boolean;
+  };
+  contentDetails?: {
+    duration?: string;
+    licensedContent?: boolean;
+  };
+};
+
+type YoutubeChannelResource = {
+  id: string;
+  snippet?: {
+    title?: string;
+    description?: string;
+    customUrl?: string;
+    country?: string;
+  };
+  brandingSettings?: {
+    channel?: {
+      title?: string;
+      description?: string;
+      keywords?: string;
+      country?: string;
+    };
+  };
+};
+
+async function youtubeMetadata<T>(url: URL): Promise<T> {
+  const response = await fetch(url);
+  if (!response.ok) {
+    const detail = await response.text();
+    console.error("YouTube rights inspection API failed:", response.status, detail.slice(0, 300));
+    throw new Error(`YouTube Data API returned HTTP ${response.status}. Check API key, quota, and YouTube Data API v3 enablement.`);
+  }
+  return response.json() as Promise<T>;
+}
+
+/**
+ * Fetches public YouTube API metadata for independent review. This is evidence
+ * collection only: neither a CC label nor licensedContent=false proves ownership.
+ */
+export function registerPublicYoutubeRightsInspectionTool(
+  server: McpServer,
+  env: PublicYoutubeRightsEnv,
+) {
+  server.registerTool(
+    "inspect_public_youtube_video_rights",
+    {
+      description: "Fetch public YouTube video descriptions, license/privacy metadata, licensedContent flags, and the associated public channel descriptions for up to 50 video IDs in one call. Evidence collection only: this does not prove uploader ownership, clear third-party rights, fetch media/captions, or authorize Shorts processing.",
+      inputSchema: {
+        videoIds: z.array(z.string().trim().regex(/^[A-Za-z0-9_-]{11}$/)).min(1).max(50)
+          .describe("One to 50 YouTube video IDs. Duplicate IDs are removed before the API request."),
+      },
+    },
+    async ({ videoIds }) => {
+      try {
+        if (!env.YOUTUBE_API_KEY) {
+          throw new Error("YOUTUBE_API_KEY is not configured. No API request was made.");
+        }
+
+        const uniqueVideoIds = [...new Set(videoIds)];
+        const videosUrl = new URL("https://www.googleapis.com/youtube/v3/videos");
+        videosUrl.search = new URLSearchParams({
+          part: "snippet,status,contentDetails",
+          id: uniqueVideoIds.join(","),
+          key: env.YOUTUBE_API_KEY,
+        }).toString();
+        const videoData = await youtubeMetadata<{ items?: YoutubeVideoResource[] }>(videosUrl);
+        const videos = videoData.items ?? [];
+        const channelIds = [...new Set(videos.map(video => video.snippet?.channelId).filter((id): id is string => Boolean(id)))];
+
+        let channels: YoutubeChannelResource[] = [];
+        if (channelIds.length > 0) {
+          const channelsUrl = new URL("https://www.googleapis.com/youtube/v3/channels");
+          channelsUrl.search = new URLSearchParams({
+            part: "snippet,brandingSettings",
+            id: channelIds.join(","),
+            key: env.YOUTUBE_API_KEY,
+          }).toString();
+          const channelData = await youtubeMetadata<{ items?: YoutubeChannelResource[] }>(channelsUrl);
+          channels = channelData.items ?? [];
+        }
+
+        const channelsById = new Map(channels.map(channel => [channel.id, channel]));
+        const videosById = new Map(videos.map(video => [video.id, video]));
+        const results = uniqueVideoIds.map(videoId => {
+          const video = videosById.get(videoId);
+          if (!video) {
+            return {
+              videoId,
+              available: false,
+              rightsStatus: "not_assessed",
+              reviewStatus: "human_review_required",
+              reason: "Video was not returned by the YouTube Data API; it may be unavailable or inaccessible.",
+            };
+          }
+          const channelId = video.snippet?.channelId ?? null;
+          const channel = channelId ? channelsById.get(channelId) : undefined;
+          return {
+            videoId,
+            available: true,
+            videoUrl: `https://www.youtube.com/watch?v=${videoId}`,
+            title: video.snippet?.title ?? "",
+            description: video.snippet?.description ?? "",
+            publishedAt: video.snippet?.publishedAt ?? null,
+            channel: {
+              channelId,
+              title: channel?.snippet?.title ?? video.snippet?.channelTitle ?? "",
+              description: channel?.snippet?.description ?? channel?.brandingSettings?.channel?.description ?? "",
+              customUrl: channel?.snippet?.customUrl ?? null,
+              country: channel?.snippet?.country ?? channel?.brandingSettings?.channel?.country ?? null,
+              brandingKeywords: channel?.brandingSettings?.channel?.keywords ?? null,
+              metadataAvailable: Boolean(channel),
+            },
+            tags: video.snippet?.tags ?? [],
+            categoryId: video.snippet?.categoryId ?? null,
+            defaultLanguage: video.snippet?.defaultLanguage ?? null,
+            defaultAudioLanguage: video.snippet?.defaultAudioLanguage ?? null,
+            duration: video.contentDetails?.duration ?? null,
+            public: video.status?.privacyStatus === "public",
+            licenseMetadata: video.status?.license ?? "unavailable",
+            embeddable: video.status?.embeddable ?? false,
+            licensedContent: video.contentDetails?.licensedContent ?? null,
+            licensedContentMeaning: video.contentDetails?.licensedContent === true
+              ? "YouTube reports that the video contains content claimed by a content owner; investigate the claim and affected material."
+              : video.contentDetails?.licensedContent === false
+                ? "YouTube reports no content-owner claim flag for this video; this is not proof of ownership or absence of third-party rights."
+                : "YouTube did not provide this field.",
+            rightsStatus: "not_assessed",
+            reviewStatus: "human_review_required",
+          };
+        });
+
+        return result({
+          requestedCount: videoIds.length,
+          uniqueCount: uniqueVideoIds.length,
+          returnedCount: videos.length,
+          videos: results,
+          evidenceLimits: [
+            "Descriptions and channel metadata are uploader-supplied/public metadata and do not prove ownership.",
+            "Creative Commons metadata does not prove the uploader controls every music, animation, character, image, or footage right.",
+            "licensedContent is a content-owner claim signal, not a complete copyright or reuse-permission verdict.",
+            "The API does not expose private business contact details or independently authenticate credits.",
+          ],
+          nextAction: "Human-review descriptions, credits, source provenance, and license terms. Keep rightsStatus not_assessed until sufficient evidence and permission are independently established.",
+          note: "Metadata only. No video, audio, captions, or thumbnails were downloaded; nothing was rendered, uploaded, or published.",
+        });
+      } catch (error) {
+        console.error("Public YouTube rights inspection failed:", error instanceof Error ? error.message : "unknown error");
+        return {
+          content: [{ type: "text" as const, text: error instanceof Error ? error.message : "Public YouTube rights inspection failed." }],
+          isError: true,
+        };
+      }
+    },
+  );
+}
