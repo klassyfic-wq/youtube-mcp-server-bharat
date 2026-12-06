@@ -261,7 +261,7 @@ cp "$TMP_DIR/shorts-response.json" "$OUT_DIR/shorts-response.json"
 if [[ "$IMAGE_SOURCE" == "synthetic-fallback" ]]; then
   IMAGE_DESCRIPTION="Both videos used deterministic synthetic test frames and Marathi TTS."
 else
-  IMAGE_DESCRIPTION="Both videos reused a validated Vertex AI scene image and Marathi TTS."
+  IMAGE_DESCRIPTION="All three render scenes reused a validated Vertex AI scene image and Marathi TTS."
 fi
 cat > "$OUT_DIR/README.txt" <<EOF
 Production synthetic E2E run: ${GITHUB_RUN_ID:-manual}-${GITHUB_RUN_ATTEMPT:-1}
@@ -269,7 +269,7 @@ Render job ID: $JOB_ID
 Shorts preview ID: $SHORTS_ID
 Image source: $IMAGE_SOURCE
 $IMAGE_DESCRIPTION
-One AI-generated 720p image-to-video scene was rendered; the remaining scene used the existing FFmpeg motion fallback.
+Three distinct 720p image-to-video provider interactions are required, one for each synthetic scene; strict mode fails if any scene falls back to FFmpeg still-image motion.
 Shorts used a separate clean synthetic source so the Shorts subtitle track is rendered exactly once.
 No third-party or YouTube source media was used. Nothing was uploaded or published to YouTube.
 EOF
