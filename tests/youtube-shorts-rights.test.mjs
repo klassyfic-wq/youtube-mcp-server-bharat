@@ -65,3 +65,24 @@ test("all rights attestations plus human review approve preview but do not publi
   assert.deepEqual(data.blockers, []);
   assert.match(data.nextAction, /render_authorized_shorts_preview/);
 });
+
+test("Internet Archive source IDs can pass the same rights attestation gate", async () => {
+  const server = fakeServer();
+  registerYoutubeShortsRightsTools(server);
+  const response = await server.handlers.get("evaluate_short_source_rights")({
+    sourceId: "sample-open-video",
+    sourceProvider: "internetArchive",
+    licenseMetadata: "creativeCommon",
+    creatorPermissionConfirmed: false,
+    thirdPartyAudioCleared: true,
+    thirdPartyVisualsCleared: true,
+    attributionPlan: "Sample Nursery Rhyme by Open Video Creator, CC BY 4.0, source link included.",
+    authorizedSourceFileProvided: true,
+    humanReviewConfirmed: true,
+  });
+  const data = JSON.parse(response.content[0].text);
+  assert.equal(data.decision, "approved_for_preview");
+  assert.equal(data.sourceId, "sample-open-video");
+  assert.equal(data.sourceProvider, "internetArchive");
+  assert.equal(data.videoId, null);
+});
