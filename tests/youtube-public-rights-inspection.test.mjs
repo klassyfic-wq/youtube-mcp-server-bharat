@@ -52,7 +52,7 @@ test("batch inspection returns full video and public channel metadata without cl
     assert.equal(data.videos[0].rightsStatus, "not_assessed");
     assert.equal(data.videos[0].reviewStatus, "human_review_required");
     assert.equal(data.videos[1].available, false);
-    assert.match(data.evidenceLimits.join(" "), /not proof of ownership/);
+    assert.match(data.evidenceLimits.join(" "), /do not prove ownership/);
     assert.match(data.note, /nothing was rendered/);
   } finally {
     globalThis.fetch = originalFetch;
