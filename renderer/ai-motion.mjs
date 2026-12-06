@@ -29,20 +29,20 @@ export async function generateImageToVideo({ projectId, accessToken, inputImageU
   if (!inputImageUri.startsWith(bucketPrefix) || !outputPrefix.startsWith(bucketPrefix)) throw new Error("AI motion input and output must use the configured private media bucket.");
   if (!["16:9", "9:16"].includes(aspectRatio)) throw new Error("Unsupported AI motion aspect ratio.");
   if (!Number.isInteger(durationSeconds) || durationSeconds < 3 || durationSeconds > 15) throw new Error("AI motion duration must be between 3 and 15 seconds.");
+  if (!Number.isInteger(maxWaitMs) || maxWaitMs < 60_000 || maxWaitMs > AI_MOTION_MAX_WAIT_MS) throw new Error("AI motion wait budget must be between 1 and 25 minutes.");
+  const deadline = now() + maxWaitMs;
   const endpoint = API + "/projects/" + encodeURIComponent(projectId) + "/locations/global/interactions";
-  const response = await fetchImpl(endpoint, { method: "POST", headers: { authorization: "Bearer " + accessToken, "content-type": "application/json" }, body: JSON.stringify({ model: MODEL, background: true, input: [{ type: "text", text: prompt }, { type: "image", uri: inputImageUri, mime_type: inputImageUri.endsWith(".jpg") || inputImageUri.endsWith(".jpeg") ? "image/jpeg" : "image/png" }], response_format: [{ type: "video", delivery: "uri", gcs_uri: outputPrefix, aspect_ratio: aspectRatio, resolution: "720p", duration: durationSeconds + "s" }], generation_config: { video_config: { task: "image_to_video" } } }), signal: AbortSignal.timeout(AI_MOTION_REQUEST_TIMEOUT_MS) });
+  const response = await fetchImpl(endpoint, { method: "POST", headers: { authorization: "Bearer " + accessToken, "content-type": "application/json" }, body: JSON.stringify({ model: MODEL, background: true, input: [{ type: "text", text: prompt }, { type: "image", uri: inputImageUri, mime_type: inputImageUri.endsWith(".jpg") || inputImageUri.endsWith(".jpeg") ? "image/jpeg" : "image/png" }], response_format: [{ type: "video", delivery: "uri", gcs_uri: outputPrefix, aspect_ratio: aspectRatio, resolution: "720p", duration: durationSeconds + "s" }], generation_config: { video_config: { task: "image_to_video" } } }), signal: AbortSignal.timeout(Math.min(AI_MOTION_REQUEST_TIMEOUT_MS, maxWaitMs)) });
   const started = await response.json().catch(() => ({}));
   if (!response.ok || typeof started.id !== "string" || !started.id) {
     const detail = typeof started.error?.message === "string" ? started.error.message.slice(0, 500) : "";
     throw new Error("Gemini image-to-video request failed: HTTP " + response.status + (detail ? " — " + detail : "."));
   }
   const pollUrl = endpoint + "/" + encodeURIComponent(started.id);
-  if (!Number.isInteger(maxWaitMs) || maxWaitMs < 60_000 || maxWaitMs > AI_MOTION_MAX_WAIT_MS) throw new Error("AI motion wait budget must be between 1 and 25 minutes.");
-  const deadline = now() + maxWaitMs;
   let interaction = started;
   while (interaction.status !== "completed" && interaction.status !== "failed" && now() < deadline) {
-    await sleepImpl(5000);
-    const poll = await fetchImpl(pollUrl, { headers: { authorization: "Bearer " + accessToken }, signal: AbortSignal.timeout(AI_MOTION_POLL_TIMEOUT_MS) });
+    await sleepImpl(Math.min(5000, Math.max(1, deadline - now())));
+    const poll = await fetchImpl(pollUrl, { headers: { authorization: "Bearer " + accessToken }, signal: AbortSignal.timeout(Math.min(AI_MOTION_POLL_TIMEOUT_MS, Math.max(1000, deadline - now()))) });
     interaction = await poll.json().catch(() => ({}));
     if (!poll.ok) {
       const detail = typeof interaction.error?.message === "string" ? interaction.error.message.slice(0, 500) : "";

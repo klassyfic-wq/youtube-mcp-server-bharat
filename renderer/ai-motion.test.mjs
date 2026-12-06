@@ -62,3 +62,6 @@ test("strict AI motion allows three scenes and rejects counts over the cap",()=>
 test("optional AI motion remains bounded and retains fallback behavior",()=>{assert.deepEqual(resolveAiMotionPolicy({enabled:true,bucket:"private",manifest:{enableAiMotion:true},sceneCount:5,maxScenes:3}),{strict:false,enabled:true,maxScenes:3});assert.equal(resolveAiMotionPolicy({enabled:false,bucket:"private",manifest:{enableAiMotion:true},sceneCount:2,maxScenes:3}).enabled,false);});
 
 test("per-scene timeout budget bounds a three-scene production render",()=>{assert.equal(AI_MOTION_SCENE_WAIT_MS,12*60*1000);assert.ok(AI_MOTION_SCENE_WAIT_MS*3<60*60*1000);});
+
+
+test("rejects invalid per-scene wait budget before calling the video provider",async()=>{let calls=0;await assert.rejects(()=>generateImageToVideo({projectId:"p",accessToken:"t",bucket:"b",inputImageUri:"gs://b/in.png",outputPrefix:"gs://b/out/",prompt:"animate",durationSeconds:4,maxWaitMs:1000,fetchImpl:async()=>{calls++;return new Response("{}",{status:200});}}),/wait budget must be between 1 and 25 minutes/);assert.equal(calls,0);});
