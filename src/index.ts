@@ -8,7 +8,7 @@ import { registerYoutubeManagementTools } from "./youtube-management-tools";
 import { registerYoutubeUploadTools } from "./youtube-upload-tools";
 import { registerVideoWorkflowTools } from "./youtube-video-workflow-tools";
 import { registerYoutubeShortsDiscoveryTools } from "./youtube-shorts-discovery-tools";
-import { registerYoutubeShortsRightsTools } from "./youtube-shorts-rights-tools";
+import { registerPublicYoutubeRightsInspectionTool, registerYoutubeShortsRightsTools } from "./youtube-shorts-rights-tools";
 import { registerOpenVideoSourceTools } from "./open-video-source-tools";
 import { registerAiVideoPlanningTools } from "./youtube-ai-planning-tools";
 import { registerVideoMediaManifestTools } from "./youtube-media-manifest-tools";
@@ -129,6 +129,7 @@ function createServer() {
   registerVideoWorkflowTools(server, authProps, env);
   registerYoutubeShortsDiscoveryTools(server, env);
   registerYoutubeShortsRightsTools(server);
+  registerPublicYoutubeRightsInspectionTool(server, env);
   registerOpenVideoSourceTools(server);
   registerAiVideoPlanningTools(server, authProps, env);
   registerVideoMediaManifestTools(server, authProps, env);
