@@ -9,7 +9,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { encodeRenderManifest, decodeRenderManifest } from "./render-job-manifest.mjs";
 import { reconcileCloudRunResult } from "./cloud-run-reconcile.mjs";
-import { generateImageToVideo, imageToVideoPrompt } from "./ai-motion.mjs";
+import { generateImageToVideo, imageToVideoPrompt, resolveAiMotionPolicy } from "./ai-motion.mjs";
 
 const PORT = Number(process.env.PORT || 8787);
 const SECRET = process.env.RENDERER_SHARED_SECRET;
@@ -24,6 +24,8 @@ const RENDERER_JOB_NAME = process.env.RENDERER_JOB_NAME;
 const CLOUD_RUN_JOBS_MODE = process.env.RENDER_EXECUTION_MODE === "cloud-run-jobs";
 const AI_MOTION_ENABLED = process.env.RENDER_AI_MOTION_ENABLED === "true";
 const AI_MOTION_BUCKET = process.env.RENDERER_MEDIA_BUCKET;
+const AI_MOTION_MAX_SCENES = Number(process.env.RENDER_AI_MOTION_MAX_SCENES || 3);
+const AI_MOTION_SCENE_WAIT_MS = 12 * 60 * 1000;
 
 async function googleAccessToken() {
   const response = await fetch("http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token", {
@@ -322,6 +324,7 @@ function validateManifest(m) {
 }
 async function render(jobId, manifest, edits = {}) {
   const { tracks, duration } = validateManifest(manifest);
+  const motionPolicy = resolveAiMotionPolicy({ enabled: AI_MOTION_ENABLED, bucket: AI_MOTION_BUCKET, manifest, sceneCount: tracks.length, maxScenes: AI_MOTION_MAX_SCENES });
   const work = await mkdtemp(path.join(tmpdir(), "yt-render-"));
   const finalDir = path.resolve(DATA_DIR, jobId);
   try {
@@ -345,9 +348,9 @@ async function render(jobId, manifest, edits = {}) {
         await writeFile(overlayFile, overlay, "utf8");
       }
       // Marathi captions use drawtext=fontfile=/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf inside the shared filter helper.
-      // AI motion is explicitly opt-in per manifest and runtime, and capped to one scene per job by default.
+      // AI motion is opt-in per manifest and runtime; strict mode requires every scene, with a configurable scene cap.
       // All narration remains the authoritative audio track; generated video audio is discarded.
-      const canGenerateAiMotion = AI_MOTION_ENABLED && AI_MOTION_BUCKET && manifest.enableAiMotion === true && aiMotionScenes.length < 1;
+      const canGenerateAiMotion = motionPolicy.enabled && index < motionPolicy.maxScenes;
       let generatedVideoPath;
       if (canGenerateAiMotion) {
         const imageBytes = await readFile(image);
@@ -371,6 +374,7 @@ async function render(jobId, manifest, edits = {}) {
           prompt: imageToVideoPrompt(track),
           aspectRatio: manifest.aspectRatio === "9:16" ? "9:16" : "16:9",
           durationSeconds: Math.min(15, Math.max(3, Math.ceil(durationForScene))),
+          maxWaitMs: AI_MOTION_SCENE_WAIT_MS,
         });
         generatedVideoPath = path.join(DATA_DIR, motion.objectName);
         let available = false;
@@ -390,6 +394,7 @@ async function render(jobId, manifest, edits = {}) {
       }
       clips.push(clip);
     }
+    if (motionPolicy.strict && aiMotionScenes.length !== tracks.length) throw new Error("Strict AI motion render incomplete: every scene must have a confirmed provider-generated motion clip.");
     const rawVideo = path.join(work, "joined.mp4");
     await run("ffmpeg", buildSceneJoinArgs({
       clipPaths: clips,

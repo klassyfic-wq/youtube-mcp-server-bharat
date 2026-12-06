@@ -191,6 +191,20 @@ test("synthetic HTTP-to-FFmpeg render produces a playable MP4 with synchronized 
   assert.ok(frameHashes.length >= 2, "Motion check must sample at least two frames.");
   assert.notEqual(frameHashes[0], frameHashes[1], "Static generated imagery must have visible Ken Burns motion.");
 
+  const strictJobId = randomUUID();
+  const strictManifest = { ...manifest, jobId: strictJobId, enableAiMotion: true, requireAiMotionForAllScenes: true };
+  const strictQueued = await fetch(`${base}/render`, { method: "POST", headers, body: JSON.stringify({ jobId: strictJobId, manifest: strictManifest }) });
+  assert.equal(strictQueued.status, 202, await strictQueued.text());
+  let strictStatus;
+  for (let attempt = 0; attempt < 80; attempt++) {
+    const response = await fetch(`${base}/jobs/${strictJobId}`, { headers });
+    strictStatus = await response.json();
+    if (strictStatus.status === "failed" || strictStatus.status === "preview_ready") break;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  assert.equal(strictStatus?.status, "failed", "Strict AI motion must fail closed when the provider is disabled.");
+  assert.match(strictStatus?.error || "", /Strict AI motion requires enableAiMotion=true/);
+
   const shortsResponse = await fetch(base + "/v1/shorts/preview", {
     method: "POST",
     headers,
