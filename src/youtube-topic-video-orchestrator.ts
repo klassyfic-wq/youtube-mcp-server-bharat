@@ -137,7 +137,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
       const rendererBase = cleanHttps(rendererUrlValue, "RENDERER_API_URL");
       const mediaBase = cleanHttps(env.MEDIA_BASE_URL, "MEDIA_BASE_URL");
       const languageCode = input.language.trim().toLowerCase();
-      const defaultVoice = /^(mr|marathi)([-_\\s]|$)/.test(languageCode) ? env.TTS_VOICE : undefined;
+      const defaultVoice = /^(mr|marathi)([-_\s]|$)/.test(languageCode) ? env.TTS_VOICE : undefined;
       const voice = input.voiceId ?? defaultVoice;
       if (!voice) throw new Error("A voiceId matching the requested language is required. The configured default voice is Marathi and will not be used for a different language; no provider was called.");
       if (input.idempotencyKey) {
