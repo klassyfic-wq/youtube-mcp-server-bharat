@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { registerOpenVideoSourceTools } from "../src/open-video-source-tools.ts";
+import { registerYoutubeShortsRightsTools } from "../src/youtube-shorts-rights-tools.ts";
 
 function fakeServer() {
   const handlers = new Map();
@@ -106,4 +107,51 @@ test("rejects unsafe identifiers and file traversal", async () => {
   assert.equal(badId.isError, true);
   const badFile = await server.handlers.get("resolve_open_video_source")({ identifier: "sample-open-video", fileName: "../secret.mp4" });
   assert.equal(badFile.isError, true);
+});
+
+
+test("discovery -> exact license revalidation -> human rights gate is fail-closed before Shorts rendering", async () => {
+  const server = fakeServer();
+  registerOpenVideoSourceTools(server);
+  registerYoutubeShortsRightsTools(server);
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async input => {
+    const url = new URL(String(input));
+    if (url.pathname === "/advancedsearch.php") {
+      return Response.json({ response: { docs: url.searchParams.get("q").includes("by/4.0") ? [{ identifier: "sample-open-video" }] : [] } });
+    }
+    if (url.pathname === "/metadata/sample-open-video") return Response.json(item);
+    throw new Error("Unexpected URL " + url);
+  };
+  try {
+    const found = await server.handlers.get("search_openly_licensed_video_sources")({ topic: "nursery rhyme", maxResults: 3 });
+    const candidate = JSON.parse(found.content[0].text).videos[0];
+    assert.equal(candidate.rightsStatus, "metadata_verified_human_review_required");
+
+    const resolved = await server.handlers.get("resolve_open_video_source")({ identifier: candidate.identifier, fileName: candidate.files[0].name });
+    const source = JSON.parse(resolved.content[0].text);
+    assert.equal(source.license, "CC BY 4.0");
+    assert.equal(source.rightsStatus, "metadata_verified_human_review_required");
+
+    const blocked = await server.handlers.get("evaluate_short_source_rights")({
+      sourceId: source.identifier, sourceProvider: "internetArchive", licenseMetadata: "creativeCommon",
+      creatorPermissionConfirmed: false, thirdPartyAudioCleared: false, thirdPartyVisualsCleared: false,
+      attributionPlan: source.attributionTemplate, authorizedSourceFileProvided: false, humanReviewConfirmed: false,
+    });
+    const blockedResult = JSON.parse(blocked.content[0].text);
+    assert.equal(blockedResult.mayProceedToShortsPreview, false);
+    assert.ok(blockedResult.blockers.length >= 3);
+
+    const approved = await server.handlers.get("evaluate_short_source_rights")({
+      sourceId: source.identifier, sourceProvider: "internetArchive", licenseMetadata: "creativeCommon",
+      creatorPermissionConfirmed: false, thirdPartyAudioCleared: true, thirdPartyVisualsCleared: true,
+      attributionPlan: source.attributionTemplate, authorizedSourceFileProvided: true, humanReviewConfirmed: true,
+    });
+    const approvedResult = JSON.parse(approved.content[0].text);
+    assert.equal(approvedResult.decision, "approved_for_preview");
+    assert.equal(approvedResult.mayProceedToShortsPreview, true);
+    assert.match(approvedResult.verification, /not independently verified/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
