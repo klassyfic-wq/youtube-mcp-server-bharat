@@ -33,6 +33,8 @@ test("renderer tool sends scene assets to async FFmpeg service and polls complet
     assert.equal(queued.status,"queued");
     assert.equal(sent.manifest.voiceoverTracks[0].audioUrl.startsWith("https://worker.example.test/media/audio/"),true);
     assert.equal(sent.manifest.voiceoverTracks[0].imageUrl.startsWith("https://worker.example.test/media/image/"),true);
+    assert.equal(sent.manifest.enableAiMotion,true);
+    assert.equal(sent.manifest.requireAiMotionForAllScenes,true);
     assert.equal(JSON.parse(kv.values.get(`youtube:video-job:${userId}:${jobId}`)).stage,"render");
     const ready=parse(await server.handlers.get("get_video_render_status")({jobId}));
     assert.equal(ready.status,"preview_ready");
@@ -80,6 +82,8 @@ test("renderer tool can queue a single-scene preview from a multi-scene manifest
     assert.equal(sent.manifest.voiceoverTracks.length, 1);
     assert.equal(sent.manifest.voiceoverTracks[0].sceneNumber, 1);
     assert.equal(sent.manifest.voiceoverTracks[0].startSeconds, 0);
+    assert.equal(sent.manifest.enableAiMotion,true);
+    assert.equal(sent.manifest.requireAiMotionForAllScenes,true);
     assert.match(sent.manifest.subtitles.content, /नमस्कार/);
     const missing = await server.handlers.get("render_video_preview")({ jobId, sceneNumber: 9 });
     assert.equal(missing.isError, true);
