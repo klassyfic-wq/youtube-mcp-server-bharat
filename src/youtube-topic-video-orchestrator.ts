@@ -68,7 +68,7 @@ function splitCaption(value: string) {
 }
 function cleanHttps(value: string, name: string) {
   const url = new URL(value);
-  if (url.protocol !== "https:" || url.username || url.password || url.hash) throw new Error(name + " must be a clean HTTPS URL.");
+  if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) throw new Error(name + " must be a clean HTTPS URL without credentials, query, or fragment.");
   return url;
 }
 async function generateImage(env: OrchestratorEnv, prompt: string, aspectRatio: string) {
@@ -208,7 +208,10 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
         const detail = (await renderResponse.text().catch(()=>"")).slice(0,500);
         throw new Error("Renderer did not queue the private preview (HTTP " + renderResponse.status + "): " + detail);
       }
-      const queued = await renderResponse.json().catch(()=>({}));
+      const queued = await renderResponse.json().catch(()=>({})) as { jobId?: string; executionMode?: string; dispatchOutcomeUnknown?: boolean };
+      if (queued.jobId !== jobId || queued.executionMode !== "cloud-run-jobs" || queued.dispatchOutcomeUnknown === true) {
+        throw new Error("Renderer returned incomplete or ambiguous dispatch metadata; check the job status before retrying to avoid duplicate provider charges.");
+      }
       job.stage = "render"; job.artifacts = { script: `kv://${scriptKey(userId,jobId)}`, scenePlan: `kv://${scenesKey(userId,jobId)}`, mediaManifest: `kv://${manifestKey(userId,jobId)}`, videoPreview: `renderer://${jobId}` }; job.updatedAt = new Date().toISOString();
       await env.OAUTH_KV.put(jobKey(userId,jobId), JSON.stringify(job), { expirationTtl: TTL });
       return response({ jobId, status: "queued", stage: "render", sceneCount: 3, totalDurationSeconds: total, script: output.script, scenePlan: output.scenePlan, aiPlanningProvider: { tier: ai.provider, model: ai.model, estimatedMaxCostUsd: ai.estimatedMaxCostUsd }, imageProvider: env.IMAGE_MODEL ?? "gemini-2.5-flash-image", voice, aiMotionRequiredForAllScenes: true, renderer: queued, nextAction: "Call get_video_render_status with this jobId until preview_ready, then call create_video_preview_link. The preview remains private; no YouTube upload or publish occurred.", note: "Image, TTS and AI-motion providers may incur configured charges; this tool required explicit confirmation. Paid text-AI fallback remains subject to the configured per-request cap." });
