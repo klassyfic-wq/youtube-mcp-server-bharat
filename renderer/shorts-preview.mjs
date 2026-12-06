@@ -12,7 +12,9 @@ export function validateShortsPreviewRequest(payload, allowedHosts) {
   if (!payload || typeof payload !== "object") throw new Error("A Shorts preview request is required.");
   let source;
   try { source = new URL(payload.sourceVideoUrl); } catch { throw new Error("sourceVideoUrl must be a valid HTTPS URL."); }
-  if (source.protocol !== "https:" || source.username || source.password || source.hash || !allowedHosts.has(source.hostname.toLowerCase())) {
+  const hostname = source.hostname.toLowerCase();
+  const allowed = [...allowedHosts].some(host => hostname === host || hostname.endsWith("." + host));
+  if (source.protocol !== "https:" || source.username || source.password || source.hash || !allowed) {
     throw new Error("Source video URL must use HTTPS and a host in ASSET_HOST_ALLOWLIST.");
   }
   const startSeconds = payload.startSeconds;
