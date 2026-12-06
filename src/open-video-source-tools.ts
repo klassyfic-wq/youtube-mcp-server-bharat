@@ -93,17 +93,14 @@ export function registerOpenVideoSourceTools(server: McpServer) {
       if (safeTopic.length < 2) throw new Error("Topic must contain searchable letters or numbers.");
       const licenses = await Promise.all(LICENSES.map(async license => {
         const query = new URL("https://archive.org/advancedsearch.php");
-        query.search = new URLSearchParams({
-          q: `mediatype:movies AND licenseurl:*\${license.query}* AND "${safeTopic}"`,
-          "fl[]": "identifier",
-          "fl[]": "title",
-          "fl[]": "creator",
-          "fl[]": "licenseurl",
-          "fl[]": "downloads",
+        const params = new URLSearchParams({
+          q: `mediatype:movies AND licenseurl:*${license.query}* AND "${safeTopic}"`,
           rows: String(maxResults),
           page: "1",
           output: "json",
-        }).toString();
+        });
+        for (const field of ["identifier", "title", "creator", "licenseurl", "downloads"]) params.append("fl[]", field);
+        query.search = params.toString();
         return fetchJson<{ response?: { docs?: Array<{ identifier?: string }> } }>(query);
       }));
       const identifiers = [...new Set(licenses.flatMap(value => value.response?.docs ?? []).map(item => item.identifier).filter((value): value is string => Boolean(value)))].slice(0, maxResults * 3);
