@@ -4,7 +4,8 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-11-20",
   "compatibility_flags": [
-    "nodejs_compat"
+    "nodejs_compat",
+    "fetch_redirect_error"
   ],
   "vars": {
     "MCP_RESOURCE": "https://youtube-mcp-server-bharat.klassyfic.workers.dev/mcp",
