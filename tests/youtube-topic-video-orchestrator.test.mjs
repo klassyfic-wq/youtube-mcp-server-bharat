@@ -85,6 +85,7 @@ test("one-call topic orchestration generates 3 scene assets and queues strict pr
       topic: "Learning about nature",
       title: "Nature for beginners",
       language: "English",
+      voiceId: "en-US-Test",
       durationMinutes: 0.5,
       audience: "young learners",
       aspectRatio: "16:9",
