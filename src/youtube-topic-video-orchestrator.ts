@@ -194,10 +194,10 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
           env.OAUTH_KV.put(iKey, JSON.stringify({ schemaVersion: 1, jobId, sceneNumber: track.sceneNumber, format: image.format, contentType: image.contentType, byteLength: image.bytes.length, imageBase64: toBase64(image.bytes), createdAt: new Date().toISOString() }), { expirationTtl: TTL }),
           env.OAUTH_KV.put(aKey, JSON.stringify({ schemaVersion: 1, jobId, sceneNumber: track.sceneNumber, format: "mp3", contentType: audio.contentType, byteLength: audio.bytes.length, audioBase64: toBase64(audio.bytes), createdAt: new Date().toISOString() }), { expirationTtl: TTL }),
         ]);
-        const imageToken = token(), audioToken = token(), expiresAt = Date.now() + 30 * 60 * 1000;
+        const imageToken = token(), audioToken = token(), expiresAt = Date.now() + 60 * 60 * 1000;
         await Promise.all([
-          env.OAUTH_KV.put(imageGrantKey(imageToken), JSON.stringify({ imageKey: iKey, userId, jobId, sceneNumber: track.sceneNumber, expiresAt }), { expirationTtl: 1800 }),
-          env.OAUTH_KV.put(audioGrantKey(audioToken), JSON.stringify({ audioKey: aKey, userId, jobId, sceneNumber: track.sceneNumber, expiresAt }), { expirationTtl: 1800 }),
+          env.OAUTH_KV.put(imageGrantKey(imageToken), JSON.stringify({ imageKey: iKey, userId, jobId, sceneNumber: track.sceneNumber, expiresAt }), { expirationTtl: 3600 }),
+          env.OAUTH_KV.put(audioGrantKey(audioToken), JSON.stringify({ audioKey: aKey, userId, jobId, sceneNumber: track.sceneNumber, expiresAt }), { expirationTtl: 3600 }),
         ]);
         return { ...track, imageArtifactRef, audioArtifactRef, imageUrl: new URL(`/media/image/${imageToken}`, mediaBase).toString(), audioUrl: new URL(`/media/audio/${audioToken}`, mediaBase).toString(), imageModel: image.model };
       }));
