@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generateImageToVideo, imageToVideoPrompt, AI_MOTION_MAX_WAIT_MS, AI_MOTION_REQUEST_TIMEOUT_MS, AI_MOTION_POLL_TIMEOUT_MS } from "./ai-motion.mjs";
+import { generateImageToVideo, imageToVideoPrompt, resolveAiMotionPolicy, AI_MOTION_MAX_WAIT_MS, AI_MOTION_REQUEST_TIMEOUT_MS, AI_MOTION_POLL_TIMEOUT_MS, AI_MOTION_SCENE_WAIT_MS } from "./ai-motion.mjs";
 
 test("uses bounded timeouts suitable for long-running Gemini Omni interactions", () => {
   assert.ok(AI_MOTION_REQUEST_TIMEOUT_MS >= 10 * 60 * 1000);
@@ -53,3 +53,12 @@ test("builds a text-free motion prompt from scene context", () => {
   assert.match(prompt, /Do not add text/);
   assert.match(prompt, /Silent visual only/);
 });
+
+
+test("strict AI motion requires provider configuration and explicit opt-in",()=>{const manifest={enableAiMotion:true,requireAiMotionForAllScenes:true};assert.throws(()=>resolveAiMotionPolicy({enabled:false,bucket:"private",manifest,sceneCount:3}),/requires enableAiMotion=true and an enabled private-bucket/);assert.throws(()=>resolveAiMotionPolicy({enabled:true,bucket:"",manifest,sceneCount:3}),/requires enableAiMotion=true and an enabled private-bucket/);assert.throws(()=>resolveAiMotionPolicy({enabled:true,bucket:"private",manifest:{requireAiMotionForAllScenes:true},sceneCount:3}),/requires enableAiMotion=true/);});
+
+test("strict AI motion allows three scenes and rejects counts over the cap",()=>{const manifest={enableAiMotion:true,requireAiMotionForAllScenes:true};assert.deepEqual(resolveAiMotionPolicy({enabled:true,bucket:"private",manifest,sceneCount:3,maxScenes:3}),{strict:true,enabled:true,maxScenes:3});assert.throws(()=>resolveAiMotionPolicy({enabled:true,bucket:"private",manifest,sceneCount:4,maxScenes:3}),/exceeds the configured/);assert.throws(()=>resolveAiMotionPolicy({enabled:true,bucket:"private",manifest,sceneCount:3,maxScenes:6}),/between 1 and 5/);});
+
+test("optional AI motion remains bounded and retains fallback behavior",()=>{assert.deepEqual(resolveAiMotionPolicy({enabled:true,bucket:"private",manifest:{enableAiMotion:true},sceneCount:5,maxScenes:3}),{strict:false,enabled:true,maxScenes:3});assert.equal(resolveAiMotionPolicy({enabled:false,bucket:"private",manifest:{enableAiMotion:true},sceneCount:2,maxScenes:3}).enabled,false);});
+
+test("per-scene timeout budget bounds a three-scene production render",()=>{assert.equal(AI_MOTION_SCENE_WAIT_MS,12*60*1000);assert.ok(AI_MOTION_SCENE_WAIT_MS*3<60*60*1000);});

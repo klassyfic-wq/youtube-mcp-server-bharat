@@ -21,11 +21,11 @@ Turn a user topic into a complete, multi-scene AI-generated video and verify the
 
 ### 3. Genuine AI motion for every scene
 - [ ] Trace current Gemini Omni image-to-video path and FFmpeg fallback behavior.
-- [ ] Ensure each scene requests genuine image-to-video motion, not just pan/zoom.
+- [x] Add strict mode for genuine image-to-video motion across every scene, capped at three scenes.
 - [ ] Preserve scene identity, avoid morphing/flicker, and bound duration/resolution.
-- [ ] Add explicit per-scene motion status/provider metadata.
-- [ ] Fail or clearly mark partial output if any scene silently falls back to FFmpeg.
-- [ ] Keep provider timeout/retry budgets bounded and avoid duplicate paid requests.
+- [x] Preserve per-scene provider/model/interaction metadata in render results.
+- [x] Strict mode fails closed if any scene lacks a confirmed provider-generated motion clip.
+- [x] Bound each scene to a 12-minute provider wait budget; three scenes fit within the 60-minute Cloud Run Job timeout. No automatic retry is issued for ambiguous generation outcomes.
 
 ### 4. Voiceover and subtitles
 - [ ] Generate narration in the requested language with a matching voice.

@@ -3,6 +3,17 @@ const API = "https://aiplatform.googleapis.com/v1beta1";
 export const AI_MOTION_MAX_WAIT_MS = 25 * 60 * 1000;
 export const AI_MOTION_REQUEST_TIMEOUT_MS = 10 * 60 * 1000;
 export const AI_MOTION_POLL_TIMEOUT_MS = 60 * 1000;
+export const AI_MOTION_SCENE_WAIT_MS = 12 * 60 * 1000;
+
+export function resolveAiMotionPolicy({ enabled, bucket, manifest, sceneCount, maxScenes = 3 }) {
+  if (!Number.isInteger(maxScenes) || maxScenes < 1 || maxScenes > 5) throw new Error("AI motion max scenes must be an integer between 1 and 5.");
+  if (!Number.isInteger(sceneCount) || sceneCount < 1) throw new Error("AI motion policy requires at least one scene.");
+  const strict = manifest?.requireAiMotionForAllScenes === true;
+  const requested = manifest?.enableAiMotion === true || strict;
+  if (strict && (!enabled || !bucket || manifest?.enableAiMotion !== true)) throw new Error("Strict AI motion requires enableAiMotion=true and an enabled private-bucket AI motion provider.");
+  if (strict && sceneCount > maxScenes) throw new Error("Strict AI motion scene count exceeds the configured AI_MOTION_MAX_SCENES safety limit.");
+  return { strict, enabled: Boolean(requested && enabled && bucket), maxScenes };
+}
 
 function safeGsUri(value, bucket, prefix) {
   const bucketPrefix = "gs://" + bucket + "/";
@@ -12,7 +23,7 @@ function safeGsUri(value, bucket, prefix) {
   return objectName;
 }
 
-export async function generateImageToVideo({ projectId, accessToken, inputImageUri, outputPrefix, bucket, prompt, aspectRatio = "16:9", durationSeconds = 8, fetchImpl = fetch, sleepImpl = ms => new Promise(resolve => setTimeout(resolve, ms)), now = () => Date.now() }) {
+export async function generateImageToVideo({ projectId, accessToken, inputImageUri, outputPrefix, bucket, prompt, aspectRatio = "16:9", durationSeconds = 8, maxWaitMs = AI_MOTION_MAX_WAIT_MS, fetchImpl = fetch, sleepImpl = ms => new Promise(resolve => setTimeout(resolve, ms)), now = () => Date.now() }) {
   if (!projectId || !accessToken || !bucket || !inputImageUri || !outputPrefix || !prompt?.trim()) throw new Error("AI motion generation is missing required configuration.");
   const bucketPrefix = "gs://" + bucket + "/";
   if (!inputImageUri.startsWith(bucketPrefix) || !outputPrefix.startsWith(bucketPrefix)) throw new Error("AI motion input and output must use the configured private media bucket.");
@@ -26,7 +37,8 @@ export async function generateImageToVideo({ projectId, accessToken, inputImageU
     throw new Error("Gemini image-to-video request failed: HTTP " + response.status + (detail ? " — " + detail : "."));
   }
   const pollUrl = endpoint + "/" + encodeURIComponent(started.id);
-  const deadline = now() + AI_MOTION_MAX_WAIT_MS;
+  if (!Number.isInteger(maxWaitMs) || maxWaitMs < 60_000 || maxWaitMs > AI_MOTION_MAX_WAIT_MS) throw new Error("AI motion wait budget must be between 1 and 25 minutes.");
+  const deadline = now() + maxWaitMs;
   let interaction = started;
   while (interaction.status !== "completed" && interaction.status !== "failed" && now() < deadline) {
     await sleepImpl(5000);
