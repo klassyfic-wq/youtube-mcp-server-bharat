@@ -136,8 +136,10 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
       if (!rendererKey || !rendererUrlValue || !env.MEDIA_BASE_URL) throw new Error("Renderer or private media delivery configuration is incomplete; no media provider was called.");
       const rendererBase = cleanHttps(rendererUrlValue, "RENDERER_API_URL");
       const mediaBase = cleanHttps(env.MEDIA_BASE_URL, "MEDIA_BASE_URL");
-      const voice = input.voiceId ?? env.TTS_VOICE;
-      if (!voice) throw new Error("No voice selected. Supply voiceId or configure TTS_VOICE; no provider was called.");
+      const languageCode = input.language.trim().toLowerCase();
+      const defaultVoice = /^(mr|marathi)([-_\\s]|$)/.test(languageCode) ? env.TTS_VOICE : undefined;
+      const voice = input.voiceId ?? defaultVoice;
+      if (!voice) throw new Error("A voiceId matching the requested language is required. The configured default voice is Marathi and will not be used for a different language; no provider was called.");
       if (input.idempotencyKey) {
         const existing = await env.OAUTH_KV.get(idempotencyKey(userId, input.idempotencyKey));
         if (existing) return response({ jobId: existing, status: "already_started", nextAction: "Use get_video_job_status or get_video_render_status; this idempotency key will not create duplicate provider charges." });
