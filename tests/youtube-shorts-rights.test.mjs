@@ -54,6 +54,8 @@ test("all rights attestations plus human review approve preview but do not publi
   const response = await server.handlers.get("evaluate_short_source_rights")({
     videoId: "abcdefghijk",
     licenseMetadata: "youtube",
+    licensedContent: false,
+    contentOwnerClaimDisposition: "no_claim_reported",
     creatorPermissionConfirmed: true,
     thirdPartyAudioCleared: true,
     thirdPartyVisualsCleared: true,
