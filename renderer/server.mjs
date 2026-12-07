@@ -407,13 +407,14 @@ async function render(jobId, manifest, edits = {}) {
     // FFmpeg faststart seeks backwards while writing MP4; keep that on local disk.
     const localOutput = path.join(work, "preview.mp4");
     await run("ffmpeg", ["-y","-i",rawVideo,"-vf",`subtitles=${subtitle.replaceAll("\\","/").replaceAll(":","\\:")}`,"-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p","-c:a","copy","-movflags","+faststart",localOutput]);
+    const finalDuration = await probeDuration(localOutput);
     const bytes = await readFile(localOutput);
     if (!bytes.length) throw new Error("FFmpeg returned an empty render preview.");
     // Upload only the completed MP4 to GCSFuse, avoiding seek/out-of-order writes.
     const output = path.join(finalDir, "preview.mp4");
     await writeFile(output, bytes);
     const info = await stat(output);
-    return { jobId, status: "preview_ready", previewPath: output, byteLength: info.size, durationSeconds: actualDurations.reduce((a,b)=>a+b,0), sceneCount: tracks.length, aiMotionScenes, revision: (jobs.get(jobId)?.revision || 0) + 1 };
+    return { jobId, status: "preview_ready", previewPath: output, byteLength: info.size, durationSeconds: finalDuration, sceneCount: tracks.length, aiMotionScenes, revision: (jobs.get(jobId)?.revision || 0) + 1 };
   } finally { await rm(work, { recursive: true, force: true }); }
 }
 const app = http.createServer(async (req,res) => {
