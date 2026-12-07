@@ -25,11 +25,19 @@ export function registerYoutubeShortsRightsTools(server: McpServer) {
         attributionPlan: z.string().trim().max(2000).default(""),
         authorizedSourceFileProvided: z.boolean().describe("Confirm the source media file was supplied by the rights holder or obtained through a permitted source."),
         humanReviewConfirmed: z.boolean().default(false).describe("Confirm a human inspected the source and supporting permission/licence evidence."),
+        licensedContent: z.boolean().nullable().optional().describe("YouTube contentDetails.licensedContent claim signal; null/omitted means not reported."),
+        contentOwnerClaimDisposition: z.enum(["unknown", "unresolved", "resolved", "no_claim_reported", "not_reported"]).default("unknown").describe("Human-reviewed disposition of YouTube's content-owner claim signal. This is not a legal ownership verdict."),
+        claimEvidenceReference: z.string().trim().min(1).max(2000).optional().describe("Reference/URL or internal evidence ID supporting a resolved claim disposition."),
       },
     },
     async (input) => {
       if (!input.videoId && !input.sourceId) return result({ decision: "blocked", mayProceedToShortsPreview: false, blockers: ["Provide a YouTube videoId or a sourceId from an authorized catalog."], note: "No media was fetched, rendered, uploaded or published." });
       const blockers: string[] = [];
+      if (input.licensedContent === true && input.contentOwnerClaimDisposition !== "resolved") blockers.push("YouTube reports a content-owner claim. Shorts preview is blocked until a human verifies that the claim is resolved.");
+      if (input.licensedContent === false && !["no_claim_reported", "resolved"].includes(input.contentOwnerClaimDisposition)) blockers.push("YouTube reports no claim flag, but a human must explicitly record no_claim_reported or provide a documented resolved disposition; this flag does not prove ownership.");
+      if ((input.licensedContent === null || input.licensedContent === undefined) && !["not_reported", "resolved"].includes(input.contentOwnerClaimDisposition)) blockers.push("YouTube did not provide a claim signal. Record not_reported after human review; absence of this field does not prove ownership.");
+      if (input.contentOwnerClaimDisposition === "unresolved" || input.contentOwnerClaimDisposition === "unknown") blockers.push("Content-owner claim disposition is unresolved or unknown.");
+      if (input.contentOwnerClaimDisposition === "resolved" && !input.claimEvidenceReference?.trim()) blockers.push("Provide a claim resolution evidence reference before marking the content-owner claim resolved.");
       if (input.licenseMetadata !== "creativeCommon" && !input.creatorPermissionConfirmed) {
         blockers.push("Documented creator/rightsholder permission is required for a standard or unknown licence.");
       }
@@ -50,6 +58,10 @@ export function registerYoutubeShortsRightsTools(server: McpServer) {
         mayProceedToShortsPreview: blockers.length === 0,
         blockers,
         attributionPlan: input.attributionPlan.trim() || null,
+        licensedContent: input.licensedContent ?? null,
+        contentOwnerClaimDisposition: input.contentOwnerClaimDisposition,
+        claimEvidenceReference: input.claimEvidenceReference?.trim() || null,
+        ownershipWarning: "licensedContent=false or no_claim_reported is not proof that the uploader owns the work or that third-party rights are cleared.",
         verification: "User-supplied attestations only; not independently verified legal clearance.",
         nextAction: blockers.length ? "Resolve every blocker and submit the rights assessment again." : "Rights attestations and human review are complete. The separate render_authorized_shorts_preview tool still requires the same attestations and an allowlisted authorized source URL.",
         note: "No source video was fetched, downloaded, modified, rendered, uploaded, or published.",
