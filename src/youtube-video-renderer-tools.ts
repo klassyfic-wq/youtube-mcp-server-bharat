@@ -10,7 +10,7 @@ type RendererEnv = Env & {
   TTS_API_KEY?: string;
 };
 type Job = { jobId: string; userId: string; stage: string; artifacts: Record<string,string>; updatedAt: string };
-type Track = { sceneNumber: number; startSeconds: number; durationSeconds: number; audioArtifactRef?: string; imageArtifactRef?: string; [key: string]: unknown };
+type Track = { sceneNumber: number; startSeconds: number; durationSeconds: number; audioArtifactRef?: string; imageArtifactRef?: string; googleFlowAssetPath?: string; [key: string]: unknown };
 type Manifest = { jobId: string; aspectRatio: string; voiceoverTracks: Track[]; subtitles: { format: string; content: string }; [key: string]: unknown };
 const jobKey = (u:string,j:string)=>`youtube:video-job:${u}:${j}`;
 const manifestKey = (u:string,j:string)=>`youtube:video-media-manifest:${u}:${j}`;
