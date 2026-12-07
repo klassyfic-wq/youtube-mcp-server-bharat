@@ -28,6 +28,11 @@ test("builds one consistent Google Flow prompt per saved scene", () => {
   assert.match(project.continuityGuide, /visually consistent across all scenes/);
   assert.match(project.scenes[0].prompt, /do not display this as text/i);
   assert.equal(project.integrationMode, "manual-google-flow-export");
+  assert.deepEqual(project.expectedObjectPaths, [
+    "google-flow-imports/861d38bc-7501-40a2-89af-d43ff0c1b370/scene-1.mp4",
+    "google-flow-imports/861d38bc-7501-40a2-89af-d43ff0c1b370/scene-2.mp4",
+  ]);
+  assert.match(project.uploadInstructions.join(" "), /private media bucket/);
   assert.match(project.costNote, /makes no Google Flow, Vertex AI, or paid media API request/);
 });
 

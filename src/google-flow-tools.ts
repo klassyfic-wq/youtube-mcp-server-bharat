@@ -17,6 +17,7 @@ type VideoJob = {
   };
   stage: string;
   artifacts?: Record<string, string>;
+  updatedAt?: string;
 };
 type Scene = {
   sceneNumber: number;
@@ -53,6 +54,8 @@ export type GoogleFlowProject = {
   }>;
   integrationMode: "manual-google-flow-export";
   costNote: string;
+  uploadInstructions: string[];
+  expectedObjectPaths: string[];
 };
 
 export function buildGoogleFlowProject(jobId: string, brief: VideoJob["brief"], plan: ScenePlan): GoogleFlowProject {
@@ -101,7 +104,15 @@ export function buildGoogleFlowProject(jobId: string, brief: VideoJob["brief"], 
     continuityGuide,
     workflow,
     integrationMode: "manual-google-flow-export",
-    costNote: "Prompt preparation uses the already saved scene plan and makes no Google Flow, Vertex AI, or paid media API request. Google Flow generation consumes the credits/allowance shown in the user's Google account.",
+    costNote: "Prompt preparation makes no Google Flow, Vertex AI, or paid media API request. Google Flow generation consumes the credits/allowance shown in the Google account. Cloud Storage uploads may incur normal storage charges.",
+    uploadInstructions: [
+      "Export one MP4 clip per scene from Google Flow.",
+      "In Google Cloud Console, open the same private media bucket mounted by the Klassyfic Cloud Run renderer (the bucket_name Terraform output).",
+      "Upload each clip using the exact object name listed in expectedObjectPaths. Keep the bucket private; do not make objects public.",
+      "After upload, call import_google_flow_scene_clips with this jobId and all scene numbers.",
+      "Ensure each scene has voiceover audio, then call render_video_preview. Imported Flow clips replace still images and bypass Vertex AI motion.",
+    ],
+    expectedObjectPaths: scenes.map(scene => "google-flow-imports/" + jobId + "/scene-" + scene.sceneNumber + ".mp4"),
     scenes: scenes.map(scene => ({
       sceneNumber: scene.sceneNumber,
       durationSeconds: scene.durationSeconds,
@@ -157,9 +168,47 @@ export function registerGoogleFlowTools(server: McpServer, authProps: Props | un
         return result({
           ...project,
           artifactRef: `kv://${key}`,
-          nextAction: "Open Google Flow, create one clip for each returned scene prompt, export the MP4 clips, then use the Klassyfic Flow-import step once the export-import connector is enabled.",
-          note: "This does not claim an official Google Flow API integration. Google Flow remains a manual generation/export step; no video was generated, uploaded, or published by this tool.",
+          nextAction: "Generate and export clips in Google Flow, upload them privately to the existing Cloud Run media bucket using expectedObjectPaths, then call import_google_flow_scene_clips and render_video_preview.",
+          note: "Google Flow generation and export remain manual because no supported public Flow API is integrated. This tool only prepares prompts and object paths; it does not call Flow, upload files, or publish to YouTube.",
         });
+      } catch (error) {
+        return failure(error);
+      }
+    },
+  );
+  server.registerTool(
+    "import_google_flow_scene_clips",
+    {
+      description: "Attach privately uploaded Google Flow MP4 scene clips from the existing Cloud Run media bucket to a saved Klassyfic video manifest. Upload each MP4 to google-flow-imports/<jobId>/scene-<number>.mp4 first. The renderer verifies and consumes the files from its private shared bucket mount; no public object access, Vertex API, YouTube upload, or publishing is used.",
+      inputSchema: { jobId: z.string().uuid(), sceneNumbers: z.array(z.number().int().positive().max(60)).min(1).max(60) },
+    },
+    async ({ jobId, sceneNumbers }) => {
+      try {
+        const userId = authProps?.userId;
+        if (!userId) throw new Error("Authentication required.");
+        if (new Set(sceneNumbers).size !== sceneNumbers.length) throw new Error("Scene numbers must be unique.");
+        const rawJob = await env.OAUTH_KV.get(jobKey(userId, jobId));
+        if (!rawJob) throw new Error("Video job not found or expired.");
+        const job = JSON.parse(rawJob) as VideoJob;
+        if (job.userId !== userId) throw new Error("Video job does not belong to this account.");
+        const manifestStorageKey = "youtube:video-media-manifest:" + userId + ":" + jobId;
+        const rawManifest = await env.OAUTH_KV.get(manifestStorageKey);
+        if (!rawManifest) throw new Error("Media manifest not found. Prepare the media manifest first.");
+        const manifest = JSON.parse(rawManifest) as { jobId?: string; voiceoverTracks?: Array<Record<string, unknown> & { sceneNumber: number }> };
+        if (manifest.jobId !== jobId || !Array.isArray(manifest.voiceoverTracks) || !manifest.voiceoverTracks.length) throw new Error("Saved media manifest is invalid.");
+        const missing = sceneNumbers.filter(number => !manifest.voiceoverTracks!.some(track => track.sceneNumber === number));
+        if (missing.length) throw new Error("Unknown scene number(s): " + missing.join(", ") + ".");
+        for (const number of sceneNumbers) {
+          const track = manifest.voiceoverTracks.find(item => item.sceneNumber === number)!;
+          track.googleFlowAssetPath = "google-flow-imports/" + jobId + "/scene-" + number + ".mp4";
+          delete track.imageArtifactRef;
+          delete track.imageStatus;
+        }
+        await env.OAUTH_KV.put(manifestStorageKey, JSON.stringify(manifest), { expirationTtl: TTL_SECONDS });
+        job.artifacts = { ...(job.artifacts ?? {}), googleFlowScenes: "kv://" + manifestStorageKey };
+        job.updatedAt = new Date().toISOString();
+        await env.OAUTH_KV.put(jobKey(userId, jobId), JSON.stringify(job), { expirationTtl: TTL_SECONDS });
+        return result({ jobId, status: "google_flow_clips_attached", importedSceneNumbers: sceneNumbers, expectedObjectPaths: sceneNumbers.map(number => "google-flow-imports/" + jobId + "/scene-" + number + ".mp4"), nextAction: "Ensure every listed MP4 exists in the private Cloud Run media bucket and every scene has generated voiceover audio, then call render_video_preview.", note: "This attaches private bucket paths; it does not upload files or verify their existence yet. The renderer validates each MP4 before rendering. Vertex AI motion is disabled for imported Flow scenes. No YouTube upload or publishing occurs." });
       } catch (error) {
         return failure(error);
       }
