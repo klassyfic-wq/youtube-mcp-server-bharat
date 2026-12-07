@@ -9,7 +9,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { encodeRenderManifest, decodeRenderManifest } from "./render-job-manifest.mjs";
 import { reconcileCloudRunResult } from "./cloud-run-reconcile.mjs";
-import { generateImageToVideo, imageToVideoPrompt, resolveAiMotionPolicy } from "./ai-motion.mjs";
+import { generateImageToVideo, imageToVideoPrompt, isAiMotionProviderUnavailable, resolveAiMotionPolicy } from "./ai-motion.mjs";
 
 const PORT = Number(process.env.PORT || 8787);
 const SECRET = process.env.RENDERER_SHARED_SECRET;
@@ -365,25 +365,34 @@ async function render(jobId, manifest, edits = {}) {
         const inputUri = "gs://" + AI_MOTION_BUCKET + "/" + jobId + "/ai-motion/" + inputName;
         const outputPrefix = "gs://" + AI_MOTION_BUCKET + "/" + jobId + "/ai-motion/output-scene-" + index + "/";
         const token = await googleAccessToken();
-        const motion = await generateImageToVideo({
-          projectId: process.env.GOOGLE_CLOUD_PROJECT || CLOUD_RUN_PROJECT,
-          accessToken: token,
-          inputImageUri: inputUri,
-          outputPrefix,
-          bucket: AI_MOTION_BUCKET,
-          prompt: imageToVideoPrompt(track),
-          aspectRatio: manifest.aspectRatio === "9:16" ? "9:16" : "16:9",
-          durationSeconds: Math.min(15, Math.max(3, Math.ceil(durationForScene))),
-          maxWaitMs: AI_MOTION_SCENE_WAIT_MS,
-        });
-        generatedVideoPath = path.join(DATA_DIR, motion.objectName);
-        let available = false;
-        for (let attempt = 0; attempt < 30; attempt++) {
-          try { await stat(generatedVideoPath); available = true; break; }
-          catch { await new Promise(resolve => setTimeout(resolve, 1000)); }
+        let motion;
+        try {
+          motion = await generateImageToVideo({
+            projectId: process.env.GOOGLE_CLOUD_PROJECT || CLOUD_RUN_PROJECT,
+            accessToken: token,
+            inputImageUri: inputUri,
+            outputPrefix,
+            bucket: AI_MOTION_BUCKET,
+            prompt: imageToVideoPrompt(track),
+            aspectRatio: manifest.aspectRatio === "9:16" ? "9:16" : "16:9",
+            durationSeconds: Math.min(15, Math.max(3, Math.ceil(durationForScene))),
+            maxWaitMs: AI_MOTION_SCENE_WAIT_MS,
+          });
+        } catch (error) {
+          if (motionPolicy.strict || !isAiMotionProviderUnavailable(error)) throw error;
+          const reason = error instanceof Error ? error.message.slice(0, 500) : "AI motion provider unavailable";
+          console.warn(JSON.stringify({ event: "ai_motion_provider_fallback", jobId, sceneNumber: track.sceneNumber, reason }));
         }
-        if (!available) throw new Error("AI motion video was generated but is not visible on the shared media volume.");
-        aiMotionScenes.push({ sceneNumber: track.sceneNumber, model: motion.model, interactionId: motion.interactionId });
+        if (motion) {
+          generatedVideoPath = path.join(DATA_DIR, motion.objectName);
+          let available = false;
+          for (let attempt = 0; attempt < 30; attempt++) {
+            try { await stat(generatedVideoPath); available = true; break; }
+            catch { await new Promise(resolve => setTimeout(resolve, 1000)); }
+          }
+          if (!available) throw new Error("AI motion video was generated but is not visible on the shared media volume.");
+          aiMotionScenes.push({ sceneNumber: track.sceneNumber, model: motion.model, interactionId: motion.interactionId });
+        }
       }
       if (generatedVideoPath) {
         const scaleCrop = "scale=" + width + ":" + height + ":force_original_aspect_ratio=increase,crop=" + width + ":" + height + ",setsar=1";
