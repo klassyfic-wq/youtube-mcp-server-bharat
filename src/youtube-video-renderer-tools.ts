@@ -10,7 +10,7 @@ type RendererEnv = Env & {
   TTS_API_KEY?: string;
 };
 type Job = { jobId: string; userId: string; stage: string; artifacts: Record<string,string>; updatedAt: string };
-type Track = { sceneNumber: number; startSeconds: number; durationSeconds: number; audioArtifactRef?: string; imageArtifactRef?: string; [key: string]: unknown };
+type Track = { sceneNumber: number; startSeconds: number; durationSeconds: number; audioArtifactRef?: string; imageArtifactRef?: string; googleFlowAssetPath?: string; [key: string]: unknown };
 type Manifest = { jobId: string; aspectRatio: string; voiceoverTracks: Track[]; subtitles: { format: string; content: string }; [key: string]: unknown };
 const jobKey = (u:string,j:string)=>`youtube:video-job:${u}:${j}`;
 const manifestKey = (u:string,j:string)=>`youtube:video-media-manifest:${u}:${j}`;
@@ -156,23 +156,28 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       if (!selectedTracks.length) throw new Error(sceneNumber === undefined ? "Media manifest contains no scenes." : `Scene ${sceneNumber} does not exist in the media manifest.`);
       for(const sourceTrack of selectedTracks){
         const track = sceneNumber === undefined ? sourceTrack : { ...sourceTrack, startSeconds: 0 };
-        if(!track.audioArtifactRef||!track.imageArtifactRef)throw new Error(`Scene ${track.sceneNumber} needs both generated voiceover and image before rendering.`);
+        const hasFlowClip = typeof track.googleFlowAssetPath === "string";
+        if(!track.audioArtifactRef||(!hasFlowClip&&!track.imageArtifactRef))throw new Error(`Scene ${track.sceneNumber} needs generated voiceover and either a Google Flow clip or generated image.`);
         const akey=audioKey(userId,jobId,track.sceneNumber), ikey=imageKey(userId,jobId,track.sceneNumber);
-        if(!await env.OAUTH_KV.get(akey)||!await env.OAUTH_KV.get(ikey))throw new Error(`Scene ${track.sceneNumber} media artifact is missing.`);
-        const at=randomToken(),it=randomToken();
-        await Promise.all([
-          env.OAUTH_KV.put(audioGrantKey(at),JSON.stringify({audioKey:akey,userId,jobId,sceneNumber:track.sceneNumber,expiresAt:now+3600000}),{expirationTtl:3600}),
-          env.OAUTH_KV.put(imageGrantKey(it),JSON.stringify({imageKey:ikey,userId,jobId,sceneNumber:track.sceneNumber,expiresAt:now+3600000}),{expirationTtl:3600}),
-        ]);
-        tracks.push({...track,audioUrl:new URL(`/media/audio/${at}`,base).toString(),imageUrl:new URL(`/media/image/${it}`,base).toString()});
+        if(!await env.OAUTH_KV.get(akey))throw new Error(`Scene ${track.sceneNumber} voiceover artifact is missing.`);
+        if(!hasFlowClip&&!await env.OAUTH_KV.get(ikey))throw new Error(`Scene ${track.sceneNumber} image artifact is missing.`);
+        const at=randomToken();
+        await env.OAUTH_KV.put(audioGrantKey(at),JSON.stringify({audioKey:akey,userId,jobId,sceneNumber:track.sceneNumber,expiresAt:now+3600000}),{expirationTtl:3600});
+        const mediaTrack = {...track,audioUrl:new URL(`/media/audio/${at}`,base).toString()};
+        if(hasFlowClip) tracks.push(mediaTrack);
+        else {
+          const it=randomToken();
+          await env.OAUTH_KV.put(imageGrantKey(it),JSON.stringify({imageKey:ikey,userId,jobId,sceneNumber:track.sceneNumber,expiresAt:now+3600000}),{expirationTtl:3600});
+          tracks.push({...mediaTrack,imageUrl:new URL(`/media/image/${it}`,base).toString()});
+        }
       }
       const endpoint=rendererBase(env);
       const selectedTrack = selectedTracks[0];
       const renderManifest={
         ...manifest,
         voiceoverTracks:tracks,
-        enableAiMotion: true,
-        requireAiMotionForAllScenes: true,
+        enableAiMotion: !tracks.some(track => typeof track.googleFlowAssetPath === "string"),
+        requireAiMotionForAllScenes: !tracks.some(track => typeof track.googleFlowAssetPath === "string"),
         ...(sceneNumber === undefined ? {} : { subtitles: { format: "srt", content: `1\n00:00:00,000 --> ${formatSrtTime(selectedTrack.durationSeconds)}\n${String(selectedTrack.narrationText ?? "").trim()}\n` } }),
       };
       const upstream=await fetch(new URL("/render",endpoint),{method:"POST",headers:{Authorization:`Bearer ${rendererApiKey(env)}`,"Content-Type":"application/json"},body:JSON.stringify({jobId,manifest:renderManifest}),signal:AbortSignal.timeout(30_000)});
