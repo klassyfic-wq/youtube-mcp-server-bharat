@@ -66,7 +66,7 @@ export async function generateImageToVideo({ projectId, accessToken, inputImageU
 
 export function isAiMotionProviderUnavailable(error) {
   const message = error instanceof Error ? error.message : String(error ?? "");
-  return /HTTP (?:403|429|5\\d\\d)|PERMISSION_DENIED|RESOURCE_EXHAUSTED|billing|eligible paid|quota|temporarily unavailable|service unavailable/i.test(message);
+  return /HTTP (?:403|429|5\d\d)|PERMISSION_DENIED|RESOURCE_EXHAUSTED|billing|eligible paid|quota|temporarily unavailable|service unavailable/i.test(message);
 }
 
 export function imageToVideoPrompt(track) {
