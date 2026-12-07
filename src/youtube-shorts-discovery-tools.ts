@@ -190,7 +190,7 @@ export function registerYoutubeShortsDiscoveryTools(server: McpServer, env: Shor
         }).toString();
         const details = await youtubeApi<{ items?: Array<{
           id: string;
-          snippet?: { title?: string; channelTitle?: string; publishedAt?: string; description?: string; license?: string };
+          snippet?: { title?: string; channelTitle?: string; publishedAt?: string; description?: string; license?: string; tags?: string[] };
           statistics?: { viewCount?: string; likeCount?: string; commentCount?: string };
           contentDetails?: { duration?: string; licensedContent?: boolean };
           status?: { privacyStatus?: string; license?: "youtube" | "creativeCommon"; embeddable?: boolean };
