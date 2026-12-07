@@ -10,6 +10,7 @@ import { randomUUID } from "node:crypto";
 import { encodeRenderManifest, decodeRenderManifest } from "./render-job-manifest.mjs";
 import { reconcileCloudRunResult } from "./cloud-run-reconcile.mjs";
 import { generateImageToVideo, imageToVideoPrompt, isAiMotionProviderUnavailable, resolveAiMotionPolicy } from "./ai-motion.mjs";
+import { resolveGoogleFlowAssetPath } from "./google-flow-assets.mjs";
 
 const PORT = Number(process.env.PORT || 8787);
 const SECRET = process.env.RENDERER_SHARED_SECRET;
@@ -316,7 +317,9 @@ function validateManifest(m) {
   const tracks = [...m.voiceoverTracks].sort((a,b) => a.sceneNumber-b.sceneNumber);
   let cursor = 0;
   for (const t of tracks) {
-    if (!Number.isInteger(t.sceneNumber) || !Number.isFinite(t.startSeconds) || !Number.isFinite(t.durationSeconds) || t.startSeconds < 0 || t.durationSeconds <= 0 || Math.abs(t.startSeconds-cursor) > 0.05 || typeof t.imageUrl !== "string" || typeof t.audioUrl !== "string") throw new Error("Each scene needs sequential timing plus imageUrl and audioUrl.");
+    const hasFlowAsset = typeof t.googleFlowAssetPath === "string";
+    const expectedFlowPath = "google-flow-imports/" + m.jobId + "/scene-" + t.sceneNumber + ".mp4";
+    if (!Number.isInteger(t.sceneNumber) || !Number.isFinite(t.startSeconds) || !Number.isFinite(t.durationSeconds) || t.startSeconds < 0 || t.durationSeconds <= 0 || Math.abs(t.startSeconds-cursor) > 0.05 || typeof t.audioUrl !== "string" || (hasFlowAsset ? t.googleFlowAssetPath !== expectedFlowPath : typeof t.imageUrl !== "string")) throw new Error("Each scene needs sequential timing, audioUrl, and either imageUrl or its exact private Google Flow MP4 path.");
     cursor += t.durationSeconds;
   }
   if (cursor > 3600) throw new Error("Render duration exceeds the one-hour safety limit.");
@@ -336,7 +339,17 @@ async function render(jobId, manifest, edits = {}) {
       const image = path.join(work, `scene-${index}.img`);
       const audio = path.join(work, `scene-${index}.audio`);
       const clip = path.join(work, `clip-${index}.mp4`);
-      await Promise.all([download(track.imageUrl, image, 8*1024*1024), download(track.audioUrl, audio, 20*1024*1024)]);
+      const hasFlowAsset = typeof track.googleFlowAssetPath === "string";
+      let generatedVideoPath;
+      if (hasFlowAsset) {
+        generatedVideoPath = resolveGoogleFlowAssetPath({ dataDir: DATA_DIR, jobId, sceneNumber: track.sceneNumber, assetPath: track.googleFlowAssetPath });
+        await stat(generatedVideoPath).catch(() => { throw new Error(`Google Flow MP4 is missing for scene ${track.sceneNumber}; upload it to the private media bucket at ${track.googleFlowAssetPath}.`); });
+        const videoStream = await capture("ffprobe", ["-v","error","-select_streams","v:0","-show_entries","stream=codec_type","-of","csv=p=0",generatedVideoPath]);
+        if (videoStream !== "video") throw new Error(`Google Flow asset for scene ${track.sceneNumber} is not a valid video file.`);
+      } else {
+        await download(track.imageUrl, image, 8*1024*1024);
+      }
+      await download(track.audioUrl, audio, 20*1024*1024);
       const audioDuration = await probeDuration(audio);
       const durationForScene = Number(Math.max(track.durationSeconds, audioDuration).toFixed(3));
       actualDurations.push(durationForScene);
@@ -350,8 +363,7 @@ async function render(jobId, manifest, edits = {}) {
       // Marathi captions use drawtext=fontfile=/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf inside the shared filter helper.
       // AI motion is opt-in per manifest and runtime; strict mode requires every scene, with a configurable scene cap.
       // All narration remains the authoritative audio track; generated video audio is discarded.
-      const canGenerateAiMotion = motionPolicy.enabled && index < motionPolicy.maxScenes;
-      let generatedVideoPath;
+      const canGenerateAiMotion = !hasFlowAsset && motionPolicy.enabled && index < motionPolicy.maxScenes;
       if (canGenerateAiMotion) {
         const imageBytes = await readFile(image);
         const isPng = imageBytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
