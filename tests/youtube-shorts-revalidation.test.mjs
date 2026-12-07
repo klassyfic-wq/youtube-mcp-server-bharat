@@ -76,13 +76,13 @@ test("search prioritizes candidates by transparent risk signals without calling 
     requestCount++;
     if (request.pathname.endsWith("/search")) {
       return Response.json({ items: [
-        { id: { videoId: "Xa-Pcq1BECc" }, snippet: { title: "Simple nature animation", channelTitle: "Independent Studio" } },
+        { id: { videoId: "Xa-Pcq1BECc" }, snippet: { title: "Scenic landscape short film", channelTitle: "Independent Studio" } },
         { id: { videoId: "Y-xUJgCmQKI" }, snippet: { title: "Marvel Avengers official song", channelTitle: "Fan Channel" } },
         { id: { videoId: "rVmzDd-T2lE" }, snippet: { title: "Kids music song", channelTitle: "Koo Koo" } },
       ] });
     }
     return Response.json({ items: [
-      { id: "Xa-Pcq1BECc", snippet: { title: "Simple nature animation", channelTitle: "Independent Studio", description: "" }, contentDetails: { duration: "PT1M" }, status: { privacyStatus: "public", license: "creativeCommon" } },
+      { id: "Xa-Pcq1BECc", snippet: { title: "Scenic landscape short film", channelTitle: "Independent Studio", description: "" }, contentDetails: { duration: "PT1M" }, status: { privacyStatus: "public", license: "creativeCommon" } },
       { id: "Y-xUJgCmQKI", snippet: { title: "Marvel Avengers official song", channelTitle: "Fan Channel", description: "" }, contentDetails: { duration: "PT1M", licensedContent: true }, status: { privacyStatus: "public", license: "creativeCommon" } },
       { id: "rVmzDd-T2lE", snippet: { title: "Kids music song", channelTitle: "Koo Koo", description: "" }, contentDetails: { duration: "PT1M", licensedContent: false }, status: { privacyStatus: "public", license: "creativeCommon" } },
     ] });
