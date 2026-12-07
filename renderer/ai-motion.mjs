@@ -49,11 +49,24 @@ export async function generateImageToVideo({ projectId, accessToken, inputImageU
       throw new Error("Gemini image-to-video polling failed: HTTP " + poll.status + (detail ? " — " + detail : "."));
     }
   }
-  if (interaction.status !== "completed") throw new Error(interaction.status === "failed" ? "Gemini image-to-video generation failed." : "Gemini image-to-video generation timed out within its configured per-scene wait budget.");
+  if (interaction.status !== "completed") {
+    if (interaction.status === "failed") {
+      const failure = interaction.error ?? interaction.last_error ?? {};
+      const code = typeof failure.code === "number" || typeof failure.code === "string" ? " (code " + failure.code + ")" : "";
+      const detail = typeof failure.message === "string" ? failure.message.slice(0, 500) : "";
+      throw new Error("Gemini image-to-video generation failed" + code + (detail ? ": " + detail : "."));
+    }
+    throw new Error("Gemini image-to-video generation timed out within its configured per-scene wait budget.");
+  }
   const video = interaction.steps?.flatMap(step => step.content ?? []).find(item => item.type === "video" && item.uri);
   if (!video?.uri) throw new Error("Gemini image-to-video completed without a Cloud Storage video URI.");
   const objectName = safeGsUri(video.uri, bucket, outputPrefix);
   return { interactionId: started.id, objectName, uri: video.uri, model: MODEL };
+}
+
+export function isAiMotionProviderUnavailable(error) {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  return /HTTP (?:403|429|5\d\d)|PERMISSION_DENIED|RESOURCE_EXHAUSTED|billing|eligible paid|quota|temporarily unavailable|service unavailable/i.test(message);
 }
 
 export function imageToVideoPrompt(track) {
