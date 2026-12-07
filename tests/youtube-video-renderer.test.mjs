@@ -176,6 +176,8 @@ test("authorized Shorts preview sends only reviewed source and returns private p
       endSeconds: 42,
       subtitlesSrt: "1\n00:00:00,000 --> 00:00:30,000\nनमस्कार\n",
       licenseMetadata: "youtube",
+      licensedContent: false,
+      contentOwnerClaimDisposition: "no_claim_reported",
       creatorPermissionConfirmed: true,
       thirdPartyAudioCleared: true,
       thirdPartyVisualsCleared: true,
