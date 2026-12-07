@@ -146,6 +146,7 @@ test("discovery -> exact license revalidation -> human rights gate is fail-close
 
     const approved = await server.handlers.get("evaluate_short_source_rights")({
       sourceId: source.identifier, sourceProvider: "internetArchive", licenseMetadata: "creativeCommon",
+      licensedContent: null, contentOwnerClaimDisposition: "not_reported",
       creatorPermissionConfirmed: false, thirdPartyAudioCleared: true, thirdPartyVisualsCleared: true,
       attributionPlan: source.attributionTemplate, authorizedSourceFileProvided: true, humanReviewConfirmed: true,
     });
@@ -211,6 +212,7 @@ test("CC discovery -> revalidation -> human approval -> private Shorts preview p
     const source = JSON.parse(resolved.content[0].text);
     const rights = await sourceServer.handlers.get("evaluate_short_source_rights")({
       sourceId: source.identifier, sourceProvider: "internetArchive", licenseMetadata: "creativeCommon",
+      licensedContent: null, contentOwnerClaimDisposition: "not_reported",
       creatorPermissionConfirmed: false, thirdPartyAudioCleared: true, thirdPartyVisualsCleared: true,
       attributionPlan: source.attributionTemplate, authorizedSourceFileProvided: true, humanReviewConfirmed: true,
     });
@@ -220,7 +222,7 @@ test("CC discovery -> revalidation -> human approval -> private Shorts preview p
     const rendered = await rendererServer.handlers.get("render_authorized_shorts_preview")({
       sourceVideoUrl: source.sourceVideoUrl, startSeconds: clip.startSeconds, endSeconds: clip.endSeconds,
       subtitlesSrt: "1\\n00:00:00,000 --> 00:00:15,000\\nSample captions\\n",
-      licenseMetadata: "creativeCommon", creatorPermissionConfirmed: false,
+      licenseMetadata: "creativeCommon", licensedContent: null, contentOwnerClaimDisposition: "not_reported", creatorPermissionConfirmed: false,
       thirdPartyAudioCleared: true, thirdPartyVisualsCleared: true,
       attributionPlan: source.attributionTemplate, authorizedSourceFileProvided: true, humanReviewConfirmed: true,
     });
