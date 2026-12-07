@@ -113,11 +113,19 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       attributionPlan:z.string().max(2000).default(""),
       authorizedSourceFileProvided:z.boolean(),
       humanReviewConfirmed:z.boolean().describe("Confirm a human reviewed the source and supporting rights evidence."),
+      licensedContent:z.boolean().nullable().optional().describe("YouTube contentDetails.licensedContent claim signal; null/omitted means not reported."),
+      contentOwnerClaimDisposition:z.enum(["unknown","unresolved","resolved","no_claim_reported","not_reported"]).default("unknown").describe("Human-reviewed disposition of the content-owner claim signal; not a legal ownership verdict."),
+      claimEvidenceReference:z.string().trim().min(1).max(2000).optional().describe("Reference/URL or internal evidence ID supporting a resolved claim disposition."),
     },
   },async(input)=>{
     try{
       const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");
       if(input.endSeconds<=input.startSeconds||input.endSeconds-input.startSeconds>180)throw new Error("Clip duration must be positive and no longer than 180 seconds.");
+      if(input.licensedContent===true&&input.contentOwnerClaimDisposition!=="resolved")throw new Error("Rights gate blocked preview: YouTube reports a content-owner claim; a human must verify resolution and provide evidence.");
+      if(input.licensedContent===false&&!["no_claim_reported","resolved"].includes(input.contentOwnerClaimDisposition))throw new Error("Rights gate blocked preview: no claim flag is not proof of ownership; record a human-reviewed no_claim_reported or resolved disposition.");
+      if((input.licensedContent===null||input.licensedContent===undefined)&&!["not_reported","resolved"].includes(input.contentOwnerClaimDisposition))throw new Error("Rights gate blocked preview: claim status was not reported; record not_reported after human review or a documented resolution.");
+      if(input.contentOwnerClaimDisposition==="unknown"||input.contentOwnerClaimDisposition==="unresolved")throw new Error("Rights gate blocked preview: content-owner claim disposition is unknown or unresolved.");
+      if(input.contentOwnerClaimDisposition==="resolved"&&!input.claimEvidenceReference?.trim())throw new Error("Rights gate blocked preview: claim resolution evidence reference is required.");
       if(input.licenseMetadata!=="creativeCommon"&&!input.creatorPermissionConfirmed)throw new Error("Documented creator/rightsholder permission is required for standard or unknown licence.");
       if(input.licenseMetadata==="creativeCommon"&&!input.attributionPlan.trim())throw new Error("An attribution plan is required for Creative Commons sources.");
       if(!input.thirdPartyAudioCleared||!input.thirdPartyVisualsCleared||!input.authorizedSourceFileProvided||!input.humanReviewConfirmed)throw new Error("Rights gate blocked preview: audio, visuals, authorized source file, and human review must all be confirmed.");
@@ -129,7 +137,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const token=randomToken(),expiresAt=Date.now()+10*60*1000;
       await env.OAUTH_KV.put(shortsPreviewGrantKey(token),JSON.stringify({userId,previewId:rendered.previewId,expiresAt}),{expirationTtl:600});
       const base=mediaBase(env);
-      return response({...rendered,previewUrl:new URL(`/media/shorts-preview/${token}`,base).toString(),expiresAt:new Date(expiresAt).toISOString(),rightsReview:"User attestations and human review confirmation; not independently verified legal clearance.",note:"Private preview only. No YouTube upload or publishing occurred."});
+      return response({...rendered,previewUrl:new URL(`/media/shorts-preview/${token}`,base).toString(),expiresAt:new Date(expiresAt).toISOString(),rightsReview:"User attestations, human claim disposition, and human review confirmation; not independently verified legal clearance.",claimSignal:{licensedContent:input.licensedContent??null,disposition:input.contentOwnerClaimDisposition,evidenceReference:input.claimEvidenceReference?.trim()||null},ownershipWarning:"A false or absent licensedContent flag does not prove uploader ownership or clear third-party rights.",note:"Private preview only. No YouTube upload or publishing occurred."});
     }catch(error){return failure(error);}
   });
   server.registerTool("render_video_preview",{

@@ -32,6 +32,8 @@ test("standard licence requires creator permission and all source-rights attesta
   const response = await server.handlers.get("evaluate_short_source_rights")({
     videoId: "abcdefghijk",
     licenseMetadata: "youtube",
+    licensedContent: false,
+    contentOwnerClaimDisposition: "no_claim_reported",
     creatorPermissionConfirmed: true,
     thirdPartyAudioCleared: true,
     thirdPartyVisualsCleared: true,
@@ -52,6 +54,8 @@ test("all rights attestations plus human review approve preview but do not publi
   const response = await server.handlers.get("evaluate_short_source_rights")({
     videoId: "abcdefghijk",
     licenseMetadata: "youtube",
+    licensedContent: false,
+    contentOwnerClaimDisposition: "no_claim_reported",
     creatorPermissionConfirmed: true,
     thirdPartyAudioCleared: true,
     thirdPartyVisualsCleared: true,
@@ -73,6 +77,8 @@ test("Internet Archive source IDs can pass the same rights attestation gate", as
     sourceId: "sample-open-video",
     sourceProvider: "internetArchive",
     licenseMetadata: "creativeCommon",
+    licensedContent: null,
+    contentOwnerClaimDisposition: "not_reported",
     creatorPermissionConfirmed: false,
     thirdPartyAudioCleared: true,
     thirdPartyVisualsCleared: true,

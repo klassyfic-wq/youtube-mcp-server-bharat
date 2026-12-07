@@ -156,6 +156,7 @@ for attempt in $(seq 1 540); do
   STATUS="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("status",""))' "$TMP_DIR/render-status.json")"
   if [[ "$STATUS" == "preview_ready" ]]; then ready=1; break; fi
   if [[ "$STATUS" == "failed" || "$STATUS" == "dispatch_unknown" ]]; then
+    cp "$TMP_DIR/render-status.json" "$OUT_DIR/render-status.json"
     cat "$TMP_DIR/render-status.json"
     EXECUTION_NAME="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("executionName",""))' "$TMP_DIR/render-status.json")"
     if [[ -n "$EXECUTION_NAME" ]]; then
@@ -163,8 +164,13 @@ for attempt in $(seq 1 540); do
       echo "Cloud Run execution diagnostics for $EXECUTION_ID:"
       gcloud logging read \
         "resource.type=cloud_run_job AND resource.labels.job_name=klassyfic-video-renderer-job AND labels.\"run.googleapis.com/execution_name\"=\"$EXECUTION_ID\"" \
-        --project="$PROJECT_ID" --freshness=2h --limit=40 \
-        --format='value(timestamp,severity,textPayload,jsonPayload.message)' || echo "::warning::Could not read Cloud Run execution logs."
+        --project="$PROJECT_ID" --freshness=2h --limit=100 \
+        --format='json' || echo "::warning::Could not read Cloud Run execution logs."
+      echo "Cloud Run structured failure events (if any):"
+      gcloud logging read \
+        "resource.type=cloud_run_job AND resource.labels.job_name=klassyfic-video-renderer-job AND labels.\"run.googleapis.com/execution_name\"=\"$EXECUTION_ID\" AND jsonPayload.event=\"render_pipeline_failed\"" \
+        --project="$PROJECT_ID" --freshness=2h --limit=10 \
+        --format='json' || echo "::warning::Could not read structured render failure events."
     fi
     echo "::error::Production render ended with status $STATUS"
     exit 1
