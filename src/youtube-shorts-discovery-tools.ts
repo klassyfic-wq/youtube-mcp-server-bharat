@@ -192,7 +192,7 @@ export function registerYoutubeShortsDiscoveryTools(server: McpServer, env: Shor
           id: string;
           snippet?: { title?: string; channelTitle?: string; publishedAt?: string; description?: string; license?: string };
           statistics?: { viewCount?: string; likeCount?: string; commentCount?: string };
-          contentDetails?: { duration?: string };
+          contentDetails?: { duration?: string; licensedContent?: boolean };
           status?: { privacyStatus?: string; license?: "youtube" | "creativeCommon"; embeddable?: boolean };
         }> }>(detailsUrl);
         const videos = (details.items ?? [])
@@ -200,8 +200,20 @@ export function registerYoutubeShortsDiscoveryTools(server: McpServer, env: Shor
           .map(video => {
             const viewCount = Number(video.statistics?.viewCount ?? 0);
             const isCreativeCommon = video.status?.license === "creativeCommon";
+            const licensedContent = video.contentDetails?.licensedContent ?? null;
+            const searchableText = [video.snippet?.title, video.snippet?.description, video.snippet?.channelTitle, ...(video.snippet?.tags ?? [])].filter(Boolean).join(" ").toLowerCase();
+            const highRiskPatterns = ["marvel", "avengers", "spider-man", "disney", "nickelodeon", "paramount", "pinkfong", "baby shark", "peppa pig", "paw patrol", "pokemon", "barbie", "cocomelon", "blippi", "usp studios", "official music video", "soundtrack", "tiktok"];
+            const reviewPatterns = ["cover", "remix", "lyrics", "music", "song", "animation", "cartoon", "characters", "producer", "composer", "credits"];
+            const riskSignals = highRiskPatterns.filter(term => searchableText.includes(term));
+            const additionalReviewSignals = reviewPatterns.filter(term => searchableText.includes(term));
+            if (licensedContent === true) riskSignals.push("youtube_content_owner_claim_signal");
+            const reviewGroup = riskSignals.length ? "high_risk" : additionalReviewSignals.length ? "human_review" : "lower_risk_to_review_first";
             return {
               videoId: video.id,
+              licensedContent,
+              reviewGroup,
+              riskSignals,
+              additionalReviewSignals,
               title: video.snippet?.title ?? "",
               channelTitle: video.snippet?.channelTitle ?? "",
               publishedAt: video.snippet?.publishedAt ?? null,
@@ -213,6 +225,9 @@ export function registerYoutubeShortsDiscoveryTools(server: McpServer, env: Shor
               rightsReview: isCreativeCommon
                 ? "Creative Commons licence metadata found; verify attribution terms and third-party music/footage before reuse."
                 : "Reuse permission not established. Obtain creator permission or another valid licence.",
+              rightsStatus: "not_assessed",
+              reviewStatus: "human_review_required",
+              riskTriageMeaning: "Heuristic prioritization only. lower_risk_to_review_first does not mean safe, owned, licensed, or cleared.",
               embeddable: video.status?.embeddable ?? false,
             };
           })
@@ -226,7 +241,13 @@ export function registerYoutubeShortsDiscoveryTools(server: McpServer, env: Shor
           licenseFilter: license,
           resultCount: videos.length,
           videos,
-          nextAction: "Review rights for a selected video. For transcript analysis, provide a timestamped transcript to analyze_transcript_for_shorts. No video file was downloaded.",
+          reviewGroups: {
+            lowerRiskToReviewFirst: videos.filter(video => video.reviewGroup === "lower_risk_to_review_first").map(video => video.videoId),
+            humanReview: videos.filter(video => video.reviewGroup === "human_review").map(video => video.videoId),
+            highRisk: videos.filter(video => video.reviewGroup === "high_risk").map(video => video.videoId),
+          },
+          nextAction: "Review lower_risk_to_review_first candidates first, then human_review; avoid high_risk candidates unless documented rights evidence is available. These are heuristic review priorities only. Run inspect_public_youtube_video_rights and complete the human claim/rights gate before any private Shorts preview.",
+
           note: "YouTube licence metadata does not independently verify ownership of music, stock footage, guests, or other third-party material. No Shorts were created or published.",
         });
       } catch (error) {
