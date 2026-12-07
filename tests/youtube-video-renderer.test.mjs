@@ -128,6 +128,8 @@ test("authorized Shorts preview blocks missing human review before calling rende
       startSeconds: 12,
       endSeconds: 42,
       licenseMetadata: "youtube",
+      licensedContent: false,
+      contentOwnerClaimDisposition: "no_claim_reported",
       creatorPermissionConfirmed: true,
       thirdPartyAudioCleared: true,
       thirdPartyVisualsCleared: true,
