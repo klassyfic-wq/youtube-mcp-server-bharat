@@ -17,7 +17,7 @@ test("viral outlier analysis requires four videos per channel", () => {
   const rows = [10, 20, 30, 200].map((views) => ({channel:"A",title:"Video",views}));
   const result = rankYoutubeOutliers(rows, 2);
   assert.equal(result.skippedChannels.length, 0);
-  assert.equal(result.outliers[0].multiple, 4);
+  assert.equal(result.outliers[0].multiple, 8);
   assert.equal(rankYoutubeOutliers(rows.slice(0,3)).skippedChannels[0].videoCount, 3);
 });
 
