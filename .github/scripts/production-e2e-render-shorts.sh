@@ -194,7 +194,7 @@ if [[ "$ready" != "1" ]]; then
   cat "$TMP_DIR/render-status.json"
   EXECUTION_STATE="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("executionState","unknown"))' "$TMP_DIR/render-status.json")"
   if [[ "$EXECUTION_STATE" == "succeeded" ]]; then
-    echo "::error::Cloud Run execution succeeded, but preview_ready is still not visible from the renderer service mount after 45 minutes. The renderer no longer overwrites the worker result; inspect Gemini Omni interaction status and Cloud Run job logs."
+    echo "::error::Cloud Run execution succeeded, but preview_ready is still not visible from the renderer service mount after 80 minutes. The renderer no longer overwrites the worker result; inspect Gemini Omni interaction status and Cloud Run job logs."
   else
     echo "::error::Timed out waiting for five-scene production render after 80 minutes."
   fi
