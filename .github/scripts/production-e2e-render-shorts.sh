@@ -24,30 +24,36 @@ gcloud secrets versions access latest \
 printf 'header = "Authorization: Bearer %s"\n' "$(cat "$TMP_DIR/renderer-secret")" > "$TMP_DIR/curl.conf"
 chmod 600 "$TMP_DIR/curl.conf"
 
-IMAGE_SOURCE="vertex-ai-smoke-reuse"
-if [[ "${E2E_USE_SYNTHETIC_IMAGES:-false}" == "true" ]]; then
-  IMAGE_SOURCE="synthetic-fallback"
-  echo "::warning::Using deterministic synthetic PNG test frames because Vertex AI image access is blocked by account eligibility."
-  python3 - "$TMP_DIR" <<'PY'
+IMAGE_SOURCE="synthetic-unique-scenes"
+echo "Generating five deterministic, visually distinct E2E input frames; Vertex image generation is smoke-tested separately."
+python3 - "$TMP_DIR" <<'PY'
 import math, pathlib, struct, sys, zlib
 base = pathlib.Path(sys.argv[1])
 W, H = 1280, 720
+palettes = [
+    ((20,55,105),(250,165,95),(42,125,78),(1010,175)),
+    ((15,62,96),(100,190,210),(35,112,112),(260,190)),
+    ((55,38,105),(220,120,160),(45,105,92),(900,150)),
+    ((8,28,72),(70,95,160),(28,75,105),(640,135)),
+    ((80,35,25),(245,150,65),(65,105,55),(420,180)),
+]
 def chunk(kind, data):
     return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff)
 def make_png(path, variant):
+    top, bottom, land, (sx, sy) = palettes[variant - 1]
     rows = []
     for y in range(H):
         row = bytearray([0])
         for x in range(W):
-            sky = y < 455
-            top, bottom, land = ((20,55,105),(250,165,95),(42,125,78)) if variant == 1 else ((34,32,100),(100,190,210),(35,112,112))
-            t = min(1.0, y / 455)
-            if sky:
+            if y < 455:
+                t = min(1.0, y / 455)
                 rgb = tuple(int(top[i]*(1-t)+bottom[i]*t) for i in range(3))
-                sx, sy = (1010,175) if variant == 1 else (260,190)
-                if (x-sx)**2+(y-sy)**2 < 78**2: rgb = (255,225,145)
+                if (x-sx)**2+(y-sy)**2 < (68 + variant*3)**2:
+                    rgb = (255,225,145)
+                if variant == 3 and abs(x - (720 + (y-230)*0.45)) < 5 and 190 < y < 360:
+                    rgb = (245,215,90)
             else:
-                hill = 470 + int(55*math.sin(x/155+variant)) + int(22*math.sin(x/61))
+                hill = 470 + int(45*math.sin(x/155+variant)) + int(20*math.sin(x/61+variant))
                 rgb = land if y > hill else tuple(min(255,c+35) for c in land)
             row.extend(rgb)
         rows.append(bytes(row))
@@ -55,19 +61,12 @@ def make_png(path, variant):
     data += chunk(b"IHDR", struct.pack(">2I5B",W,H,8,2,0,0,0))
     data += chunk(b"IDAT", zlib.compress(b"".join(rows),6)) + chunk(b"IEND",b"")
     path.write_bytes(data)
-for n in (1,2,3):
-    p=base/f"scene-{n}.png"; make_png(p,n); assert p.stat().st_size>1000
-    print(f"Synthetic E2E scene {n}: PASS ({p.stat().st_size} bytes)")
+for n in range(1,6):
+    p=base/f"scene-{n}.png"
+    make_png(p,n)
+    assert p.stat().st_size>1000
+    print(f"Unique synthetic E2E scene {n}: PASS ({p.stat().st_size} bytes)")
 PY
-elif [[ -n "${E2E_VERTEX_IMAGE_PATH:-}" && -s "${E2E_VERTEX_IMAGE_PATH}" ]]; then
-  cp "$E2E_VERTEX_IMAGE_PATH" "$TMP_DIR/scene-1.png"
-  cp "$E2E_VERTEX_IMAGE_PATH" "$TMP_DIR/scene-2.png"
-  cp "$E2E_VERTEX_IMAGE_PATH" "$TMP_DIR/scene-3.png"
-  echo "Reusing the validated Vertex AI smoke-test image for both E2E scenes."
-else
-  echo "::error::No validated Vertex image artifact was provided to the E2E step."
-  exit 1
-fi
 
 curl --config "$TMP_DIR/curl.conf" --fail-with-body --silent --show-error \
   -H 'Content-Type: application/json' \
@@ -79,10 +78,18 @@ curl --config "$TMP_DIR/curl.conf" --fail-with-body --silent --show-error \
   "$RENDERER_URL/v1/audio/speech" -o "$TMP_DIR/scene-2.mp3"
 curl --config "$TMP_DIR/curl.conf" --fail-with-body --silent --show-error \
   -H 'Content-Type: application/json' \
-  -d '{"input":"आणि मजेदार गोष्टी शोधूया!","voice":"mr-IN-Chirp3-HD-Achird","response_format":"mp3"}' \
+  -d '{"input":"आता रंगीबेरंगी फुलपाखरू पाहूया!","voice":"mr-IN-Chirp3-HD-Achird","response_format":"mp3"}' \
   "$RENDERER_URL/v1/audio/speech" -o "$TMP_DIR/scene-3.mp3"
+curl --config "$TMP_DIR/curl.conf" --fail-with-body --silent --show-error \
+  -H 'Content-Type: application/json' \
+  -d '{"input":"आकाशात चमचमणारे तारे मोजूया!","voice":"mr-IN-Chirp3-HD-Achird","response_format":"mp3"}' \
+  "$RENDERER_URL/v1/audio/speech" -o "$TMP_DIR/scene-4.mp3"
+curl --config "$TMP_DIR/curl.conf" --fail-with-body --silent --show-error \
+  -H 'Content-Type: application/json' \
+  -d '{"input":"शाब्बास! पुन्हा भेटूया, बाळांनो!","voice":"mr-IN-Chirp3-HD-Achird","response_format":"mp3"}' \
+  "$RENDERER_URL/v1/audio/speech" -o "$TMP_DIR/scene-5.mp3"
 
-for asset in scene-1.png scene-2.png scene-3.png scene-1.mp3 scene-2.mp3 scene-3.mp3; do
+for asset in scene-1.png scene-2.png scene-3.png scene-4.png scene-5.png scene-1.mp3 scene-2.mp3 scene-3.mp3 scene-4.mp3 scene-5.mp3; do
   gcloud storage cp "$TMP_DIR/$asset" "gs://$MEDIA_BUCKET/$RUN_PREFIX/$asset" --quiet
 done
 
@@ -98,10 +105,14 @@ sign_url() {
 IMAGE_1_URL="$(sign_url "$RUN_PREFIX/scene-1.png")"
 IMAGE_2_URL="$(sign_url "$RUN_PREFIX/scene-2.png")"
 IMAGE_3_URL="$(sign_url "$RUN_PREFIX/scene-3.png")"
+IMAGE_4_URL="$(sign_url "$RUN_PREFIX/scene-4.png")"
+IMAGE_5_URL="$(sign_url "$RUN_PREFIX/scene-5.png")"
 AUDIO_1_URL="$(sign_url "$RUN_PREFIX/scene-1.mp3")"
 AUDIO_2_URL="$(sign_url "$RUN_PREFIX/scene-2.mp3")"
 AUDIO_3_URL="$(sign_url "$RUN_PREFIX/scene-3.mp3")"
-export JOB_ID IMAGE_1_URL IMAGE_2_URL IMAGE_3_URL AUDIO_1_URL AUDIO_2_URL AUDIO_3_URL TMP_DIR
+AUDIO_4_URL="$(sign_url "$RUN_PREFIX/scene-4.mp3")"
+AUDIO_5_URL="$(sign_url "$RUN_PREFIX/scene-5.mp3")"
+export JOB_ID IMAGE_1_URL IMAGE_2_URL IMAGE_3_URL IMAGE_4_URL IMAGE_5_URL AUDIO_1_URL AUDIO_2_URL AUDIO_3_URL AUDIO_4_URL AUDIO_5_URL TMP_DIR
 python3 <<'PY'
 import json, os, subprocess
 def duration(path):
@@ -113,20 +124,22 @@ def duration(path):
 base = os.environ["TMP_DIR"]
 tracks = []
 cursor = 0.0
-for i, (image, audio, narration, overlay, transition) in enumerate([
-    (os.environ["IMAGE_1_URL"], os.path.join(base, "scene-1.mp3"),
-     "नमस्कार! आपल्या चॅनेलमध्ये स्वागत आहे.", "नमस्कार! स्वागत आहे", "cut"),
-    (os.environ["IMAGE_2_URL"], os.path.join(base, "scene-2.mp3"),
-     "चला, आज काहीतरी नवीन शिकूया!", "चला, शिकूया!", "dissolve"),
-    (os.environ["IMAGE_3_URL"], os.path.join(base, "scene-3.mp3"),
-     "आणि मजेदार गोष्टी शोधूया!", "मजेदार गोष्टी!", "dissolve"),
-], start=1):
+scene_specs = [
+    (os.environ["IMAGE_1_URL"], "नमस्कार! आपल्या चॅनेलमध्ये स्वागत आहे.", "नमस्कार! स्वागत आहे", "A warm sunrise over a green meadow; animate the sunrise glow and gentle grass movement."),
+    (os.environ["IMAGE_2_URL"], "चला, आज काहीतरी नवीन शिकूया!", "चला, शिकूया!", "A calm blue lake at dawn; animate soft water ripples and a slow camera drift."),
+    (os.environ["IMAGE_3_URL"], "आता रंगीबेरंगी फुलपाखरू पाहूया!", "रंगीबेरंगी फुलपाखरू", "A bright meadow with a butterfly; animate a gentle butterfly flight and subtle flowers swaying."),
+    (os.environ["IMAGE_4_URL"], "आकाशात चमचमणारे तारे मोजूया!", "चमचमणारे तारे", "A peaceful starry night sky; animate subtle twinkling stars and slow cloud movement."),
+    (os.environ["IMAGE_5_URL"], "शाब्बास! पुन्हा भेटूया, बाळांनो!", "पुन्हा भेटूया!", "A warm sunset over a forest; animate soft leaves moving and a gentle cinematic pullback."),
+]
+for i, (image, narration, overlay, motion_prompt) in enumerate(scene_specs, start=1):
+    audio = os.path.join(base, f"scene-{i}.mp3")
     d = duration(audio)
     tracks.append({
         "sceneNumber": i, "startSeconds": round(cursor, 3), "durationSeconds": round(d, 3),
         "imageUrl": image,
         "audioUrl": os.environ[f"AUDIO_{i}_URL"],
-        "narrationText": narration, "onScreenText": overlay, "transition": transition
+        "narrationText": narration, "onScreenText": overlay, "motionPrompt": motion_prompt,
+        "transition": "cut" if i == 1 else "dissolve"
     })
     cursor += d
 manifest = {
@@ -150,7 +163,7 @@ print("Production Cloud Run render dispatch: PASS")
 PY
 
 ready=0
-for attempt in $(seq 1 540); do
+for attempt in $(seq 1 960); do
   curl --config "$TMP_DIR/curl.conf" --fail-with-body --silent --show-error \
     "$RENDERER_URL/jobs/$JOB_ID" -o "$TMP_DIR/render-status.json"
   STATUS="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("status",""))' "$TMP_DIR/render-status.json")"
@@ -183,7 +196,7 @@ if [[ "$ready" != "1" ]]; then
   if [[ "$EXECUTION_STATE" == "succeeded" ]]; then
     echo "::error::Cloud Run execution succeeded, but preview_ready is still not visible from the renderer service mount after 45 minutes. The renderer no longer overwrites the worker result; inspect Gemini Omni interaction status and Cloud Run job logs."
   else
-    echo "::error::Timed out waiting for production synthetic render."
+    echo "::error::Timed out waiting for five-scene production render after 80 minutes."
   fi
   exit 1
 fi
@@ -194,12 +207,12 @@ python3 - "$TMP_DIR/render-status.json" <<'PY'
 import json, sys
 status = json.load(open(sys.argv[1], encoding="utf-8"))
 motion = status.get("aiMotionScenes", [])
-assert len(motion) == 3, f"Strict 3-scene E2E requires genuine AI motion for all scenes, got: {motion}"
+assert len(motion) == 5, f"Strict 5-scene E2E requires genuine AI motion for all scenes, got: {motion}"
 scene_numbers = sorted(item.get('sceneNumber') for item in motion)
-assert scene_numbers == [1, 2, 3], f"AI motion metadata does not cover scenes 1, 2, 3: {motion}"
-assert len({item.get('interactionId') for item in motion if item.get('interactionId')}) == 3, f"Expected distinct provider interactions for all scenes: {motion}"
+assert scene_numbers == [1, 2, 3, 4, 5], f"AI motion metadata does not cover scenes 1-5: {motion}"
+assert len({item.get('interactionId') for item in motion if item.get('interactionId')}) == 5, f"Expected five distinct provider interactions: {motion}"
 assert all(item.get('model') for item in motion), f"Missing provider model metadata: {motion}"
-print("Production AI motion scenes 1, 2, 3: PASS (three distinct provider interactions)")
+print("Production AI motion scenes 1-5: PASS (five distinct provider interactions)")
 PY
 
 ffprobe -v error -show_entries stream=codec_type,width,height,duration -show_entries format=duration \
@@ -219,7 +232,7 @@ print("Production MP4 playback/decode, 1920x1080 video and audio: PASS")
 PY
 
 # Create visual/audio QA diagnostics for human review from the actual rendered MP4.
-ffmpeg -hide_banner -v error -y -i "$OUT_DIR/production-render.mp4" -vf "fps=1/2,scale=480:-1,tile=3x1" -frames:v 1 "$OUT_DIR/render-contact-sheet.jpg"
+ffmpeg -hide_banner -v error -y -i "$OUT_DIR/production-render.mp4" -vf "fps=1/2,scale=384:-1,tile=5x1" -frames:v 1 "$OUT_DIR/render-contact-sheet.jpg"
 ffmpeg -hide_banner -i "$OUT_DIR/production-render.mp4" -af volumedetect -f null - 2> "$OUT_DIR/audio-quality.txt"
 
 # Build a clean authorized synthetic source for Shorts. The production render
@@ -264,18 +277,14 @@ PY
 
 cp "$TMP_DIR/render-status.json" "$OUT_DIR/render-status.json"
 cp "$TMP_DIR/shorts-response.json" "$OUT_DIR/shorts-response.json"
-if [[ "$IMAGE_SOURCE" == "synthetic-fallback" ]]; then
-  IMAGE_DESCRIPTION="Both videos used deterministic synthetic test frames and Marathi TTS."
-else
-  IMAGE_DESCRIPTION="All three render scenes reused a validated Vertex AI scene image and Marathi TTS."
-fi
+IMAGE_DESCRIPTION="Five visually distinct deterministic test frames and five Marathi TTS clips were used. Vertex image generation is smoke-tested separately."
 cat > "$OUT_DIR/README.txt" <<EOF
 Production synthetic E2E run: ${GITHUB_RUN_ID:-manual}-${GITHUB_RUN_ATTEMPT:-1}
 Render job ID: $JOB_ID
 Shorts preview ID: $SHORTS_ID
 Image source: $IMAGE_SOURCE
 $IMAGE_DESCRIPTION
-Three distinct 720p image-to-video provider interactions are required, one for each synthetic scene; strict mode fails if any scene falls back to FFmpeg still-image motion.
+Five distinct 720p image-to-video provider interactions are required, one for each unique scene; strict mode fails if any scene falls back to FFmpeg still-image motion.
 Shorts used a separate clean synthetic source so the Shorts subtitle track is rendered exactly once.
 No third-party or YouTube source media was used. Nothing was uploaded or published to YouTube.
 EOF

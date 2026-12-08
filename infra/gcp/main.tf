@@ -153,7 +153,8 @@ resource "google_cloud_run_v2_job" "renderer" {
     template {
       service_account = google_service_account.renderer.email
       max_retries     = 0
-      timeout         = "3600s"
+      # Five sequential AI motion scenes can take up to 60 minutes at the 12-minute per-scene budget.
+      timeout         = "5400s"
 
       containers {
         image = var.renderer_image
