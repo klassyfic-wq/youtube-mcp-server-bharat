@@ -178,7 +178,7 @@ resource "google_cloud_run_v2_job" "renderer" {
         }
         env {
           name  = "RENDER_AI_MOTION_MAX_SCENES"
-          value = "3"
+          value = "5"
         }
         env {
           name  = "GOOGLE_CLOUD_PROJECT"
