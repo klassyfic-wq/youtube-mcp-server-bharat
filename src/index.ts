@@ -12,6 +12,7 @@ import { registerYoutubeShortsDiscoveryTools } from "./youtube-shorts-discovery-
 import { registerPublicYoutubeRightsInspectionTool, registerYoutubeShortsRightsTools } from "./youtube-shorts-rights-tools";
 import { registerOpenVideoSourceTools } from "./open-video-source-tools";
 import { registerAiVideoPlanningTools } from "./youtube-ai-planning-tools";
+import { registerYoutubeCreatorSkillTools } from "./youtube-creator-skills";
 import { registerGoogleFlowTools } from "./google-flow-tools";
 import { registerVideoMediaManifestTools } from "./youtube-media-manifest-tools";
 import { registerVideoVoiceTools } from "./youtube-video-voice-tools";
@@ -135,6 +136,7 @@ function createServer() {
   registerPublicYoutubeRightsInspectionTool(server, env);
   registerOpenVideoSourceTools(server);
   registerAiVideoPlanningTools(server, authProps, env);
+  registerYoutubeCreatorSkillTools(server, authProps);
   registerGoogleFlowTools(server, authProps, env);
   registerVideoMediaManifestTools(server, authProps, env);
   registerVideoVoiceTools(server, authProps, env);
