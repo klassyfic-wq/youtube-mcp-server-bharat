@@ -23,7 +23,7 @@ test("programmatic audio creates a local synthesized soundtrack without a provid
 
 test("programmatic scene command renders landscape or portrait with supplied soundtrack", () => {
   const args = buildProgrammaticVideoArgs({ width: 1080, height: 1920, durationSeconds: 8, theme: "flower-garden", sceneNumber: 3, audioPath: "/tmp/music.mp3", outputPath: "/tmp/scene.mp4" });
-  assert.ok(args.includes("1080x1920"));
+  assert.ok(args.some(value => String(value).includes("s=1080x1920")));
   assert.ok(args.includes("/tmp/music.mp3"));
   assert.ok(args.includes("/tmp/scene.mp4"));
 });
