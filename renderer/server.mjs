@@ -1,6 +1,7 @@
 import http from "node:http";
 import { generateVertexImage, synthesizeCloudSpeech } from "./google-media.mjs";
 import { buildSceneJoinArgs, buildSceneVideoFilter } from "./video-effects.mjs";
+import { buildProgrammaticAudioArgs, buildProgrammaticVideoArgs, resolveProgrammaticTheme } from "./programmatic-animation.mjs";
 import { createShortsPreview, readShortsPreview } from "./shorts-preview.mjs";
 import { spawn } from "node:child_process";
 import { mkdtemp, mkdir, readFile, rm, writeFile, stat, readdir } from "node:fs/promises";
@@ -318,8 +319,10 @@ function validateManifest(m) {
   let cursor = 0;
   for (const t of tracks) {
     const hasFlowAsset = typeof t.googleFlowAssetPath === "string";
+    const programmatic = m.renderMode === "programmatic";
     const expectedFlowPath = "google-flow-imports/" + m.jobId + "/scene-" + t.sceneNumber + ".mp4";
-    if (!Number.isInteger(t.sceneNumber) || !Number.isFinite(t.startSeconds) || !Number.isFinite(t.durationSeconds) || t.startSeconds < 0 || t.durationSeconds <= 0 || Math.abs(t.startSeconds-cursor) > 0.05 || typeof t.audioUrl !== "string" || (hasFlowAsset ? t.googleFlowAssetPath !== expectedFlowPath : typeof t.imageUrl !== "string")) throw new Error("Each scene needs sequential timing, audioUrl, and either imageUrl or its exact private Google Flow MP4 path.");
+    const validProgrammaticScene = programmatic && typeof t.visualTheme === "string" && typeof t.narrationText === "string" && t.narrationText.length <= 1000;
+    if (!Number.isInteger(t.sceneNumber) || !Number.isFinite(t.startSeconds) || !Number.isFinite(t.durationSeconds) || t.startSeconds < 0 || t.durationSeconds <= 0 || Math.abs(t.startSeconds-cursor) > 0.05 || (programmatic ? !validProgrammaticScene || hasFlowAsset : typeof t.audioUrl !== "string" || (hasFlowAsset ? t.googleFlowAssetPath !== expectedFlowPath : typeof t.imageUrl !== "string"))) throw new Error("Each scene needs sequential timing and either programmatic visualTheme/narrationText, imageUrl/audioUrl, or its exact private Google Flow MP4 path.");
     cursor += t.durationSeconds;
   }
   if (cursor > 3600) throw new Error("Render duration exceeds the one-hour safety limit.");
@@ -328,6 +331,8 @@ function validateManifest(m) {
 async function render(jobId, manifest, edits = {}) {
   const { tracks, duration } = validateManifest(manifest);
   const motionPolicy = resolveAiMotionPolicy({ enabled: AI_MOTION_ENABLED, bucket: AI_MOTION_BUCKET, manifest, sceneCount: tracks.length, maxScenes: AI_MOTION_MAX_SCENES });
+  const programmaticMode = manifest.renderMode === "programmatic";
+  if (programmaticMode && (manifest.enableAiMotion === true || manifest.requireAiMotionForAllScenes === true)) throw new Error("Programmatic animation mode cannot request paid AI motion.");
   const work = await mkdtemp(path.join(tmpdir(), "yt-render-"));
   const finalDir = path.resolve(DATA_DIR, jobId);
   try {
@@ -346,10 +351,14 @@ async function render(jobId, manifest, edits = {}) {
         await stat(generatedVideoPath).catch(() => { throw new Error(`Google Flow MP4 is missing for scene ${track.sceneNumber}; upload it to the private media bucket at ${track.googleFlowAssetPath}.`); });
         const videoStream = await capture("ffprobe", ["-v","error","-select_streams","v:0","-show_entries","stream=codec_type","-of","csv=p=0",generatedVideoPath]);
         if (videoStream !== "video") throw new Error(`Google Flow asset for scene ${track.sceneNumber} is not a valid video file.`);
-      } else {
+      } else if (!programmaticMode) {
         await download(track.imageUrl, image, 8*1024*1024);
       }
-      await download(track.audioUrl, audio, 20*1024*1024);
+      if (programmaticMode) {
+        await run("ffmpeg", buildProgrammaticAudioArgs({ durationSeconds: track.durationSeconds, outputPath: audio }));
+      } else {
+        await download(track.audioUrl, audio, 20*1024*1024);
+      }
       const audioDuration = await probeDuration(audio);
       const durationForScene = Number(Math.max(track.durationSeconds, audioDuration).toFixed(3));
       actualDurations.push(durationForScene);
@@ -363,7 +372,7 @@ async function render(jobId, manifest, edits = {}) {
       // Marathi captions use drawtext=fontfile=/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf inside the shared filter helper.
       // AI motion is opt-in per manifest and runtime; strict mode requires every scene, with a configurable scene cap.
       // All narration remains the authoritative audio track; generated video audio is discarded.
-      const canGenerateAiMotion = !hasFlowAsset && motionPolicy.enabled && index < motionPolicy.maxScenes;
+      const canGenerateAiMotion = !programmaticMode && !hasFlowAsset && motionPolicy.enabled && index < motionPolicy.maxScenes;
       if (canGenerateAiMotion) {
         const imageBytes = await readFile(image);
         const isPng = imageBytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
@@ -406,7 +415,12 @@ async function render(jobId, manifest, edits = {}) {
           aiMotionScenes.push({ sceneNumber: track.sceneNumber, model: motion.model, interactionId: motion.interactionId });
         }
       }
-      if (generatedVideoPath) {
+      if (programmaticMode) {
+        const titleFile = path.join(work, `scene-${index}.title.txt`);
+        await writeFile(titleFile, track.onScreenText || track.narrationText, "utf8");
+        const theme = resolveProgrammaticTheme(track.visualTheme);
+        await run("ffmpeg", buildProgrammaticVideoArgs({ width, height, durationSeconds: durationForScene, sceneNumber: track.sceneNumber, theme, textFile: titleFile, audioPath: audio, outputPath: clip }));
+      } else if (generatedVideoPath) {
         const scaleCrop = "scale=" + width + ":" + height + ":force_original_aspect_ratio=increase,crop=" + width + ":" + height + ",setsar=1";
         await run("ffmpeg", ["-y","-stream_loop","-1","-i",generatedVideoPath,"-i",audio,"-t",String(durationForScene),"-map","0:v:0","-map","1:a:0","-vf",scaleCrop,"-af",`apad,atrim=duration=${durationForScene}`,"-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-ar","48000","-movflags","+faststart","-shortest",clip]);
       } else {
