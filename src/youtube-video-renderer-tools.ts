@@ -154,8 +154,14 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const base=mediaBase(env);const now=Date.now();const tracks=[];
       const selectedTracks = sceneNumber === undefined ? manifest.voiceoverTracks : manifest.voiceoverTracks.filter((track) => track.sceneNumber === sceneNumber);
       if (!selectedTracks.length) throw new Error(sceneNumber === undefined ? "Media manifest contains no scenes." : `Scene ${sceneNumber} does not exist in the media manifest.`);
+      const programmaticMode = manifest.renderMode === "programmatic";
       for(const sourceTrack of selectedTracks){
         const track = sceneNumber === undefined ? sourceTrack : { ...sourceTrack, startSeconds: 0 };
+        if (programmaticMode) {
+          if (typeof track.narrationText !== "string" || typeof track.visualTheme !== "string") throw new Error(`Scene ${track.sceneNumber} is missing its programmatic narration or visual theme.`);
+          tracks.push(track);
+          continue;
+        }
         const hasFlowClip = typeof track.googleFlowAssetPath === "string";
         if(!track.audioArtifactRef||(!hasFlowClip&&!track.imageArtifactRef))throw new Error(`Scene ${track.sceneNumber} needs generated voiceover and either a Google Flow clip or generated image.`);
         const akey=audioKey(userId,jobId,track.sceneNumber), ikey=imageKey(userId,jobId,track.sceneNumber);
@@ -176,8 +182,10 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const renderManifest={
         ...manifest,
         voiceoverTracks:tracks,
-        enableAiMotion: !tracks.some(track => typeof track.googleFlowAssetPath === "string"),
-        requireAiMotionForAllScenes: !tracks.some(track => typeof track.googleFlowAssetPath === "string"),
+        ...(programmaticMode ? { renderMode: "programmatic", enableAiMotion: false, requireAiMotionForAllScenes: false } : {
+          enableAiMotion: !tracks.some(track => typeof track.googleFlowAssetPath === "string"),
+          requireAiMotionForAllScenes: !tracks.some(track => typeof track.googleFlowAssetPath === "string"),
+        }),
         ...(sceneNumber === undefined ? {} : { subtitles: { format: "srt", content: `1\n00:00:00,000 --> ${formatSrtTime(selectedTrack.durationSeconds)}\n${String(selectedTrack.narrationText ?? "").trim()}\n` } }),
       };
       const upstream=await fetch(new URL("/render",endpoint),{method:"POST",headers:{Authorization:`Bearer ${rendererApiKey(env)}`,"Content-Type":"application/json"},body:JSON.stringify({jobId,manifest:renderManifest}),signal:AbortSignal.timeout(30_000)});

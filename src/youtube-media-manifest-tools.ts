@@ -53,6 +53,16 @@ function srtTime(seconds: number) {
   const milli = ms % 1000;
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")},${String(milli).padStart(3, "0")}`;
 }
+function programmaticTheme(scene: { sceneNumber: number; visualPrompt: string; narration: string }): string {
+  const hint = (scene.visualPrompt + " " + scene.narration).toLowerCase();
+  if (/flower|garden|butterfl|फुल|बाग/.test(hint)) return "flower-garden";
+  if (/moon|cloud|star|चंद्र|ढग|तारा/.test(hint)) return "moon-clouds";
+  if (/rainbow|sleep|झोप|इंद्रधनुष्य/.test(hint)) return "sleeping-baby-rainbow";
+  if (/mother|mom|आई|कुशी|baby.*arm/.test(hint)) return "mother-baby";
+  if (/sunrise|morning|golden|सकाळ|सूर्य|सोनेरी/.test(hint)) return "baby-sunrise";
+  return ["baby-sunrise", "mother-baby", "flower-garden", "moon-clouds", "sleeping-baby-rainbow"][scene.sceneNumber - 1] ?? "generic";
+}
+
 function splitCaption(text: string, maxWords = 8) {
   const words = text.trim().split(/\s+/).filter(Boolean);
   const chunks: string[] = [];
@@ -133,9 +143,9 @@ export function registerVideoMediaManifestTools(server: McpServer, authProps: Pr
     "prepare_video_media_manifest",
     {
       description: "Prepare a deterministic production manifest from the approved script and scene plan. Includes scene visual prompts, per-scene voiceover requests, and timed SRT subtitles. It does not call a TTS/image provider or render media.",
-      inputSchema: { jobId: z.string().uuid() },
+      inputSchema: { jobId: z.string().uuid(), renderMode: z.enum(["provider", "programmatic"]).default("provider") },
     },
-    async ({ jobId }) => {
+    async ({ jobId, renderMode }) => {
       try {
         const userId = authProps?.userId;
         if (!userId) throw new Error("Authentication required.");
@@ -193,6 +203,7 @@ export function registerVideoMediaManifestTools(server: McpServer, authProps: Pr
             visualRequest: { prompt: scene.visualPrompt, aspectRatio: job.brief.aspectRatio },
             transition: scene.transition,
             onScreenText: scene.onScreenText,
+            ...(renderMode === "programmatic" ? { visualTheme: programmaticTheme(scene) } : {}),
           };
         });
         const tracksWithArtifacts = await Promise.all(voiceoverTracks.map(async (track) => {
@@ -213,16 +224,17 @@ export function registerVideoMediaManifestTools(server: McpServer, authProps: Pr
         const manifest = {
           schemaVersion: 1,
           jobId,
+          renderMode,
           language: job.brief.language,
           title: script.title,
           targetDurationSeconds: totalSeconds,
           aspectRatio: job.brief.aspectRatio,
           voiceoverTracks: tracksWithArtifacts,
           subtitles: { format: "srt", content: srt },
-          renderer: { engine: "ffmpeg", status: "not_started", requiredInputs: ["voiceover audio files", "visual assets", "subtitle.srt"] },
+          renderer: { engine: "ffmpeg", status: "not_started", requiredInputs: renderMode === "programmatic" ? ["programmatic scene descriptors", "locally synthesized soundtrack", "subtitle.srt"] : ["voiceover audio files", "visual assets", "subtitle.srt"] },
           providerStatus: {
-            textToSpeech: tracksWithArtifacts.some((track) => track.audioStatus === "generated") ? "partially_or_fully_generated" : "not_configured",
-            imageGeneration: tracksWithArtifacts.some((track) => track.imageStatus === "generated") ? "partially_or_fully_generated" : "not_configured",
+            textToSpeech: renderMode === "programmatic" ? "not_used_local_synth_only" : tracksWithArtifacts.some((track) => track.audioStatus === "generated") ? "partially_or_fully_generated" : "not_configured",
+            imageGeneration: renderMode === "programmatic" ? "not_used" : tracksWithArtifacts.some((track) => track.imageStatus === "generated") ? "partially_or_fully_generated" : "not_configured",
             rendering: "external_worker_required",
           },
           createdAt: new Date().toISOString(),
@@ -241,7 +253,7 @@ export function registerVideoMediaManifestTools(server: McpServer, authProps: Pr
           subtitleCueCount: cues.length,
           totalDurationSeconds: totalSeconds,
           providerStatus: manifest.providerStatus,
-          note: "This is a validated production manifest only. No audio, images, or video were generated; provider adapters and an external FFmpeg worker are still required.",
+          note: renderMode === "programmatic" ? "Programmatic mode uses locally rendered motion graphics and synthesized instrumental audio; no image, TTS, or AI-motion provider is called. The external FFmpeg worker is still required." : "This is a validated production manifest only. No audio, images, or video were generated; provider adapters and an external FFmpeg worker are still required.",
         });
       } catch (error) {
         return failure(error);
