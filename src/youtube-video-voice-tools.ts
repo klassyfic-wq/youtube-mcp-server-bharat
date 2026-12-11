@@ -36,6 +36,7 @@ const ManifestSchema = z.object({
       outputFormat: z.enum(["mp3", "wav", "opus"]).default("mp3"),
       sampleRateHz: z.number().int().positive().optional(),
       voiceId: z.string().nullable().optional(),
+      voiceGender: z.enum(["male", "female"]).nullable().optional(),
       provider: z.string().optional(),
     }),
   })).min(1),
@@ -109,6 +110,7 @@ export function registerVideoVoiceTools(server: McpServer, authProps: Props | un
 
         const endpoint = configuredEndpoint(env);
         const voice = track.ttsRequest.voiceId ?? env.TTS_VOICE;
+        if (track.ttsRequest.voiceGender && !track.ttsRequest.voiceId) throw new Error("A provider-specific voiceId matching the requested male/female voice is required; no provider was called.");
         if (!voice) throw new Error("No TTS voice selected. Set voiceId on create_video_job or configure TTS_VOICE as a default. No provider was called.");
         const format = track.ttsRequest.outputFormat;
         const requestId = crypto.randomUUID();
@@ -185,6 +187,8 @@ export function registerVideoVoiceTools(server: McpServer, authProps: Props | un
         return response({
           jobId,
           sceneNumber,
+          voiceId: voice,
+          voiceGender: track.ttsRequest.voiceGender ?? "provider_default",
           status: "generated",
           format,
           contentType,
