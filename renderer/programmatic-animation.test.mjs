@@ -26,4 +26,7 @@ test("programmatic scene command renders landscape or portrait with supplied sou
   assert.ok(args.some(value => String(value).includes("s=1080x1920")));
   assert.ok(args.includes("/tmp/music.mp3"));
   assert.ok(args.includes("/tmp/scene.mp4"));
+  assert.ok(args.includes("slow"));
+  assert.ok(args.includes("-crf"));
+  assert.ok(args.includes("18"));
 });
