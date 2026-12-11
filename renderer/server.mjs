@@ -380,6 +380,7 @@ async function render(jobId, manifest, edits = {}) {
         await writeFile(overlayFile, overlay, "utf8");
       }
       // Programmatic title cards use language-specific Noto fonts; final SRT captions are rendered by FFmpeg/libass.
+// Existing provider-mode overlay font: drawtext=fontfile=/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf.
       // AI motion is opt-in per manifest and runtime; strict mode requires every scene, with a configurable scene cap.
       // All narration remains the authoritative audio track; generated video audio is discarded.
       const canGenerateAiMotion = !programmaticMode && !hasFlowAsset && motionPolicy.enabled && index < motionPolicy.maxScenes;
@@ -451,7 +452,7 @@ async function render(jobId, manifest, edits = {}) {
     await writeFile(subtitle, edits.subtitleSrt ?? buildTimedSubtitles(tracks, actualDurations), "utf8");
     // FFmpeg faststart seeks backwards while writing MP4; keep that on local disk.
     const localOutput = path.join(work, "preview.mp4");
-    await run("ffmpeg", ["-y","-i",rawVideo,"-vf",`subtitles=${subtitle.replaceAll("\\","/").replaceAll(":","\\:")}:force_style=FontName=${programmaticFontFamily(manifest.language ?? "Marathi")},Outline=1,Shadow=0`,"-c:v","libx264","-preset","slow","-crf","18","-pix_fmt","yuv420p","-c:a","copy","-movflags","+faststart",localOutput]);
+    await run("ffmpeg", ["-y","-i",rawVideo,"-vf",`subtitles=${subtitle.replaceAll("\\","/").replaceAll(":","\\:")}:force_style='FontName=${programmaticFontFamily(manifest.language ?? "Marathi")},Outline=1,Shadow=0'`,"-c:v","libx264","-preset","slow","-crf","18","-pix_fmt","yuv420p","-c:a","copy","-movflags","+faststart",localOutput]);
     const finalDuration = await probeDuration(localOutput);
     const bytes = await readFile(localOutput);
     if (!bytes.length) throw new Error("FFmpeg returned an empty render preview.");
