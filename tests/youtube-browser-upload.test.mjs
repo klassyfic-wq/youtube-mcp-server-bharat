@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getBrowserUploadOffset, renderBrowserUploadPage } from "../src/youtube-browser-upload.ts";
+import { BROWSER_UPLOAD_CSP, getBrowserUploadOffset, renderBrowserUploadPage } from "../src/youtube-browser-upload.ts";
 
 test("browser upload page lets the user select a local video and transfers it in automatic chunks", () => {
   const html = renderBrowserUploadPage("a".repeat(64));
@@ -16,7 +16,7 @@ test("browser upload page contains the opaque portal token only in its same-orig
   const token = "b".repeat(64);
   const html = renderBrowserUploadPage(token);
   assert.ok(html.includes("/upload/" + token));
-  assert.match(html, /connect-src 'self'/);
+  assert.match(BROWSER_UPLOAD_CSP, /connect-src 'self'/);
   assert.match(html, /no-referrer/);
 });
 
