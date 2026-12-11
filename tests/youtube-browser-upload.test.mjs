@@ -6,7 +6,7 @@ test("browser upload page lets the user select a local video and transfers it in
   const html = renderBrowserUploadPage("a".repeat(64));
   assert.match(html, /type='file'/);
   assert.match(html, /Upload privately/);
-  assert.match(html, /privacy is fixed/i);
+  assert.match(html, /Visibility is fixed/i);
   assert.match(html, /Content-Range/);
   assert.match(html, /chunkSize/);
   assert.doesNotMatch(html, /Base64/);
