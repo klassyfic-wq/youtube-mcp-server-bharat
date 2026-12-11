@@ -43,5 +43,5 @@ export function buildProgrammaticVideoArgs({ width, height, durationSeconds, the
   if (!audioPath || !outputPath) throw new Error("Programmatic video requires audio and output paths.");
   const palette = THEMES[resolveProgrammaticTheme(theme)];
   const filter = buildProgrammaticSceneFilter({ width, height, durationSeconds, sceneNumber, theme, textFile });
-  return ["-y", "-f", "lavfi", "-i", `color=c=${palette.background}:s=${width}x${height}:r=${FPS}:d=${durationSeconds}`, "-i", audioPath, "-vf", filter, "-af", `apad,atrim=duration=${durationSeconds}`, "-t", String(durationSeconds), "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-movflags", "+faststart", "-shortest", outputPath];
+  return ["-y", "-f", "lavfi", "-i", `color=c=${palette.background}:s=${width}x${height}:r=${FPS}:d=${durationSeconds}`, "-i", audioPath, "-vf", filter, "-af", `apad,atrim=duration=${durationSeconds}`, "-t", String(durationSeconds), "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-movflags", "+faststart", "-shortest", outputPath];
 }
