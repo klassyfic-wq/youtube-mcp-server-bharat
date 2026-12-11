@@ -33,6 +33,7 @@ function seed(kv) {
         outputFormat: "mp3",
         sampleRateHz: 48000,
         voiceId: null,
+        voiceGender: null,
         provider: "unselected",
       },
     }],
@@ -66,6 +67,7 @@ test("TTS generates and stores a validated scene audio artifact", async () => {
   try {
     const result = parse(await server.handlers.get("generate_video_voiceover")({ jobId, sceneNumber: 1 }));
     assert.equal(result.status, "generated");
+    assert.equal(result.voiceId, "marathi-neutral");
     assert.equal(result.byteLength, 6);
     assert.match(result.artifactRef, /^kv:\/\//);
     assert.equal(requestBody.model, "test-tts");
