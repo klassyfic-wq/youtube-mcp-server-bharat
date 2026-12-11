@@ -142,8 +142,8 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
   });
   server.registerTool("render_video_preview",{
     description:"Send a complete scene manifest and short-lived private audio/image links to the configured external FFmpeg renderer. Creates a preview only; it does not upload or publish to YouTube.",
-    inputSchema:{jobId:z.string().uuid(),sceneNumber:z.number().int().positive().optional()},
-  },async({jobId,sceneNumber})=>{
+    inputSchema:{jobId:z.string().uuid(),sceneNumber:z.number().int().positive().optional(),programmaticAudioMode:z.enum(["narration_with_music","music_only"]).optional().describe("Programmatic mode only. narration_with_music mixes available scene narration with quiet locally generated music; music_only omits narration.")},
+  },async({jobId,sceneNumber,programmaticAudioMode})=>{
     try{
       const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");
       const rawJob=await env.OAUTH_KV.get(jobKey(userId,jobId));if(!rawJob)throw new Error("Video job not found or expired.");
@@ -190,7 +190,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const renderManifest={
         ...manifest,
         voiceoverTracks:tracks,
-        ...(programmaticMode ? { renderMode: "programmatic", enableAiMotion: false, requireAiMotionForAllScenes: false } : {
+        ...(programmaticMode ? { renderMode: "programmatic", enableAiMotion: false, requireAiMotionForAllScenes: false, ...(programmaticAudioMode ? { programmaticAudioMode } : {}) } : {
           enableAiMotion: !tracks.some(track => typeof track.googleFlowAssetPath === "string"),
           requireAiMotionForAllScenes: !tracks.some(track => typeof track.googleFlowAssetPath === "string"),
         }),
