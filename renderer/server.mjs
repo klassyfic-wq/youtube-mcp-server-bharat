@@ -321,7 +321,7 @@ function validateManifest(m) {
     const hasFlowAsset = typeof t.googleFlowAssetPath === "string";
     const programmatic = m.renderMode === "programmatic";
     const expectedFlowPath = "google-flow-imports/" + m.jobId + "/scene-" + t.sceneNumber + ".mp4";
-    const validProgrammaticScene = programmatic && typeof t.visualTheme === "string" && typeof t.narrationText === "string" && t.narrationText.length <= 1000;
+    const validProgrammaticScene = programmatic && typeof t.visualTheme === "string" && typeof t.narrationText === "string" && t.narrationText.length <= 1000 && (t.audioUrl === undefined || typeof t.audioUrl === "string");
     if (!Number.isInteger(t.sceneNumber) || !Number.isFinite(t.startSeconds) || !Number.isFinite(t.durationSeconds) || t.startSeconds < 0 || t.durationSeconds <= 0 || Math.abs(t.startSeconds-cursor) > 0.05 || (programmatic ? !validProgrammaticScene || hasFlowAsset : typeof t.audioUrl !== "string" || (hasFlowAsset ? t.googleFlowAssetPath !== expectedFlowPath : typeof t.imageUrl !== "string"))) throw new Error("Each scene needs sequential timing and either programmatic visualTheme/narrationText, imageUrl/audioUrl, or its exact private Google Flow MP4 path.");
     cursor += t.durationSeconds;
   }
@@ -354,7 +354,9 @@ async function render(jobId, manifest, edits = {}) {
       } else if (!programmaticMode) {
         await download(track.imageUrl, image, 8*1024*1024);
       }
-      if (programmaticMode) {
+      if (programmaticMode && typeof track.audioUrl === "string") {
+        await download(track.audioUrl, audio, 20*1024*1024);
+      } else if (programmaticMode) {
         await run("ffmpeg", buildProgrammaticAudioArgs({ durationSeconds: track.durationSeconds, outputPath: audio }));
       } else {
         await download(track.audioUrl, audio, 20*1024*1024);
@@ -441,7 +443,7 @@ async function render(jobId, manifest, edits = {}) {
     await writeFile(subtitle, edits.subtitleSrt ?? buildTimedSubtitles(tracks, actualDurations), "utf8");
     // FFmpeg faststart seeks backwards while writing MP4; keep that on local disk.
     const localOutput = path.join(work, "preview.mp4");
-    await run("ffmpeg", ["-y","-i",rawVideo,"-vf",`subtitles=${subtitle.replaceAll("\\","/").replaceAll(":","\\:")}`,"-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p","-c:a","copy","-movflags","+faststart",localOutput]);
+    await run("ffmpeg", ["-y","-i",rawVideo,"-vf",`subtitles=${subtitle.replaceAll("\\","/").replaceAll(":","\\:")}`,"-c:v","libx264","-preset","slow","-crf","18","-pix_fmt","yuv420p","-c:a","copy","-movflags","+faststart",localOutput]);
     const finalDuration = await probeDuration(localOutput);
     const bytes = await readFile(localOutput);
     if (!bytes.length) throw new Error("FFmpeg returned an empty render preview.");
