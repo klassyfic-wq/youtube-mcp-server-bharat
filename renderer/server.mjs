@@ -1,7 +1,7 @@
 import http from "node:http";
 import { generateVertexImage, synthesizeCloudSpeech } from "./google-media.mjs";
 import { buildSceneJoinArgs, buildSceneVideoFilter } from "./video-effects.mjs";
-import { buildProgrammaticAudioArgs, buildProgrammaticVideoArgs, resolveProgrammaticTheme } from "./programmatic-animation.mjs";
+import { buildProgrammaticAudioArgs, buildProgrammaticAudioMixArgs, buildProgrammaticVideoArgs, resolveCaptionLanguage, resolveProgrammaticTheme } from "./programmatic-animation.mjs";
 import { createShortsPreview, readShortsPreview } from "./shorts-preview.mjs";
 import { spawn } from "node:child_process";
 import { mkdtemp, mkdir, readFile, rm, writeFile, stat, readdir } from "node:fs/promises";
@@ -320,6 +320,8 @@ function validateManifest(m) {
   for (const t of tracks) {
     const hasFlowAsset = typeof t.googleFlowAssetPath === "string";
     const programmatic = m.renderMode === "programmatic";
+  if (programmatic && m.language !== undefined) resolveCaptionLanguage(m.language);
+  if (programmatic && m.programmaticAudioMode !== undefined && !["narration_with_music", "music_only"].includes(m.programmaticAudioMode)) throw new Error("Programmatic audio mode must be narration_with_music or music_only.");
     const expectedFlowPath = "google-flow-imports/" + m.jobId + "/scene-" + t.sceneNumber + ".mp4";
     const validProgrammaticScene = programmatic && typeof t.visualTheme === "string" && typeof t.narrationText === "string" && t.narrationText.length <= 1000 && (t.audioUrl === undefined || typeof t.audioUrl === "string");
     if (!Number.isInteger(t.sceneNumber) || !Number.isFinite(t.startSeconds) || !Number.isFinite(t.durationSeconds) || t.startSeconds < 0 || t.durationSeconds <= 0 || Math.abs(t.startSeconds-cursor) > 0.05 || (programmatic ? !validProgrammaticScene || hasFlowAsset : typeof t.audioUrl !== "string" || (hasFlowAsset ? t.googleFlowAssetPath !== expectedFlowPath : typeof t.imageUrl !== "string"))) throw new Error("Each scene needs sequential timing and either programmatic visualTheme/narrationText, imageUrl/audioUrl, or its exact private Google Flow MP4 path.");
@@ -354,8 +356,14 @@ async function render(jobId, manifest, edits = {}) {
       } else if (!programmaticMode) {
         await download(track.imageUrl, image, 8*1024*1024);
       }
-      if (programmaticMode && typeof track.audioUrl === "string") {
+      if (programmaticMode && typeof track.audioUrl === "string" && manifest.programmaticAudioMode !== "music_only") {
         await download(track.audioUrl, audio, 20*1024*1024);
+        const music = path.join(work, `scene-${index}.music.mp3`);
+        const mixed = path.join(work, `scene-${index}.mixed.m4a`);
+        await run("ffmpeg", buildProgrammaticAudioArgs({ durationSeconds: track.durationSeconds, outputPath: music }));
+        await run("ffmpeg", buildProgrammaticAudioMixArgs({ durationSeconds: track.durationSeconds, narrationPath: audio, musicPath: music, outputPath: mixed }));
+        await rm(audio, { force: true });
+        await writeFile(audio, await readFile(mixed));
       } else if (programmaticMode) {
         await run("ffmpeg", buildProgrammaticAudioArgs({ durationSeconds: track.durationSeconds, outputPath: audio }));
       } else {
@@ -371,7 +379,7 @@ async function render(jobId, manifest, edits = {}) {
         overlayFile = path.join(work, `scene-${index}.overlay.txt`);
         await writeFile(overlayFile, overlay, "utf8");
       }
-      // Marathi captions use drawtext=fontfile=/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf inside the shared filter helper.
+      // Programmatic title cards use language-specific Noto fonts; final SRT captions are rendered by FFmpeg/libass.
       // AI motion is opt-in per manifest and runtime; strict mode requires every scene, with a configurable scene cap.
       // All narration remains the authoritative audio track; generated video audio is discarded.
       const canGenerateAiMotion = !programmaticMode && !hasFlowAsset && motionPolicy.enabled && index < motionPolicy.maxScenes;
@@ -421,7 +429,7 @@ async function render(jobId, manifest, edits = {}) {
         const titleFile = path.join(work, `scene-${index}.title.txt`);
         await writeFile(titleFile, track.onScreenText || track.narrationText, "utf8");
         const theme = resolveProgrammaticTheme(track.visualTheme);
-        await run("ffmpeg", buildProgrammaticVideoArgs({ width, height, durationSeconds: durationForScene, sceneNumber: track.sceneNumber, theme, textFile: titleFile, audioPath: audio, outputPath: clip }));
+        await run("ffmpeg", buildProgrammaticVideoArgs({ width, height, durationSeconds: durationForScene, sceneNumber: track.sceneNumber, theme, textFile: titleFile, audioPath: audio, outputPath: clip, language: manifest.language ?? "Marathi" }));
       } else if (generatedVideoPath) {
         const scaleCrop = "scale=" + width + ":" + height + ":force_original_aspect_ratio=increase,crop=" + width + ":" + height + ",setsar=1";
         await run("ffmpeg", ["-y","-stream_loop","-1","-i",generatedVideoPath,"-i",audio,"-t",String(durationForScene),"-map","0:v:0","-map","1:a:0","-vf",scaleCrop,"-af",`apad,atrim=duration=${durationForScene}`,"-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-ar","48000","-movflags","+faststart","-shortest",clip]);
@@ -443,7 +451,7 @@ async function render(jobId, manifest, edits = {}) {
     await writeFile(subtitle, edits.subtitleSrt ?? buildTimedSubtitles(tracks, actualDurations), "utf8");
     // FFmpeg faststart seeks backwards while writing MP4; keep that on local disk.
     const localOutput = path.join(work, "preview.mp4");
-    await run("ffmpeg", ["-y","-i",rawVideo,"-vf",`subtitles=${subtitle.replaceAll("\\","/").replaceAll(":","\\:")}`,"-c:v","libx264","-preset","slow","-crf","18","-pix_fmt","yuv420p","-c:a","copy","-movflags","+faststart",localOutput]);
+    await run("ffmpeg", ["-y","-i",rawVideo,"-vf",`subtitles=${subtitle.replaceAll("\\","/").replaceAll(":","\\:")}:force_style=FontName=Noto Sans,Outline=1,Shadow=0`,"-c:v","libx264","-preset","slow","-crf","18","-pix_fmt","yuv420p","-c:a","copy","-movflags","+faststart",localOutput]);
     const finalDuration = await probeDuration(localOutput);
     const bytes = await readFile(localOutput);
     if (!bytes.length) throw new Error("FFmpeg returned an empty render preview.");
