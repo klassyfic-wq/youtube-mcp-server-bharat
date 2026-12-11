@@ -198,6 +198,7 @@ export function registerVideoMediaManifestTools(server: McpServer, authProps: Pr
               outputFormat: "mp3",
               sampleRateHz: 48000,
               voiceId: job.brief.voiceId ?? null,
+              voiceGender: job.brief.voiceGender ?? null,
               provider: "unselected",
             },
             visualRequest: { prompt: scene.visualPrompt, aspectRatio: job.brief.aspectRatio },
