@@ -15,7 +15,7 @@ const pKey = (token: string) => "youtube:browser-portal:" + token;
 const sKey = (token: string, id: string) => "youtube:browser-session:" + token + ":" + id;
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
 function newToken() { return Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join(""); }
-function getOffset(range: string | null, total: number) {
+export function getBrowserUploadOffset(range: string | null, total: number) {
   if (!range) return 0;
   const m = /^bytes=0-(\d+)$/.exec(range);
   if (!m) throw new Error("Invalid YouTube upload range.");
@@ -60,7 +60,7 @@ export function registerBrowserYoutubeUploadTools(server: McpServer, authProps: 
   });
 }
 
-function renderPage(token: string) {
+export function renderBrowserUploadPage(token: string) {
   const html = [
     "<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>",
     "<meta name='referrer' content='no-referrer'><title>Private YouTube upload</title>",
@@ -82,7 +82,7 @@ export async function handleBrowserYoutubeUploadRequest(request: Request, env: U
   const token = match[1], action = match[2], id = match[3];
   try {
     const portal = await getPortal(env, token);
-    if (!action && request.method === "GET") return new Response(renderPage(token), { headers: {
+    if (!action && request.method === "GET") return new Response(renderBrowserUploadPage(token), { headers: {
       "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
       "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
     } });
@@ -114,7 +114,7 @@ export async function handleBrowserYoutubeUploadRequest(request: Request, env: U
     if (action === "status" && request.method === "GET") {
       const response = await fetch(uri, { method: "PUT", headers: { Authorization: "Bearer " + accessToken, "Content-Length": "0", "Content-Range": "bytes */" + session.totalBytes } });
       if (response.status === 308) {
-        session.nextOffset = getOffset(response.headers.get("Range"), session.totalBytes);
+        session.nextOffset = getBrowserUploadOffset(response.headers.get("Range"), session.totalBytes);
         await env.OAUTH_KV.put(sKey(token, id), JSON.stringify(session), { expirationTtl: SESSION_TTL });
         return json({ complete: false, nextOffset: session.nextOffset });
       }
