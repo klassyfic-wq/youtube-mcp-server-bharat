@@ -25,6 +25,10 @@ export function resolveCaptionLanguage(value = "Marathi") {
   throw new Error("Programmatic captions support Marathi, Hindi, or English. Choose a supported language.");
 }
 
+export function programmaticFontFamily(language = "Marathi") {
+  return resolveCaptionLanguage(language) === "English" ? "Noto Sans" : "Noto Sans Devanagari";
+}
+
 export function programmaticFontPath(language = "Marathi") {
   return resolveCaptionLanguage(language) === "English"
     ? "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf"
