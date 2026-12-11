@@ -159,7 +159,15 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
         const track = sceneNumber === undefined ? sourceTrack : { ...sourceTrack, startSeconds: 0 };
         if (programmaticMode) {
           if (typeof track.narrationText !== "string" || typeof track.visualTheme !== "string") throw new Error(`Scene ${track.sceneNumber} is missing its programmatic narration or visual theme.`);
-          tracks.push(track);
+          if (track.audioArtifactRef) {
+            const akey = audioKey(userId, jobId, track.sceneNumber);
+            if (!await env.OAUTH_KV.get(akey)) throw new Error(`Scene ${track.sceneNumber} narration audio artifact is missing.`);
+            const at = randomToken();
+            await env.OAUTH_KV.put(audioGrantKey(at), JSON.stringify({ audioKey: akey, userId, jobId, sceneNumber: track.sceneNumber, expiresAt: now + 3600000 }), { expirationTtl: 3600 });
+            tracks.push({ ...track, audioUrl: new URL(`/media/audio/${at}`, base).toString() });
+          } else {
+            tracks.push(track);
+          }
           continue;
         }
         const hasFlowClip = typeof track.googleFlowAssetPath === "string";
