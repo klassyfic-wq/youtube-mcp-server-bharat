@@ -6,6 +6,7 @@ import { createMcpHandler, getMcpAuthContext } from "agents/mcp/server";
 import { GoogleHandler } from "./google-handler";
 import { registerYoutubeManagementTools } from "./youtube-management-tools";
 import { registerYoutubeUploadTools } from "./youtube-upload-tools";
+import { handleBrowserYoutubeUploadRequest, registerBrowserYoutubeUploadTools } from "./youtube-browser-upload";
 import { registerVideoWorkflowTools } from "./youtube-video-workflow-tools";
 import { registerTopicVideoOrchestrator } from "./youtube-topic-video-orchestrator";
 import { registerYoutubeShortsDiscoveryTools } from "./youtube-shorts-discovery-tools";
@@ -129,6 +130,7 @@ function createServer() {
 
   registerYoutubeManagementTools(server, authProps, env);
   registerYoutubeUploadTools(server, authProps, env);
+  registerBrowserYoutubeUploadTools(server, authProps, env);
   registerVideoWorkflowTools(server, authProps, env);
   registerTopicVideoOrchestrator(server, authProps, env);
   registerYoutubeShortsDiscoveryTools(server, env);
@@ -165,6 +167,9 @@ const oauthProvider = new OAuthProvider<Env>({
 export default {
   fetch(request: Request, env: Env, ctx: ExecutionContext) {
     const pathname = new URL(request.url).pathname;
+    if (pathname.startsWith("/upload/")) {
+      return handleBrowserYoutubeUploadRequest(request, env);
+    }
     if (pathname.startsWith("/media/audio/")) {
       return handleAudioArtifactRequest(request, env);
     }
