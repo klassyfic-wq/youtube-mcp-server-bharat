@@ -11,6 +11,7 @@ const SESSION_TTL = 86400;
 const MAX_VIDEO_BYTES = 256 * 1024 * 1024 * 1024;
 const CHUNK_BYTES = 8 * 1024 * 1024;
 const MIME_TYPES = ["video/mp4", "video/quicktime", "video/webm"] as const;
+export const BROWSER_UPLOAD_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'";
 const pKey = (token: string) => "youtube:browser-portal:" + token;
 const sKey = (token: string, id: string) => "youtube:browser-session:" + token + ":" + id;
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
@@ -84,7 +85,7 @@ export async function handleBrowserYoutubeUploadRequest(request: Request, env: U
     const portal = await getPortal(env, token);
     if (!action && request.method === "GET") return new Response(renderBrowserUploadPage(token), { headers: {
       "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
-      "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
+      "X-Content-Type-Options": "nosniff", "Content-Security-Policy": BROWSER_UPLOAD_CSP
     } });
     if (action === "start" && request.method === "POST") {
       if (portal.uploadId || portal.completed) return json({ error: "This one-time link has already been used." }, 409);
