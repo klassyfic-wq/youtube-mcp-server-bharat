@@ -136,7 +136,7 @@ export async function handleBrowserYoutubeUploadRequest(request: Request, env: U
       if (bytes.length !== end - start + 1 || bytes.length > CHUNK_BYTES || (end + 1 < total && bytes.length % (256 * 1024) !== 0)) return json({ error: "Invalid chunk size. Use chunks up to 8 MiB, in 256 KiB multiples." }, 400);
       const response = await fetch(uri, { method: "PUT", headers: { Authorization: "Bearer " + accessToken, "Content-Type": session.contentType, "Content-Length": String(bytes.length), "Content-Range": "bytes " + start + "-" + end + "/" + total }, body: bytes });
       if (response.status === 308) {
-        session.nextOffset = getOffset(response.headers.get("Range"), session.totalBytes);
+        session.nextOffset = getBrowserUploadOffset(response.headers.get("Range"), session.totalBytes);
         await env.OAUTH_KV.put(sKey(token, id), JSON.stringify(session), { expirationTtl: SESSION_TTL });
         return json({ complete: false, nextOffset: session.nextOffset, totalBytes: session.totalBytes });
       }
