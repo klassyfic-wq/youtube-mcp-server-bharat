@@ -102,7 +102,7 @@ export async function handleBrowserYoutubeUploadRequest(request: Request, env: U
       const uploadId = crypto.randomUUID();
       const session: Session = { userId: portal.userId, portalToken: token, sessionUriEncrypted: await encryptToken(uri, env.TOKEN_ENCRYPTION_KEY), totalBytes: input.size!, contentType: input.contentType!, nextOffset: 0 };
       portal.uploadId = uploadId;
-      await env.OAUTH_KV.put(pKey(token), JSON.stringify(portal), { expirationTtl: PORTAL_TTL });
+      await env.OAUTH_KV.put(pKey(token), JSON.stringify(portal), { expirationTtl: SESSION_TTL });
       await env.OAUTH_KV.put(sKey(token, uploadId), JSON.stringify(session), { expirationTtl: SESSION_TTL });
       return json({ uploadId, nextOffset: 0, chunkSizeBytes: CHUNK_BYTES });
     }
