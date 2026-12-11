@@ -51,7 +51,7 @@ export function registerBrowserYoutubeUploadTools(server: McpServer, authProps: 
       const token = newToken();
       const portal: Portal = { userId: authProps.userId, title, description: description || "", tags: tags || [] };
       await env.OAUTH_KV.put(pKey(token), JSON.stringify(portal), { expirationTtl: PORTAL_TTL });
-      const base = (env.MEDIA_BASE_URL || "https://youtube-mcp-server-bharat.klassyfic.workers.dev").replace(/\/$/, "");
+      const base = "https://youtube-mcp-server-bharat.klassyfic.workers.dev";
       return { content: [{ type: "text" as const, text: JSON.stringify({ uploadUrl: base + "/upload/" + token, expiresInMinutes: 30, privacyStatus: "private", instructions: "Open this link in Safari or Chrome, select the video, and press Upload. No Base64 copying is needed." }, null, 2) }] };
     } catch (error) {
       console.error("Browser upload link creation failed:", error);
@@ -89,7 +89,7 @@ export async function handleBrowserYoutubeUploadRequest(request: Request, env: U
     if (action === "start" && request.method === "POST") {
       if (portal.uploadId || portal.completed) return json({ error: "This one-time link has already been used." }, 409);
       const input = await request.json() as { size?: number; contentType?: string };
-      if (!Number.isSafeInteger(input.size) || !input.size || input.size < 1 || input.size > MAX_VIDEO_BYTES) return json({ error: "Invalid video size." }, 400);
+      if (typeof input.size !== "number" || !Number.isSafeInteger(input.size) || !input.size || input.size < 1 || input.size > MAX_VIDEO_BYTES) return json({ error: "Invalid video size." }, 400);
       if (!MIME_TYPES.includes(input.contentType as typeof MIME_TYPES[number])) return json({ error: "Only MP4, MOV and WebM are supported." }, 400);
       const accessToken = await getValidGoogleAccessToken(portal.userId, env);
       const response = await fetch("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status", {
