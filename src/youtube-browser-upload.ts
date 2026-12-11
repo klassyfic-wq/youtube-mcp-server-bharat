@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import type { Props } from "./utils.ts";
-import { decryptToken, encryptToken, getValidGoogleAccessToken } from "./utils";
+import { decryptToken, encryptToken, getValidGoogleAccessToken } from "./utils.ts";
 
 type UploadEnv = Env;
 type Portal = { userId: string; title: string; description: string; tags: string[]; uploadId?: string; completed?: { videoId: string; privacyStatus: string | null } };
