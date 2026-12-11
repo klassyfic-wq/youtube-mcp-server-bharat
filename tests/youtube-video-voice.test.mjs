@@ -104,6 +104,25 @@ test("a job-selected voice works without a deployment-wide default voice", async
   } finally { globalThis.fetch = originalFetch; }
 });
 
+test("a gender request without an explicit matching provider voice never calls TTS", async () => {
+  const originalFetch = globalThis.fetch;
+  const kv = fakeKv();
+  seed(kv);
+  const manifestKey = `youtube:video-media-manifest:${userId}:${jobId}`;
+  const manifest = JSON.parse(kv.values.get(manifestKey));
+  manifest.voiceoverTracks[0].ttsRequest.voiceGender = "female";
+  await kv.put(manifestKey, JSON.stringify(manifest));
+  const server = fakeServer();
+  registerVideoVoiceTools(server, auth, { OAUTH_KV: kv, TTS_API_URL: "https://tts.example.test/v1/audio/speech", TTS_API_KEY: "test-secret", TTS_MODEL: "test-tts", TTS_VOICE: "default-voice" });
+  globalThis.fetch = async () => { throw new Error("TTS must not be called"); };
+  try {
+    const result = await server.handlers.get("generate_video_voiceover")({ jobId, sceneNumber: 1 });
+    assert.equal(result.isError, true);
+    assert.match(result.content[0].text, /provider-specific voiceId matching/);
+    assert.equal(kv.values.has(`youtube:video-audio:${userId}:${jobId}:1`), false);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 test("TTS refuses to call a provider when configuration is missing", async () => {
   const kv = fakeKv();
   seed(kv);
