@@ -16,6 +16,7 @@ type VideoJob = {
     aspectRatio: "16:9" | "9:16" | "1:1";
     tone: string;
     voiceId?: string;
+    voiceGender?: "male" | "female";
   };
   stage: VideoStage;
   status: "planning" | "in_progress" | "ready_for_review" | "uploaded_private" | "completed";
@@ -73,7 +74,8 @@ export function registerVideoWorkflowTools(server: McpServer, authProps: Props |
         audience: z.string().trim().min(2).max(200),
         aspectRatio: z.enum(["16:9", "9:16", "1:1"]).default("16:9"),
         tone: z.string().trim().min(2).max(100).default("clear and engaging"),
-        voiceId: z.string().trim().min(1).max(100).optional().describe("Optional TTS voice ID appropriate for the selected language; overrides the deployment default voice."),
+        voiceId: z.string().trim().min(1).max(100).optional().describe("Provider-specific TTS voice ID appropriate for the selected language and gender; overrides the deployment default voice."),
+        voiceGender: z.enum(["male", "female"]).optional().describe("Requested narration voice gender. Supply a matching provider-specific voiceId unless the configured default is known to match."),
       },
     },
     async (brief) => {

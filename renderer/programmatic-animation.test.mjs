@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildProgrammaticAudioArgs, buildProgrammaticSceneFilter, buildProgrammaticVideoArgs, resolveProgrammaticTheme } from "./programmatic-animation.mjs";
+import { buildProgrammaticAudioArgs, buildProgrammaticAudioMixArgs, buildProgrammaticSceneFilter, buildProgrammaticVideoArgs, programmaticFontPath, resolveCaptionLanguage, resolveProgrammaticTheme } from "./programmatic-animation.mjs";
 
 test("programmatic themes are allowlisted and unknown themes use generic", () => {
   assert.equal(resolveProgrammaticTheme("baby-sunrise"), "baby-sunrise");
@@ -12,6 +12,25 @@ test("programmatic scene filter creates bounded moving graphic layers and Marath
   assert.match(filter, /sin\(t\*/);
   assert.match(filter, /drawtext=/);
   assert.match(filter, /NotoSansDevanagari-Regular.ttf/);
+  assert.match(buildProgrammaticSceneFilter({ width: 1920, height: 1080, durationSeconds: 8, textFile: "/tmp/title.txt", language: "English" }), /NotoSans-Regular.ttf/);
+});
+
+test("caption languages are explicit and map to installed Noto fonts", () => {
+  assert.equal(resolveCaptionLanguage("mr-IN"), "Marathi");
+  assert.equal(resolveCaptionLanguage("Hindi"), "Hindi");
+  assert.equal(resolveCaptionLanguage("en-US"), "English");
+  assert.match(programmaticFontPath("English"), /NotoSans-Regular.ttf$/);
+  assert.match(programmaticFontPath("Hindi"), /NotoSansDevanagari-Regular.ttf$/);
+  assert.throws(() => resolveCaptionLanguage("French"), /support Marathi, Hindi, or English/);
+});
+
+test("narration is mixed with quiet local background music without a provider", () => {
+  const args = buildProgrammaticAudioMixArgs({ durationSeconds: 12, narrationPath: "/tmp/voice.mp3", musicPath: "/tmp/music.mp3", outputPath: "/tmp/mix.m4a" });
+  assert.ok(args.includes("/tmp/voice.mp3"));
+  assert.ok(args.includes("/tmp/music.mp3"));
+  assert.ok(args.some(value => String(value).includes("volume=0.14")));
+  assert.ok(args.some(value => String(value).includes("amix=")));
+  assert.throws(() => buildProgrammaticAudioMixArgs({ durationSeconds: 0, narrationPath: "a", musicPath: "b", outputPath: "c" }), /valid duration/);
 });
 
 test("programmatic audio creates a local synthesized soundtrack without a provider", () => {
@@ -26,4 +45,7 @@ test("programmatic scene command renders landscape or portrait with supplied sou
   assert.ok(args.some(value => String(value).includes("s=1080x1920")));
   assert.ok(args.includes("/tmp/music.mp3"));
   assert.ok(args.includes("/tmp/scene.mp4"));
+  assert.ok(args.includes("slow"));
+  assert.ok(args.includes("-crf"));
+  assert.ok(args.includes("18"));
 });
