@@ -125,26 +125,27 @@ base = os.environ["TMP_DIR"]
 tracks = []
 cursor = 0.0
 scene_specs = [
-    (os.environ["IMAGE_1_URL"], "नमस्कार! आपल्या चॅनेलमध्ये स्वागत आहे.", "नमस्कार! स्वागत आहे", "A warm sunrise over a green meadow; animate the sunrise glow and gentle grass movement."),
-    (os.environ["IMAGE_2_URL"], "चला, आज काहीतरी नवीन शिकूया!", "चला, शिकूया!", "A calm blue lake at dawn; animate soft water ripples and a slow camera drift."),
-    (os.environ["IMAGE_3_URL"], "आता रंगीबेरंगी फुलपाखरू पाहूया!", "रंगीबेरंगी फुलपाखरू", "A bright meadow with a butterfly; animate a gentle butterfly flight and subtle flowers swaying."),
-    (os.environ["IMAGE_4_URL"], "आकाशात चमचमणारे तारे मोजूया!", "चमचमणारे तारे", "A peaceful starry night sky; animate subtle twinkling stars and slow cloud movement."),
-    (os.environ["IMAGE_5_URL"], "शाब्बास! पुन्हा भेटूया, बाळांनो!", "पुन्हा भेटूया!", "A warm sunset over a forest; animate soft leaves moving and a gentle cinematic pullback."),
+    ("baby-sunrise", "नमस्कार! आपल्या चॅनेलमध्ये स्वागत आहे.", "नमस्कार! स्वागत आहे"),
+    ("mother-baby", "चला, आज काहीतरी नवीन शिकूया!", "चला, शिकूया!"),
+    ("flower-garden", "आता रंगीबेरंगी फुलपाखरू पाहूया!", "रंगीबेरंगी फुलपाखरू"),
+    ("moon-clouds", "आकाशात चमचमणारे तारे मोजूया!", "चमचमणारे तारे"),
+    ("sleeping-baby-rainbow", "शाब्बास! पुन्हा भेटूया, बाळांनो!", "पुन्हा भेटूया!"),
 ]
-for i, (image, narration, overlay, motion_prompt) in enumerate(scene_specs, start=1):
+for i, (visual_theme, narration, overlay) in enumerate(scene_specs, start=1):
     audio = os.path.join(base, f"scene-{i}.mp3")
     d = duration(audio)
     tracks.append({
         "sceneNumber": i, "startSeconds": round(cursor, 3), "durationSeconds": round(d, 3),
-        "imageUrl": image,
+        "visualTheme": visual_theme,
         "audioUrl": os.environ[f"AUDIO_{i}_URL"],
-        "narrationText": narration, "onScreenText": overlay, "motionPrompt": motion_prompt,
+        "narrationText": narration, "onScreenText": overlay,
         "transition": "cut" if i == 1 else "dissolve"
     })
     cursor += d
 manifest = {
-    "jobId": os.environ["JOB_ID"], "aspectRatio": "16:9",
-    "voiceoverTracks": tracks, "subtitles": {"content": ""}, "enableAiMotion": True, "requireAiMotionForAllScenes": True
+    "jobId": os.environ["JOB_ID"], "aspectRatio": "16:9", "renderMode": "programmatic",
+    "language": "Marathi", "programmaticAudioMode": "narration_with_music", "renderSceneOverlays": True,
+    "voiceoverTracks": tracks, "subtitles": {"content": ""}, "enableAiMotion": False, "requireAiMotionForAllScenes": False
 }
 with open(os.path.join(base, "manifest.json"), "w", encoding="utf-8") as f:
     json.dump({"jobId": os.environ["JOB_ID"], "manifest": manifest}, f, ensure_ascii=False)
@@ -207,12 +208,9 @@ python3 - "$TMP_DIR/render-status.json" <<'PY'
 import json, sys
 status = json.load(open(sys.argv[1], encoding="utf-8"))
 motion = status.get("aiMotionScenes", [])
-assert len(motion) == 5, f"Strict 5-scene E2E requires genuine AI motion for all scenes, got: {motion}"
-scene_numbers = sorted(item.get('sceneNumber') for item in motion)
-assert scene_numbers == [1, 2, 3, 4, 5], f"AI motion metadata does not cover scenes 1-5: {motion}"
-assert len({item.get('interactionId') for item in motion if item.get('interactionId')}) == 5, f"Expected five distinct provider interactions: {motion}"
-assert all(item.get('model') for item in motion), f"Missing provider model metadata: {motion}"
-print("Production AI motion scenes 1-5: PASS (five distinct provider interactions)")
+assert not motion, f"Provider-free programmatic E2E must not invoke paid AI motion: {motion}"
+assert status.get("status") == "preview_ready", status
+print("Production programmatic animation: PASS (AI motion provider not invoked)")
 PY
 
 ffprobe -v error -show_entries stream=codec_type,width,height,duration -show_entries format=duration \
@@ -277,14 +275,14 @@ PY
 
 cp "$TMP_DIR/render-status.json" "$OUT_DIR/render-status.json"
 cp "$TMP_DIR/shorts-response.json" "$OUT_DIR/shorts-response.json"
-IMAGE_DESCRIPTION="Five visually distinct deterministic test frames and five Marathi TTS clips were used. Vertex image generation is smoke-tested separately."
+IMAGE_DESCRIPTION="Five deterministic programmatic visual themes and five Marathi TTS clips were used. Vertex image generation is smoke-tested separately."
 cat > "$OUT_DIR/README.txt" <<EOF
 Production synthetic E2E run: ${GITHUB_RUN_ID:-manual}-${GITHUB_RUN_ATTEMPT:-1}
 Render job ID: $JOB_ID
 Shorts preview ID: $SHORTS_ID
 Image source: $IMAGE_SOURCE
 $IMAGE_DESCRIPTION
-Five distinct 720p image-to-video provider interactions are required, one for each unique scene; strict mode fails if any scene falls back to FFmpeg still-image motion.
+Five distinct programmatic motion-graphics scenes are rendered with FFmpeg. Paid AI motion and image generation are not invoked.
 Shorts used a separate clean synthetic source so the Shorts subtitle track is rendered exactly once.
 No third-party or YouTube source media was used. Nothing was uploaded or published to YouTube.
 EOF
