@@ -41,13 +41,13 @@ export function buildProgrammaticSceneFilter({ width, height, durationSeconds, s
   if (!Number.isInteger(sceneNumber) || sceneNumber < 1 || sceneNumber > 60) throw new Error("Scene number must be between 1 and 60.");
   const palette = THEMES[resolveProgrammaticTheme(theme)];
   const filters = [
-    `drawbox=x='w*0.08+sin(t*0.8)*w*0.035':y='h*0.16+cos(t*0.7)*h*0.04':w='w*0.14':h='h*0.14':color=${palette.primary}@0.88:t=fill`,
-    `drawbox=x='w*0.72+cos(t*0.55)*w*0.06':y='h*0.58+sin(t*0.9)*h*0.08':w='w*0.09':h='w*0.09':color=${palette.secondary}@0.82:t=fill`,
-    `drawbox=x='w*0.42+sin(t*0.45+ ${sceneNumber})*w*0.12':y='h*0.78+cos(t*0.6)*h*0.035':w='w*0.045':h='w*0.045':color=white@0.72:t=fill`,
-    `drawbox=x='w*0.28+cos(t*0.65+ ${sceneNumber})*w*0.08':y='h*0.34+sin(t*0.75)*h*0.06':w='w*0.035':h='w*0.035':color=${palette.secondary}@0.8:t=fill`
+    `drawbox=x='w*0.08':y='h*0.16':w='w*0.14':h='h*0.14':color=${palette.primary}@0.88:t=fill`,
+    `drawbox=x='w*0.72':y='h*0.58':w='w*0.09':h='w*0.09':color=${palette.secondary}@0.82:t=fill`,
+    `drawbox=x='w*(0.38+${sceneNumber % 4}*0.02)':y='h*0.78':w='w*0.045':h='w*0.045':color=white@0.72:t=fill`,
+    `drawbox=x='w*0.28':y='h*0.34':w='w*0.035':h='w*0.035':color=${palette.secondary}@0.8:t=fill`
   ];
   if (textFile) filters.push(`drawtext=fontfile=${programmaticFontPath(language)}:textfile=${safeTextPath(textFile)}:fontcolor=white:fontsize=h*0.055:box=1:boxcolor=black@0.28:boxborderw=24:x=(w-text_w)/2:y=h*0.68-text_h/2`);
-  filters.push("format=yuv420p", "setsar=1");
+  filters.push(`zoompan=z='1+0.02*sin(on/45)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${width}x${height}:fps=${FPS}`, "format=yuv420p", "setsar=1");
   return filters.join(",");
 }
 
