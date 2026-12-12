@@ -175,16 +175,27 @@ for attempt in $(seq 1 960); do
     EXECUTION_NAME="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("executionName",""))' "$TMP_DIR/render-status.json")"
     if [[ -n "$EXECUTION_NAME" ]]; then
       EXECUTION_ID="${EXECUTION_NAME##*/}"
-      echo "Cloud Run execution diagnostics for $EXECUTION_ID:"
+      EXECUTION_FILTER="resource.type=cloud_run_job AND resource.labels.job_name=klassyfic-video-renderer-job AND labels.\\"run.googleapis.com/execution_name\\"=\\"$EXECUTION_ID\\""
+      echo "Cloud Run container stdout for $EXECUTION_ID:"
       gcloud logging read \
-        "resource.type=cloud_run_job AND resource.labels.job_name=klassyfic-video-renderer-job AND labels.\"run.googleapis.com/execution_name\"=\"$EXECUTION_ID\"" \
-        --project="$PROJECT_ID" --freshness=2h --limit=100 \
-        --format='json' || echo "::warning::Could not read Cloud Run execution logs."
-      echo "Cloud Run structured failure events (if any):"
+        "$EXECUTION_FILTER AND logName=\\"projects/$PROJECT_ID/logs/run.googleapis.com%2Fstdout\\"" \
+        --project="$PROJECT_ID" --freshness=2h --order=asc --limit=200 \
+        --format='json' || echo "::warning::Could not read Cloud Run stdout logs."
+      echo "Cloud Run container stderr for $EXECUTION_ID:"
       gcloud logging read \
-        "resource.type=cloud_run_job AND resource.labels.job_name=klassyfic-video-renderer-job AND labels.\"run.googleapis.com/execution_name\"=\"$EXECUTION_ID\" AND jsonPayload.event=\"render_pipeline_failed\"" \
-        --project="$PROJECT_ID" --freshness=2h --limit=10 \
+        "$EXECUTION_FILTER AND logName=\\"projects/$PROJECT_ID/logs/run.googleapis.com%2Fstderr\\"" \
+        --project="$PROJECT_ID" --freshness=2h --order=asc --limit=200 \
+        --format='json' || echo "::warning::Could not read Cloud Run stderr logs."
+      echo "Cloud Run structured render failure events for $EXECUTION_ID:"
+      gcloud logging read \
+        "$EXECUTION_FILTER AND jsonPayload.event=\\"render_pipeline_failed\\"" \
+        --project="$PROJECT_ID" --freshness=2h --order=asc --limit=20 \
         --format='json' || echo "::warning::Could not read structured render failure events."
+      echo "Cloud Run worker and FFmpeg failure events for $EXECUTION_ID:"
+      gcloud logging read \
+        "$EXECUTION_FILTER AND (jsonPayload.event=\\"render_worker_started\\" OR jsonPayload.event=\\"render_command_failed\\")" \
+        --project="$PROJECT_ID" --freshness=2h --order=asc --limit=50 \
+        --format='json' || echo "::warning::Could not read worker/FFmpeg diagnostic events."
     fi
     echo "::error::Production render ended with status $STATUS"
     exit 1
