@@ -9,7 +9,8 @@ test("programmatic themes are allowlisted and unknown themes use generic", () =>
 
 test("programmatic scene filter creates bounded moving graphic layers and Marathi text overlay", () => {
   const filter = buildProgrammaticSceneFilter({ width: 1920, height: 1080, durationSeconds: 8, sceneNumber: 2, theme: "moon-clouds", textFile: "/tmp/title.txt" });
-  assert.match(filter, /sin\(t\*/);
+  assert.match(filter, /zoompan=z=.*sin\\(on\\/45\\)/);
+  assert.doesNotMatch(filter, /drawbox=[^,]*sin\\(t\\*/);
   assert.match(filter, /drawtext=/);
   assert.match(filter, /NotoSansDevanagari-Regular.ttf/);
   assert.match(buildProgrammaticSceneFilter({ width: 1920, height: 1080, durationSeconds: 8, textFile: "/tmp/title.txt", language: "English" }), /NotoSans-Regular.ttf/);
