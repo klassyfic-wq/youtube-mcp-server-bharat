@@ -10,3 +10,9 @@ test("production E2E failure diagnostics collect Cloud Run stdout and stderr sep
   assert.match(script, /render_pipeline_failed/);
   assert.match(script, /render_command_failed/);
 });
+
+test("renderer emits bounded structured diagnostics when an FFmpeg process fails", async () => {
+  const server = await readFile(new URL("./server.mjs", import.meta.url), "utf8");
+  assert.match(server, /event: "render_command_failed"/);
+  assert.match(server, /stderr\.slice\(-4000\)/);
+});
