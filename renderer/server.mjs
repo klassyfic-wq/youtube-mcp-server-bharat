@@ -308,9 +308,18 @@ function buildTimedSubtitles(tracks, durations) {
 function run(command, args) {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, { stdio: ["ignore", "ignore", "pipe"] });
-    let stderr = ""; child.stderr.on("data", chunk => { stderr += chunk.toString(); if (stderr.length > 12000) stderr = stderr.slice(-12000); });
-    child.on("error", reject);
-    child.on("close", code => code === 0 ? resolve() : reject(new Error(`FFmpeg exited ${code}: ${stderr.slice(-4000)}`)));
+    let stderr = "";
+    child.stderr.on("data", chunk => { stderr += chunk.toString(); if (stderr.length > 12000) stderr = stderr.slice(-12000); });
+    child.on("error", error => {
+      console.error(JSON.stringify({ event: "render_command_failed", command, error: error instanceof Error ? error.message : "spawn failed" }));
+      reject(error);
+    });
+    child.on("close", code => {
+      if (code === 0) return resolve();
+      const diagnostic = stderr.slice(-4000);
+      console.error(JSON.stringify({ event: "render_command_failed", command, exitCode: code, stderr: diagnostic }));
+      reject(new Error(`FFmpeg exited ${code}: ${diagnostic}`));
+    });
   });
 }
 function validateManifest(m) {
