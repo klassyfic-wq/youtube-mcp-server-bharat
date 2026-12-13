@@ -52,7 +52,7 @@ export function renderPaperCutHanumanFrame(options = {}) {
 '<ellipse cx="-122" cy="-120" rx="27" ry="43" fill="#f5b66b" stroke="#c77c3b" stroke-width="7"/><ellipse cx="122" cy="-120" rx="27" ry="43" fill="#f5b66b" stroke="#c77c3b" stroke-width="7"/><ellipse cx="-49" cy="-120" rx="25" ry="' + eyeHeight + '" fill="#fffaf0"/><ellipse cx="49" cy="-120" rx="25" ry="' + eyeHeight + '" fill="#fffaf0"/><ellipse cx="-49" cy="-118" rx="13" ry="22" fill="#3b241c"/><ellipse cx="49" cy="-118" rx="13" ry="22" fill="#3b241c"/><circle cx="-53" cy="-127" r="6" fill="white"/><circle cx="45" cy="-127" r="6" fill="white"/>' + brows +
 '<path d="M0 -85 L-14 -58 Q0 -44 14 -58Z" fill="#e99757"/><g transform="translate(0 -24)">' + mouth + '</g><path d="M-13 -175 Q-20 -202 0 -213 Q20 -202 13 -175" fill="none" stroke="#d42e35" stroke-width="13" stroke-linecap="round"/><path d="M0 -211 L0 -171" stroke="#d42e35" stroke-width="10" stroke-linecap="round"/>' +
 '<path d="M-125 20 Q-225 -62 -235 18 Q-245 78 -180 93" transform="translate(0 ' + tail + ')" stroke="#8b492a" stroke-width="34" fill="none" stroke-linecap="round"/>' +
-'</g><text x="70" y="95" font-family="Noto Sans, sans-serif" font-size="42" font-weight="700" fill="#fff8e8">' + esc(options.title || "Bal Hanuman • Paper Cut 2D") + '</text></svg>';
+'</g><text x="960" y="95" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="42" font-weight="700" fill="#fff8e8">' + esc(options.title || "Bal Hanuman • Paper Cut 2D") + '</text></svg>';
 }
 
 export function buildPaperCutFrameSequence({ durationSeconds, fps = DEFAULTS.fps, width = DEFAULTS.width, height = DEFAULTS.height, action = "idle", expression = "happy" }) {
