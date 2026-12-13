@@ -141,7 +141,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
     }catch(error){return failure(error);}
   });
   server.registerTool("render_video_preview",{
-    description:"Send a complete scene manifest and short-lived private audio/image links to the configured external FFmpeg renderer. Creates a preview only; it does not upload or publish to YouTube.",
+    description:"Render a private FFmpeg video preview from stored scene assets. Choose provider-free paper_cut mode to animate the Bal Hanuman character without scene images or paid AI motion; existing voiceover audio is optional and local music is used when absent. Creates a preview only; it does not upload or publish to YouTube.",
     inputSchema:{jobId:z.string().uuid(),sceneNumber:z.number().int().positive().optional(),renderMode:z.enum(["paper_cut"]).optional().describe("Use the provider-free Paper-Cut Bal Hanuman character renderer instead of scene images."),paperCutAction:z.enum(["idle","wave","talk","walk","jump"]).optional(),paperCutExpression:z.enum(["happy","surprised","thinking","sad","angry"]).optional(),programmaticAudioMode:z.enum(["narration_with_music","music_only"]).optional().describe("Provider-free modes only. narration_with_music mixes an existing scene voiceover with quiet locally generated music; music_only uses local instrumental audio only.")},
   },async({jobId,sceneNumber,renderMode,paperCutAction,paperCutExpression,programmaticAudioMode})=>{
     try{
