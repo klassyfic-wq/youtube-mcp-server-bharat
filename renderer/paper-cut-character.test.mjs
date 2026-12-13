@@ -31,7 +31,7 @@ test("paper-cut character blinks both eyes during idle motion", () => {
   const openEyes = renderPaperCutHanumanFrame({ timeSeconds: 0 });
   const blink = renderPaperCutHanumanFrame({ timeSeconds: 0.5 });
   assert.notEqual(openEyes, blink);
-  assert.match(blink, /ry="2\\.0/);
+  assert.match(blink, /ry="2\.0/);
 });
 
 test("paper-cut expressions change the mouth artwork", () => {
