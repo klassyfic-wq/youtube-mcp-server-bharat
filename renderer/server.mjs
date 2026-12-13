@@ -444,8 +444,8 @@ async function render(jobId, manifest, edits = {}) {
       if (paperCutMode) {
         const frames = buildPaperCutSceneFrames({
           durationSeconds: durationForScene,
-          width,
-          height,
+          width: 1920,
+          height: 1080,
           action: track.paperCutAction,
           expression: track.paperCutExpression,
           title: track.onScreenText || "बाल हनुमान"
