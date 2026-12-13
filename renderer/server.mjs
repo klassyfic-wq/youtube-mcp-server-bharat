@@ -332,7 +332,7 @@ function validateManifest(m) {
     const programmatic = m.renderMode === "programmatic";
     const paperCut = m.renderMode === "paper_cut";
     if ((programmatic || paperCut) && m.language !== undefined) resolveCaptionLanguage(m.language);
-    if (programmatic && m.programmaticAudioMode !== undefined && !["narration_with_music", "music_only"].includes(m.programmaticAudioMode)) throw new Error("Programmatic audio mode must be narration_with_music or music_only.");
+    if ((programmatic || paperCut) && m.programmaticAudioMode !== undefined && !["narration_with_music", "music_only"].includes(m.programmaticAudioMode)) throw new Error("Programmatic audio mode must be narration_with_music or music_only.");
     const expectedFlowPath = "google-flow-imports/" + m.jobId + "/scene-" + t.sceneNumber + ".mp4";
     const validProgrammaticScene = programmatic && typeof t.visualTheme === "string" && typeof t.narrationText === "string" && t.narrationText.length <= 1000 && (t.audioUrl === undefined || typeof t.audioUrl === "string");
     const validPaperCutScene = paperCut && typeof t.narrationText === "string" && t.narrationText.length <= 1000 && (t.audioUrl === undefined || typeof t.audioUrl === "string") && (t.onScreenText === undefined || (typeof t.onScreenText === "string" && t.onScreenText.length <= 200)) && (t.paperCutAction === undefined || ["idle","wave","talk","walk","jump"].includes(t.paperCutAction)) && (t.paperCutExpression === undefined || ["happy","surprised","thinking","sad","angry"].includes(t.paperCutExpression));
