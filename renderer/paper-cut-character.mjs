@@ -56,9 +56,9 @@ export function renderPaperCutHanumanFrame(options = {}) {
 '</g><text x="960" y="95" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="42" font-weight="700" fill="#fff8e8">' + esc(options.title || "Bal Hanuman • Paper Cut 2D") + '</text></svg>';
 }
 
-export function buildPaperCutFrameSequence({ durationSeconds, fps = DEFAULTS.fps, width = DEFAULTS.width, height = DEFAULTS.height, action = "idle", expression = "happy" }) {
+export function buildPaperCutFrameSequence({ durationSeconds, fps = DEFAULTS.fps, width = DEFAULTS.width, height = DEFAULTS.height, action = "idle", expression = "happy", title = "Bal Hanuman" }) {
   if (!Number.isFinite(durationSeconds) || durationSeconds <= 0 || durationSeconds > 30) throw new Error("Paper-cut demo duration must be greater than 0 and no more than 30 seconds.");
   if (!Number.isInteger(fps) || fps < 12 || fps > 60) throw new Error("Paper-cut frame rate must be between 12 and 60 FPS.");
   const count = Math.ceil(durationSeconds * fps);
-  return Array.from({ length: count }, (_, index) => renderPaperCutHanumanFrame({ timeSeconds: index / fps, width, height, action, expression }));
+  return Array.from({ length: count }, (_, index) => renderPaperCutHanumanFrame({ timeSeconds: index / fps, width, height, action, expression, title }));
 }
