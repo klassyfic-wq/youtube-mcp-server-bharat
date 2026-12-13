@@ -202,3 +202,55 @@ test("authorized Shorts preview sends only reviewed source and returns private p
     assert.match(playback.headers.get("cache-control"), /private, no-store/);
   } finally { globalThis.fetch = originalFetch; }
 });
+
+
+test("renderer tool exposes provider-free Paper-Cut mode without requiring scene images", async () => {
+  const kv = fakeKv(); seed(kv);
+  const server = fakeServer(); registerVideoRendererTools(server, auth, { ...env, OAUTH_KV: kv });
+  const originalFetch = globalThis.fetch; let sent;
+  globalThis.fetch = async (url, init) => {
+    if (new URL(url).pathname === "/render") {
+      sent = JSON.parse(init.body);
+      return new Response(JSON.stringify({ jobId, status: "queued" }), { status: 202 });
+    }
+    throw new Error("Unexpected renderer path");
+  };
+  try {
+    const queued = parse(await server.handlers.get("render_video_preview")({
+      jobId, renderMode: "paper_cut", paperCutAction: "talk", paperCutExpression: "happy"
+    }));
+    assert.equal(queued.status, "queued");
+    assert.equal(sent.manifest.renderMode, "paper_cut");
+    assert.equal(sent.manifest.enableAiMotion, false);
+    assert.equal(sent.manifest.requireAiMotionForAllScenes, false);
+    assert.equal(sent.manifest.voiceoverTracks[0].paperCutAction, "talk");
+    assert.equal(sent.manifest.voiceoverTracks[0].paperCutExpression, "happy");
+    assert.match(sent.manifest.voiceoverTracks[0].audioUrl, /\/media\/audio\//);
+    assert.equal(sent.manifest.voiceoverTracks[0].imageUrl, undefined);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("Paper-Cut mode supports local music without an existing narration artifact", async () => {
+  const kv = fakeKv(); seed(kv);
+  const key = `youtube:video-media-manifest:${userId}:${jobId}`;
+  const manifest = JSON.parse(kv.values.get(key));
+  delete manifest.voiceoverTracks[0].audioArtifactRef;
+  kv.values.set(key, JSON.stringify(manifest));
+  kv.values.delete(`youtube:video-audio:${userId}:${jobId}:1`);
+  const server = fakeServer(); registerVideoRendererTools(server, auth, { ...env, OAUTH_KV: kv });
+  const originalFetch = globalThis.fetch; let sent;
+  globalThis.fetch = async (url, init) => {
+    if (new URL(url).pathname === "/render") {
+      sent = JSON.parse(init.body);
+      return new Response(JSON.stringify({ jobId, status: "queued" }), { status: 202 });
+    }
+    throw new Error("Unexpected renderer path");
+  };
+  try {
+    const queued = parse(await server.handlers.get("render_video_preview")({ jobId, renderMode: "paper_cut" }));
+    assert.equal(queued.status, "queued");
+    assert.equal(sent.manifest.renderMode, "paper_cut");
+    assert.equal(sent.manifest.enableAiMotion, false);
+    assert.equal(sent.manifest.voiceoverTracks[0].audioUrl, undefined);
+  } finally { globalThis.fetch = originalFetch; }
+});
