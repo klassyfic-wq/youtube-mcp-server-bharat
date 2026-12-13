@@ -27,6 +27,13 @@ test("talk action opens and closes the mouth over time", () => {
   assert.match(open, /ry="\d+\.\d+"/);
 });
 
+test("paper-cut character blinks both eyes during idle motion", () => {
+  const openEyes = renderPaperCutHanumanFrame({ timeSeconds: 0 });
+  const blink = renderPaperCutHanumanFrame({ timeSeconds: 0.5 });
+  assert.notEqual(openEyes, blink);
+  assert.match(blink, /ry="2\\.0/);
+});
+
 test("paper-cut expressions change the mouth artwork", () => {
   const happy = renderPaperCutHanumanFrame({ expression: "happy" });
   const surprised = renderPaperCutHanumanFrame({ expression: "surprised" });
