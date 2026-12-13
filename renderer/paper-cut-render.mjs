@@ -36,7 +36,7 @@ export function buildPaperCutVideoArgs({ width, height, durationSeconds, framePa
   if (!framePattern || !audioPath || !outputPath) throw new Error("Paper-cut video requires frames, audio, and output paths.");
   return [
     "-y", "-framerate", String(PAPER_CUT_FPS), "-i", framePattern, "-i", audioPath,
-    "-t", String(durationSeconds), "-map", "0:v:0", "-map", "1:a:0",
+    "-t", String(durationSeconds), "-map", "0:v:0", "-map", "1:a:0", "-vf", `scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},setsar=1`,
     "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p",
     "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", "-shortest", outputPath
   ];
