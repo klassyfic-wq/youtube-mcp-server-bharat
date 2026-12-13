@@ -24,7 +24,7 @@ test("talk action opens and closes the mouth over time", () => {
   const closed = renderPaperCutHanumanFrame({ action: "talk", timeSeconds: 0 });
   const open = renderPaperCutHanumanFrame({ action: "talk", timeSeconds: 0.05 });
   assert.notEqual(closed, open);
-  assert.match(open, /ry="\\d+\\.\\d+"/);
+  assert.match(open, /ry="\d+\.\d+"/);
 });
 
 test("paper-cut expressions change the mouth artwork", () => {
