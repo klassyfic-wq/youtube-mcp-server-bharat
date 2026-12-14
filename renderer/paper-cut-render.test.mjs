@@ -30,3 +30,23 @@ test("paper-cut video uses HD H.264 output and an explicit frame sequence", () =
   assert.ok(args.includes("18"));
   assert.ok(args.includes("/tmp/scene.mp4"));
 });
+
+test("paper-cut frame conversions run with a bounded worker pool and preserve result order", async () => {
+  const { mapWithConcurrency } = await import("./paper-cut-render.mjs");
+  let active = 0;
+  let peak = 0;
+  const results = await mapWithConcurrency([0, 1, 2, 3, 4, 5], 2, async (value) => {
+    active += 1;
+    peak = Math.max(peak, active);
+    await new Promise(resolve => setImmediate(resolve));
+    active -= 1;
+    return value * 2;
+  });
+  assert.equal(peak, 2);
+  assert.deepEqual(results, [0, 2, 4, 6, 8, 10]);
+});
+
+test("paper-cut frame conversion concurrency rejects unsafe bounds", async () => {
+  const { mapWithConcurrency } = await import("./paper-cut-render.mjs");
+  await assert.rejects(() => mapWithConcurrency([], 0, async () => {}), /between 1 and 8/);
+});
