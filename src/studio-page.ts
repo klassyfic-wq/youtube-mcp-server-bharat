@@ -1,0 +1,81 @@
+const STUDIO_HTML = String.raw`<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111318">
+<title>Klassyfic Studio</title>
+<style>
+:root{color-scheme:dark;--bg:#111318;--panel:#191d25;--line:#2a303b;--muted:#9ca6b5;--text:#f5f7fb;--accent:#f4a340;--accent2:#f8c477}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -20%,#49331f 0,transparent 38%),var(--bg);color:var(--text);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,sans-serif}
+.wrap{max-width:1120px;margin:auto;padding:28px 22px 60px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:34px}.brand{display:flex;align-items:center;gap:12px;font-weight:750;letter-spacing:.2px}.mark{display:grid;place-items:center;width:40px;height:40px;border-radius:13px;background:linear-gradient(145deg,#ffc46f,#e47b25);color:#20160d;font-weight:900;font-size:20px}.status{font-size:12px;color:#d7bd9b;border:1px solid #57432e;padding:7px 11px;border-radius:99px}
+h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:0 0 12px}.intro{color:var(--muted);max-width:680px;margin:0 0 30px}.layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(280px,.9fr);gap:20px}.panel{background:linear-gradient(180deg,#1c212b,#171b22);border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:0 16px 50px #0003}.panel h2{font-size:18px;margin:0 0 18px}.field{margin-bottom:17px}.field label,.group-label{display:block;font-size:13px;font-weight:650;margin-bottom:7px;color:#e8ebf1}input,textarea,select{width:100%;border:1px solid #343c49;border-radius:11px;background:#11151c;color:var(--text);padding:12px 13px;font:inherit;outline:none}input:focus,textarea:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px #f4a34020}textarea{min-height:100px;resize:vertical}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.choices{display:flex;flex-wrap:wrap;gap:8px}.choice{position:relative}.choice input{position:absolute;opacity:0;pointer-events:none}.choice span{display:inline-flex;border:1px solid #343c49;border-radius:10px;padding:9px 12px;color:#c6ccd6;cursor:pointer}.choice input:checked+span{border-color:var(--accent);background:#f4a34018;color:#ffd39a}.hint{font-size:12px;color:var(--muted);margin-top:7px}.primary{width:100%;border:0;border-radius:12px;background:linear-gradient(100deg,#f5b65e,#ee8b35);color:#24170a;font-weight:800;font-size:15px;padding:14px 18px;cursor:pointer;margin-top:4px}.primary:hover{filter:brightness(1.06)}.preview{min-height:260px;border:1px dashed #454d5a;border-radius:15px;padding:18px;background:linear-gradient(145deg,#202630,#171b22);display:flex;flex-direction:column;justify-content:center}.preview-icon{font-size:42px;margin-bottom:12px}.preview h3{margin:0 0 7px;font-size:20px}.preview p{margin:0;color:var(--muted)}.summary{display:none;margin-top:14px;padding:14px;border-radius:12px;background:#11151c;border:1px solid var(--line);white-space:pre-wrap;color:#e5e9ef;font-size:13px}.notice{margin-top:17px;border-left:3px solid var(--accent);padding:10px 12px;background:#f4a3400d;color:#d8c6ae;font-size:12px;border-radius:0 9px 9px 0}.steps{display:grid;gap:12px;margin-top:18px}.step{display:flex;gap:11px;align-items:flex-start;color:#d8dde6;font-size:13px}.num{flex:none;width:24px;height:24px;display:grid;place-items:center;border-radius:8px;background:#2a303b;color:var(--accent2);font-weight:800}.foot{margin-top:24px;color:#788392;font-size:12px;text-align:center}
+@media(max-width:760px){.wrap{padding:18px 14px 40px}.layout{grid-template-columns:1fr}.top{margin-bottom:27px}.panel{padding:17px}.two{grid-template-columns:1fr 1fr}}@media(max-width:390px){.two{grid-template-columns:1fr}.status{font-size:10px}}
+</style>
+</head>
+<body><main class="wrap">
+<header class="top"><div class="brand"><div class="mark">K</div><span>Klassyfic Studio</span></div><div class="status">Studio preview · Not deployed</div></header>
+<h1>Turn your story into an animation.</h1>
+<p class="intro">Describe an idea, choose your visual style, and shape the video brief. This first Studio screen is a safe UI preview; video generation will be connected after the authenticated workflow is ready.</p>
+<div class="layout">
+<section class="panel"><h2>1. Create your video brief</h2>
+<form id="brief-form">
+<div class="field"><label for="topic">What should the video be about?</label><textarea id="topic" required maxlength="1200" placeholder="उदा. बाल हनुमानाची गोष्ट — लहान मुलांसाठी सुंदर, मजेशीर कथा..."></textarea></div>
+<div class="field"><span class="group-label">Animation style</span><div class="choices">
+<label class="choice"><input type="radio" name="style" value="Paper Cut" checked><span>Paper Cut</span></label>
+<label class="choice"><input type="radio" name="style" value="2D Cartoon"><span>2D Cartoon</span></label>
+<label class="choice"><input type="radio" name="style" value="Storybook"><span>Storybook</span></label>
+</div></div>
+<div class="two">
+<div class="field"><label for="language">Language</label><select id="language"><option value="Marathi">मराठी</option><option value="Hindi">हिन्दी</option><option value="English">English</option></select></div>
+<div class="field"><label for="duration">Duration</label><select id="duration"><option value="15 seconds">15 seconds</option><option value="30 seconds">30 seconds</option><option value="1 minute">1 minute</option><option value="3 minutes">3 minutes</option></select></div>
+<div class="field"><label for="ratio">Video format</label><select id="ratio"><option value="16:9">YouTube · 16:9</option><option value="9:16">Reels / Shorts · 9:16</option><option value="1:1">Square · 1:1</option></select></div>
+<div class="field"><label for="voice">Narration voice</label><select id="voice"><option value="Male">Male</option><option value="Female">Female</option><option value="No narration">No narration</option></select></div>
+</div>
+<div class="field"><label for="character">Main character (optional)</label><input id="character" maxlength="100" placeholder="उदा. बाल हनुमान"></div>
+<button class="primary" type="submit">Preview video brief</button>
+</form>
+<div class="notice">This button only previews your selections. It does not call AI, create a render job, upload a video, or incur provider / GCP rendering charges.</div>
+</section>
+<aside class="panel"><h2>2. Your production brief</h2><div class="preview"><div class="preview-icon">🎬</div><h3 id="preview-title">Your story starts here</h3><p id="preview-copy">Fill in the brief and tap “Preview video brief” to see your selected settings.</p></div><pre class="summary" id="summary" aria-live="polite"></pre>
+<div class="steps"><div class="step"><span class="num">1</span><span>Review your story and creative settings.</span></div><div class="step"><span class="num">2</span><span>Next: connect this screen to your secure Klassyfic account and existing video workflow.</span></div><div class="step"><span class="num">3</span><span>Then: show render progress, private preview, and MP4 download.</span></div></div>
+<div class="notice">No public YouTube publishing. Any future upload must remain private unless you explicitly approve otherwise.</div>
+</aside>
+</div><div class="foot">Klassyfic Studio · Early interface preview</div>
+</main>
+<script>
+const form=document.getElementById('brief-form');
+form.addEventListener('submit',event=>{
+ event.preventDefault();
+ const topic=document.getElementById('topic').value.trim();
+ if(!topic)return;
+ const data={
+  Topic:topic,
+  Style:form.elements.style.value,
+  Language:document.getElementById('language').value,
+  Duration:document.getElementById('duration').value,
+  Format:document.getElementById('ratio').value,
+  Narration:document.getElementById('voice').value,
+  Character:document.getElementById('character').value.trim()||'Not specified'
+ };
+ const summary=Object.entries(data).map(([key,value])=>key+': '+value).join('\n');
+ document.getElementById('preview-title').textContent=data.Character==='Not specified'?'Brief ready to review':data.Character;
+ document.getElementById('preview-copy').textContent=data.Style+' · '+data.Duration+' · '+data.Format;
+ const output=document.getElementById('summary');
+ output.textContent=summary;
+ output.style.display='block';
+});
+</script></body></html>`;
+
+export function renderStudioPage(): Response {
+  return new Response(STUDIO_HTML, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "strict-origin-when-cross-origin",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    },
+  });
+}
