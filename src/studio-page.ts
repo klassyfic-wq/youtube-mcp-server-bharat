@@ -67,15 +67,21 @@ form.addEventListener('submit',event=>{
 });
 </script></body></html>`;
 
-export function renderStudioPage(): Response {
+export function renderStudioPage(request: Request): Response {
+  const headers = {
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  };
+  if (request.method !== "GET") {
+    return new Response("Method not allowed", { status: 405, headers: { ...headers, Allow: "GET" } });
+  }
   return new Response(STUDIO_HTML, {
     status: 200,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff",
-      "Referrer-Policy": "strict-origin-when-cross-origin",
-      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      ...headers,
     },
   });
 }
