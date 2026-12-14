@@ -1,6 +1,26 @@
 import { buildPaperCutFrameSequence } from "./paper-cut-character.mjs";
 
 export const PAPER_CUT_FPS = 24;
+
+export async function mapWithConcurrency(items, concurrency, worker) {
+  if (!Array.isArray(items)) throw new TypeError("Paper-cut tasks must be an array.");
+  if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 8) {
+    throw new Error("Paper-cut conversion concurrency must be an integer between 1 and 8.");
+  }
+  if (typeof worker !== "function") throw new TypeError("Paper-cut task worker must be a function.");
+  const results = new Array(items.length);
+  let nextIndex = 0;
+  async function consume() {
+    while (true) {
+      const index = nextIndex++;
+      if (index >= items.length) return;
+      results[index] = await worker(items[index], index);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, consume));
+  return results;
+}
+
 export const MAX_PAPER_CUT_SCENE_SECONDS = 30;
 
 export function resolvePaperCutAction(value = "idle") {
