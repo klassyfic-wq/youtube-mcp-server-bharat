@@ -9,10 +9,15 @@ test("Studio page serves a no-store HTML brief preview on GET", async () => {
   assert.equal(response.headers.get("cache-control"), "no-store");
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
   assert.match(response.headers.get("content-security-policy") ?? "", /default-src 'none'/);
+  assert.match(response.headers.get("content-security-policy") ?? "", /connect-src 'self'/);
   const html = await response.text();
   assert.match(html, /Klassyfic Studio/);
   assert.match(html, /Preview video brief/);
   assert.match(html, /does not call AI/);
+  assert.match(html, /Connect Google \/ YouTube/);
+  assert.match(html, /code_challenge_method/);
+  assert.match(html, /studio_oauth_verifier/);
+  assert.match(html, /token_endpoint_auth_method/);
 });
 
 test("Studio page rejects non-GET methods", async () => {
