@@ -53,7 +53,7 @@ app.get("/authorize", async (c) => {
 		client: await c.env.OAUTH_PROVIDER.lookupClient(clientId),
 		csrfToken,
 		server: {
-			description: "Connect Claude to your YouTube channel.",
+			description: "Connect Klassyfic Studio or an MCP client to your YouTube channel.",
 			name: "YouTube MCP Server Bharat",
 		},
 		setCookie,
