@@ -16,7 +16,8 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 <body><main class="wrap">
 <header class="top"><div class="brand"><div class="mark">K</div><span>Klassyfic Studio</span></div><div class="status">Studio preview · Not deployed</div></header>
 <h1>Turn your story into an animation.</h1>
-<p class="intro">Describe an idea, choose your visual style, and shape the video brief. This first Studio screen is a safe UI preview; video generation will be connected after the authenticated workflow is ready.</p>
+<p class="intro">Describe an idea, choose your visual style, and shape the video brief. Connect your Google account to prepare the secure Studio session.</p>
+<section class="panel" style="margin-bottom:20px"><h2>Connect your YouTube account</h2><p class="hint" id="auth-status" role="status">Not connected. Sign in securely with Google to continue.</p><button class="primary" id="connect-google" type="button">Connect Google / YouTube</button><p class="hint">OAuth 2.1 Authorization Code + PKCE. The access token stays in page memory and is not saved to browser storage. Reloading this page requires reconnecting.</p></section>
 <div class="layout">
 <section class="panel"><h2>1. Create your video brief</h2>
 <form id="brief-form">
@@ -44,6 +45,52 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 </div><div class="foot">Klassyfic Studio · Early interface preview</div>
 </main>
 <script>
+let studioAccessToken=null;
+const authStatus=document.getElementById('auth-status');
+const connectButton=document.getElementById('connect-google');
+function base64Url(bytes){return btoa(String.fromCharCode(...bytes)).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');}
+async function sha256Base64Url(value){return base64Url(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))));}
+function randomVerifier(){const bytes=crypto.getRandomValues(new Uint8Array(32));return base64Url(bytes);}
+async function finishStudioOAuth(){
+ const params=new URLSearchParams(location.search);
+ const code=params.get('code');if(!code)return;
+ const expectedState=sessionStorage.getItem('studio_oauth_state');
+ const verifier=sessionStorage.getItem('studio_oauth_verifier');
+ const clientId=sessionStorage.getItem('studio_oauth_client');
+ const redirectUri=location.origin+'/studio';
+ if(!expectedState||!verifier||!clientId||params.get('state')!==expectedState){authStatus.textContent='Sign-in could not be verified. Please connect again.';return;}
+ if(params.has('error')){authStatus.textContent='Google sign-in was cancelled or denied.';return;}
+ try{
+  const body=new URLSearchParams({grant_type:'authorization_code',client_id:clientId,code,redirect_uri:redirectUri,code_verifier:verifier});
+  const response=await fetch('/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
+  if(!response.ok)throw new Error('Token exchange failed.');
+  const result=await response.json();
+  if(typeof result.access_token!=='string')throw new Error('No access token was returned.');
+  studioAccessToken=result.access_token;
+  authStatus.textContent='Google / YouTube connected for this page session.';
+ }catch(error){authStatus.textContent=error instanceof Error?error.message:'Could not complete sign-in.';}
+ finally{sessionStorage.removeItem('studio_oauth_state');sessionStorage.removeItem('studio_oauth_verifier');sessionStorage.removeItem('studio_oauth_client');history.replaceState({},document.title,location.pathname);}
+}
+connectButton.addEventListener('click',async()=>{
+ connectButton.disabled=true;authStatus.textContent='Preparing secure Google sign-in…';
+ try{
+  let clientId=sessionStorage.getItem('studio_oauth_client');
+  if(!clientId){
+   const registration=await fetch('/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({client_name:'Klassyfic Studio',redirect_uris:[location.origin+'/studio'],grant_types:['authorization_code','refresh_token'],response_types:['code'],token_endpoint_auth_method:'none'})});
+   if(!registration.ok)throw new Error('Could not register the Studio OAuth client.');
+   const registered=await registration.json();clientId=registered.client_id;
+   if(typeof clientId!=='string'||!clientId)throw new Error('OAuth registration returned no client ID.');
+   sessionStorage.setItem('studio_oauth_client',clientId);
+  }
+  const verifier=randomVerifier();const state=crypto.randomUUID();
+  sessionStorage.setItem('studio_oauth_verifier',verifier);sessionStorage.setItem('studio_oauth_state',state);
+  const challenge=await sha256Base64Url(verifier);
+  const authorize=new URL('/authorize',location.origin);
+  authorize.search=new URLSearchParams({response_type:'code',client_id:clientId,redirect_uri:location.origin+'/studio',code_challenge:challenge,code_challenge_method:'S256',state,resource:location.origin+'/mcp'}).toString();
+  location.assign(authorize.toString());
+ }catch(error){authStatus.textContent=error instanceof Error?error.message:'Could not start sign-in.';connectButton.disabled=false;}
+});
+finishStudioOAuth();
 const form=document.getElementById('brief-form');
 form.addEventListener('submit',event=>{
  event.preventDefault();
@@ -58,7 +105,7 @@ form.addEventListener('submit',event=>{
   Narration:document.getElementById('voice').value,
   Character:document.getElementById('character').value.trim()||'Not specified'
  };
- const summary=Object.entries(data).map(([key,value])=>key+': '+value).join('\n');
+ const summary=Object.entries(data).map(([key,value])=>key+': '+value).join('\\n');
  document.getElementById('preview-title').textContent=data.Character==='Not specified'?'Brief ready to review':data.Character;
  document.getElementById('preview-copy').textContent=data.Style+' · '+data.Duration+' · '+data.Format;
  const output=document.getElementById('summary');
@@ -72,7 +119,7 @@ export function renderStudioPage(request: Request): Response {
     "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
-    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "Content-Security-Policy": "default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   };
   if (request.method !== "GET") {
     return new Response("Method not allowed", { status: 405, headers: { ...headers, Allow: "GET" } });
