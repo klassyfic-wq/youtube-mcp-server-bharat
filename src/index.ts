@@ -169,7 +169,7 @@ export default {
   fetch(request: Request, env: Env, ctx: ExecutionContext) {
     const pathname = new URL(request.url).pathname;
     if (pathname === "/studio" || pathname === "/studio/") {
-      return renderStudioPage();
+      return renderStudioPage(request);
     }
     if (pathname.startsWith("/upload/")) {
       return handleBrowserYoutubeUploadRequest(request, env);
