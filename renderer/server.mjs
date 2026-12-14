@@ -2,7 +2,7 @@ import http from "node:http";
 import { generateVertexImage, synthesizeCloudSpeech } from "./google-media.mjs";
 import { buildSceneJoinArgs, buildSceneVideoFilter } from "./video-effects.mjs";
 import { buildProgrammaticAudioArgs, buildProgrammaticAudioMixArgs, buildProgrammaticVideoArgs, programmaticFontFamily, resolveCaptionLanguage, resolveProgrammaticTheme } from "./programmatic-animation.mjs";
-import { buildPaperCutSceneFrames, buildPaperCutVideoArgs } from "./paper-cut-render.mjs";
+import { buildPaperCutSceneFrames, buildPaperCutVideoArgs, mapWithConcurrency } from "./paper-cut-render.mjs";
 import { createShortsPreview, readShortsPreview } from "./shorts-preview.mjs";
 import { spawn } from "node:child_process";
 import { mkdtemp, mkdir, readFile, rm, writeFile, stat, readdir } from "node:fs/promises";
@@ -452,12 +452,36 @@ async function render(jobId, manifest, edits = {}) {
         });
         const frameDir = path.join(work, `paper-cut-${index}`);
         await mkdir(frameDir, { recursive: true });
+        const frameFiles = [];
         for (const [frameIndex, svg] of frames.entries()) {
-          const svgPath = path.join(frameDir, `frame-${String(frameIndex).padStart(5, "0")}.svg`);
-          const pngPath = path.join(frameDir, `frame-${String(frameIndex).padStart(5, "0")}.png`);
+          const frameName = `frame-${String(frameIndex).padStart(5, "0")}`;
+          const svgPath = path.join(frameDir, `${frameName}.svg`);
+          const pngPath = path.join(frameDir, `${frameName}.png`);
           await writeFile(svgPath, svg, "utf8");
-          await run("rsvg-convert", ["--format", "png", "--output", pngPath, svgPath]);
+          frameFiles.push({ svgPath, pngPath });
         }
+        const conversionConcurrency = 2;
+        const conversionStartedAt = Date.now();
+        console.info(JSON.stringify({
+          event: "paper_cut_frame_conversion_started",
+          jobId,
+          sceneNumber: track.sceneNumber,
+          frameCount: frameFiles.length,
+          concurrency: conversionConcurrency,
+          width,
+          height
+        }));
+        await mapWithConcurrency(frameFiles, conversionConcurrency, ({ svgPath, pngPath }) =>
+          run("rsvg-convert", ["--format", "png", "--output", pngPath, svgPath])
+        );
+        console.info(JSON.stringify({
+          event: "paper_cut_frame_conversion_completed",
+          jobId,
+          sceneNumber: track.sceneNumber,
+          frameCount: frameFiles.length,
+          concurrency: conversionConcurrency,
+          durationMs: Date.now() - conversionStartedAt
+        }));
         const framePattern = path.join(frameDir, "frame-%05d.png");
         await run("ffmpeg", buildPaperCutVideoArgs({ width, height, durationSeconds: durationForScene, framePattern, audioPath: audio, outputPath: clip }));
       } else if (programmaticMode) {
