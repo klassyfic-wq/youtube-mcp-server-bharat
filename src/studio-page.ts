@@ -53,7 +53,8 @@ async function sha256Base64Url(value){return base64Url(new Uint8Array(await cryp
 function randomVerifier(){const bytes=crypto.getRandomValues(new Uint8Array(32));return base64Url(bytes);}
 async function finishStudioOAuth(){
  const params=new URLSearchParams(location.search);
- if(params.has('error')){authStatus.textContent='Google sign-in was cancelled or denied.';history.replaceState({},document.title,location.pathname);return;}\n const code=params.get('code');if(!code)return;
+ if(params.has('error')){authStatus.textContent='Google sign-in was cancelled or denied.';history.replaceState({},document.title,location.pathname);return;}
+ const code=params.get('code');if(!code)return;
  const expectedState=sessionStorage.getItem('studio_oauth_state');
  const verifier=sessionStorage.getItem('studio_oauth_verifier');
  const clientId=sessionStorage.getItem('studio_oauth_client');
