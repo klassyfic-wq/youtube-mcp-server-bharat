@@ -1,0 +1,32 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import vm from "node:vm";
+import { renderStudioPage } from "../src/studio-page.ts";
+
+test("Studio page serves a no-store HTML brief preview on GET", async () => {
+  const response = renderStudioPage(new Request("https://example.test/studio"));
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type") ?? "", /text\/html; charset=utf-8/);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  assert.match(response.headers.get("content-security-policy") ?? "", /default-src 'none'/);
+  assert.match(response.headers.get("content-security-policy") ?? "", /connect-src 'self'/);
+  const html = await response.text();
+  assert.match(html, /Klassyfic Studio/);
+  assert.match(html, /Preview video brief/);
+  assert.match(html, /does not call AI/);
+  assert.match(html, /Connect Google \/ YouTube/);
+  assert.match(html, /code_challenge_method/);
+  assert.match(html, /studio_oauth_verifier/);
+  assert.match(html, /token_endpoint_auth_method/);
+  const script = html.split("<script>")[1]?.split("</script>")[0];
+  assert.ok(script, "Studio script exists");
+  assert.doesNotThrow(() => new vm.Script(script), "Studio browser script parses");
+});
+
+test("Studio page rejects non-GET methods", async () => {
+  const response = renderStudioPage(new Request("https://example.test/studio", { method: "POST" }));
+  assert.equal(response.status, 405);
+  assert.equal(response.headers.get("allow"), "GET");
+  assert.equal(await response.text(), "Method not allowed");
+});

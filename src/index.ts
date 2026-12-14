@@ -18,6 +18,7 @@ import { registerGoogleFlowTools } from "./google-flow-tools";
 import { registerVideoMediaManifestTools } from "./youtube-media-manifest-tools";
 import { registerVideoVoiceTools } from "./youtube-video-voice-tools";
 import { handleAudioArtifactRequest, registerAudioDeliveryTools } from "./youtube-audio-delivery";
+import { renderStudioPage } from "./studio-page";
 import { handleImageArtifactRequest, registerVideoImageTools } from "./youtube-video-image-tools";
 import { handleShortsPreviewRequest, handleVideoPreviewRequest, registerVideoRendererTools } from "./youtube-video-renderer-tools";
 import type { Props } from "./utils";
@@ -167,6 +168,9 @@ const oauthProvider = new OAuthProvider<Env>({
 export default {
   fetch(request: Request, env: Env, ctx: ExecutionContext) {
     const pathname = new URL(request.url).pathname;
+    if (pathname === "/studio" || pathname === "/studio/") {
+      return renderStudioPage(request);
+    }
     if (pathname.startsWith("/upload/")) {
       return handleBrowserYoutubeUploadRequest(request, env);
     }
