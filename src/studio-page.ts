@@ -48,7 +48,7 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 let studioAccessToken=null;
 const authStatus=document.getElementById('auth-status');
 const connectButton=document.getElementById('connect-google');
-function base64Url(bytes){return btoa(String.fromCharCode(...bytes)).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');}
+function base64Url(bytes){return btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
 async function sha256Base64Url(value){return base64Url(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))));}
 function randomVerifier(){const bytes=crypto.getRandomValues(new Uint8Array(32));return base64Url(bytes);}
 async function finishStudioOAuth(){
