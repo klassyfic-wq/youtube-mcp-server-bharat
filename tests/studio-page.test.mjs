@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import vm from "node:vm";
 import { renderStudioPage } from "../src/studio-page.ts";
 
 test("Studio page serves a no-store HTML brief preview on GET", async () => {
@@ -18,6 +19,9 @@ test("Studio page serves a no-store HTML brief preview on GET", async () => {
   assert.match(html, /code_challenge_method/);
   assert.match(html, /studio_oauth_verifier/);
   assert.match(html, /token_endpoint_auth_method/);
+  const script = html.match(/<script>([\\s\\S]*?)<\\/script>/)?.[1];
+  assert.ok(script, "Studio script exists");
+  assert.doesNotThrow(() => new vm.Script(script), "Studio browser script parses");
 });
 
 test("Studio page rejects non-GET methods", async () => {
