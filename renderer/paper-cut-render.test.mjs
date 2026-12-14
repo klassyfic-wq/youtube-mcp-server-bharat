@@ -50,3 +50,31 @@ test("paper-cut frame conversion concurrency rejects unsafe bounds", async () =>
   const { mapWithConcurrency } = await import("./paper-cut-render.mjs");
   await assert.rejects(() => mapWithConcurrency([], 0, async () => {}), /between 1 and 8/);
 });
+
+test("paper-cut conversion failure drains active workers before rejecting", async () => {
+  const { mapWithConcurrency } = await import("./paper-cut-render.mjs");
+  const started = [];
+  let active = 0;
+  let peak = 0;
+  let drained = false;
+  await assert.rejects(
+    () => mapWithConcurrency([0, 1, 2, 3], 2, async value => {
+      started.push(value);
+      active += 1;
+      peak = Math.max(peak, active);
+      if (value === 0) {
+        await new Promise(resolve => setImmediate(resolve));
+        active -= 1;
+        throw new Error("conversion failed");
+      }
+      await new Promise(resolve => setTimeout(resolve, 10));
+      active -= 1;
+      drained = active === 0;
+      return value;
+    }),
+    /conversion failed/
+  );
+  assert.equal(peak, 2);
+  assert.deepEqual(started, [0, 1]);
+  assert.equal(drained, true);
+});
