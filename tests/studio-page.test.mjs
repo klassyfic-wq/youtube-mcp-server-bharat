@@ -1,0 +1,23 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { renderStudioPage } from "../src/studio-page.ts";
+
+test("Studio page serves a no-store HTML brief preview on GET", async () => {
+  const response = renderStudioPage(new Request("https://example.test/studio"));
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type") ?? "", /text\/html; charset=utf-8/);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  assert.match(response.headers.get("content-security-policy") ?? "", /default-src 'none'/);
+  const html = await response.text();
+  assert.match(html, /Klassyfic Studio/);
+  assert.match(html, /Preview video brief/);
+  assert.match(html, /does not call AI/);
+});
+
+test("Studio page rejects non-GET methods", async () => {
+  const response = renderStudioPage(new Request("https://example.test/studio", { method: "POST" }));
+  assert.equal(response.status, 405);
+  assert.equal(response.headers.get("allow"), "GET");
+  assert.equal(await response.text(), "Method not allowed");
+});
