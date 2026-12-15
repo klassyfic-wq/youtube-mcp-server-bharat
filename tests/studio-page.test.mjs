@@ -19,6 +19,14 @@ test("Studio page serves a no-store HTML brief preview on GET", async () => {
   assert.match(html, /code_challenge_method/);
   assert.match(html, /studio_oauth_verifier/);
   assert.match(html, /token_endpoint_auth_method/);
+  assert.match(html, /Create private video job/);
+  assert.match(html, /Refresh job status/);
+  assert.match(html, /create_video_job/);
+  assert.match(html, /get_video_job_status/);
+  assert.match(html, /Mcp-Session-Id/);
+  assert.match(html, /mcpInitialized/);
+  assert.doesNotMatch(html, /localStorage/);
+  assert.match(html, /No AI, TTS, image, video, or rendering provider was called/);
   const script = html.split("<script>")[1]?.split("</script>")[0];
   assert.ok(script, "Studio script exists");
   assert.doesNotThrow(() => new vm.Script(script), "Studio browser script parses");
