@@ -20,7 +20,7 @@ test("Studio page serves a no-store HTML brief preview on GET", async () => {
   assert.match(html, /studio_oauth_verifier/);
   assert.match(html, /token_endpoint_auth_method/);
   assert.match(html, /Generate private animated video/);
-  assert.match(html, /I approve the configured provider charges/);
+  assert.match(html, /I approve the configured AI script, image, voice and AI-motion provider charges/);
   assert.match(html, /Refresh render status/);
   assert.match(html, /create_topic_video_private_preview/);
   assert.match(html, /get_video_render_status/);
