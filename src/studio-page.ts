@@ -36,7 +36,7 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 <div class="field"><label for="character">Main character (optional)</label><input id="character" maxlength="100" placeholder="उदा. बाल हनुमान"></div>
 <button class="primary" type="submit">Preview video brief</button>
 </form>
-<div class="notice">Previewing the brief is free. Actual animation generation requires the explicit provider-charge approval below. No public YouTube publishing is performed.</div>
+<div class="notice">Previewing the brief is free and does not call AI, generate media, or incur provider charges. Actual animation generation requires the explicit provider-charge approval below. No public YouTube publishing is performed.</div>
 </section>
 <aside class="panel"><h2>2. Your production brief</h2><div class="preview"><div class="preview-icon">🎬</div><h3 id="preview-title">Your story starts here</h3><p id="preview-copy">Fill in the brief and tap “Preview video brief” to see your selected settings.</p></div><pre class="summary" id="summary" aria-live="polite"></pre>
 <div id="job-controls" style="display:none;margin-top:14px">
