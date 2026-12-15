@@ -73,6 +73,7 @@ async function finishStudioOAuth(){
   const result=await response.json();
   if(typeof result.access_token!=='string')throw new Error('No access token was returned.');
   studioAccessToken=result.access_token;
+  mcpSessionId=null;mcpInitialized=false;
   authStatus.textContent='Google / YouTube connected for this page session.';
  }catch(error){authStatus.textContent=error instanceof Error?error.message:'Could not complete sign-in.';}
  finally{sessionStorage.removeItem('studio_oauth_state');sessionStorage.removeItem('studio_oauth_verifier');sessionStorage.removeItem('studio_oauth_client');history.replaceState({},document.title,location.pathname);}
@@ -98,6 +99,7 @@ connectButton.addEventListener('click',async()=>{
 });
 finishStudioOAuth();
 let mcpSessionId=null;
+let mcpInitialized=false;
 let mcpRequestId=0;
 let activeJobId=null;
 async function mcpRequest(method,params,notification=false){
@@ -121,10 +123,11 @@ async function mcpRequest(method,params,notification=false){
  return message.result;
 }
 async function ensureMcpSession(){
- if(mcpSessionId)return;
+ if(mcpInitialized)return;
  const initialized=await mcpRequest('initialize',{protocolVersion:'2025-03-26',capabilities:{},clientInfo:{name:'Klassyfic Studio',version:'1.0.0'}});
  if(!initialized?.protocolVersion)throw new Error('MCP initialization did not return a protocol version.');
  await mcpRequest('notifications/initialized',undefined,true);
+ mcpInitialized=true;
 }
 async function callStudioTool(name,args){
  await ensureMcpSession();
@@ -191,6 +194,9 @@ form.addEventListener('submit',event=>{
  const output=document.getElementById('summary');
  output.textContent=summary;
  output.style.display='block';
+ jobControls.style.display='block';
+ jobStatus.textContent=studioAccessToken?'Ready to create a private workflow record.':'Connect Google / YouTube to create a private workflow record.';
+ createJobButton.disabled=!studioAccessToken;
 });
 </script></body></html>`;
 
