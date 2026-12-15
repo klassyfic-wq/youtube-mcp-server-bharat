@@ -24,14 +24,12 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 <div class="field"><label for="topic">What should the video be about?</label><textarea id="topic" required maxlength="500" placeholder="उदा. बाल हनुमानाची गोष्ट — लहान मुलांसाठी सुंदर, मजेशीर कथा..."></textarea></div>
 <div class="field"><span class="group-label">Animation style</span><div class="choices">
 <label class="choice"><input type="radio" name="style" value="Paper Cut" checked><span>Paper Cut</span></label>
-<label class="choice"><input type="radio" name="style" value="2D Cartoon"><span>2D Cartoon</span></label>
-<label class="choice"><input type="radio" name="style" value="Storybook"><span>Storybook</span></label>
 </div></div>
 <div class="two">
 <div class="field"><label for="language">Language</label><select id="language"><option value="Marathi">मराठी</option><option value="Hindi" disabled>हिन्दी · voice setup pending</option><option value="English" disabled>English · voice setup pending</option></select></div>
 <div class="field"><label for="duration">Duration</label><select id="duration"><option value="15 seconds">15 seconds</option><option value="30 seconds">30 seconds</option><option value="1 minute">1 minute</option><option value="3 minutes" disabled>3 minutes · coming soon</option></select></div>
 <div class="field"><label for="ratio">Video format</label><select id="ratio"><option value="16:9">YouTube · 16:9</option><option value="9:16">Reels / Shorts · 9:16</option><option value="1:1">Square · 1:1</option></select></div>
-<div class="field"><label for="voice">Narration voice</label><select id="voice"><option value="configured">Configured Marathi voice</option></select></div>
+<div class="field"><label for="voice">Audio</label><select id="voice"><option value="instrumental">Generated instrumental audio · free</option></select></div>
 </div>
 <div class="field"><label for="character">Main character (optional)</label><input id="character" maxlength="100" placeholder="उदा. बाल हनुमान"></div>
 <button class="primary" type="submit">Preview video brief</button>
@@ -160,7 +158,8 @@ createJobButton.addEventListener('click',async()=>{
   const created=await callStudioTool('create_topic_video_private_preview',{
    topic,title,language,durationMinutes,audience:'General audience',
    aspectRatio:document.getElementById('ratio').value,
-   tone:form.elements.style.value+' animation. Main character: '+(document.getElementById('character').value.trim()||'create an original child-friendly character')+'. Keep the same character design across all scenes.',
+   tone:form.elements.style.value+' animation. Keep the same character design across all scenes.',
+   characterName:document.getElementById('character').value.trim()||'Story Hero',
   });
   if(!created.jobId)throw new Error('Animation workflow returned no job ID.');
   activeJobId=created.jobId;
