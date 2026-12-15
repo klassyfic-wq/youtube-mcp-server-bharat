@@ -26,8 +26,14 @@ jobs:
       - name: Install dependencies
         run: npm install --no-package-lock --no-audit --no-fund
 
-      - name: Deploy Worker
-        run: npx wrangler deploy
+      - name: Record deployment diagnostics
+        run: |
+          echo "UTC time: $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+          echo "Commit: $GITHUB_SHA"
+          npx wrangler --version
+
+      - name: Deploy Worker with Cloudflare diagnostics
+        run: npx wrangler deploy --log-level debug
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
