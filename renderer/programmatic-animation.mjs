@@ -40,11 +40,15 @@ export function buildProgrammaticSceneFilter({ width, height, durationSeconds, s
   if (!Number.isFinite(durationSeconds) || durationSeconds <= 0 || durationSeconds > MAX_SCENE_SECONDS) throw new Error("Programmatic scene duration must be greater than 0 and no more than 60 seconds.");
   if (!Number.isInteger(sceneNumber) || sceneNumber < 1 || sceneNumber > 60) throw new Error("Scene number must be between 1 and 60.");
   const palette = THEMES[resolveProgrammaticTheme(theme)];
+  // drawbox expressions in FFmpeg 5.1 do not expose the drawtext-style
+  // w/h variables in every expression position. Resolve geometry in JS so
+  // Cloud Run's Debian FFmpeg receives plain numeric pixel values.
+  const px = (fraction, dimension) => Math.max(1, Math.round(fraction * dimension));
   const filters = [
-    `drawbox=x='w*0.08':y='h*0.16':w='w*0.14':h='h*0.14':color=${palette.primary}@0.88:t=fill`,
-    `drawbox=x='w*0.72':y='h*0.58':w='w*0.09':h='w*0.09':color=${palette.secondary}@0.82:t=fill`,
-    `drawbox=x='w*(0.38+${sceneNumber % 4}*0.02)':y='h*0.78':w='w*0.045':h='w*0.045':color=white@0.72:t=fill`,
-    `drawbox=x='w*0.28':y='h*0.34':w='w*0.035':h='w*0.035':color=${palette.secondary}@0.8:t=fill`
+    `drawbox=x=${px(0.08, width)}:y=${px(0.16, height)}:w=${px(0.14, width)}:h=${px(0.14, height)}:color=${palette.primary}@0.88:t=fill`,
+    `drawbox=x=${px(0.72, width)}:y=${px(0.58, height)}:w=${px(0.09, width)}:h=${px(0.09, width)}:color=${palette.secondary}@0.82:t=fill`,
+    `drawbox=x=${px(0.38 + (sceneNumber % 4) * 0.02, width)}:y=${px(0.78, height)}:w=${px(0.045, width)}:h=${px(0.045, width)}:color=white@0.72:t=fill`,
+    `drawbox=x=${px(0.28, width)}:y=${px(0.34, height)}:w=${px(0.035, width)}:h=${px(0.035, width)}:color=${palette.secondary}@0.8:t=fill`
   ];
   if (textFile) filters.push(`drawtext=fontfile=${programmaticFontPath(language)}:textfile=${safeTextPath(textFile)}:fontcolor=white:fontsize=h*0.055:box=1:boxcolor=black@0.28:boxborderw=24:x=(w-text_w)/2:y=h*0.68-text_h/2`);
   filters.push(`zoompan=z='1+0.02*sin(on/45)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${width}x${height}:fps=${FPS}`, "format=yuv420p", "setsar=1");

@@ -1,5 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { buildProgrammaticAudioArgs, buildProgrammaticAudioMixArgs, buildProgrammaticSceneFilter, buildProgrammaticVideoArgs, programmaticFontPath, resolveCaptionLanguage, resolveProgrammaticTheme } from "./programmatic-animation.mjs";
 
 test("programmatic themes are allowlisted and unknown themes use generic", () => {
@@ -49,4 +53,34 @@ test("programmatic scene command renders landscape or portrait with supplied sou
   assert.ok(args.includes("slow"));
   assert.ok(args.includes("-crf"));
   assert.ok(args.includes("18"));
+});
+
+
+test("renders a programmatic scene through FFmpeg 5.1 with valid pixel geometry", { timeout: 30000 }, () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "programmatic-ffmpeg-"));
+  try {
+    const audio = path.join(root, "music.wav");
+    const output = path.join(root, "scene.mp4");
+    const madeAudio = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y",
+      "-f", "lavfi", "-i", "sine=frequency=440:duration=1.5", audio], { encoding: "utf8" });
+    if (madeAudio.error?.code === "ENOENT") return;
+    assert.equal(madeAudio.status, 0, madeAudio.stderr);
+    const args = buildProgrammaticVideoArgs({
+      width: 640, height: 360, durationSeconds: 1.5, theme: "baby-sunrise",
+      sceneNumber: 2, audioPath: audio, outputPath: output
+    });
+    const rendered = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", ...args.slice(1)], { encoding: "utf8" });
+    assert.equal(rendered.status, 0, rendered.stderr);
+    const probe = spawnSync("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,width,height",
+      "-show_entries", "format=duration", "-of", "json", output], { encoding: "utf8" });
+    assert.equal(probe.status, 0, probe.stderr);
+    const metadata = JSON.parse(probe.stdout);
+    assert.deepEqual(metadata.streams.map(stream => stream.codec_type).sort(), ["audio", "video"]);
+    const video = metadata.streams.find(stream => stream.codec_type === "video");
+    assert.equal(video.width, 640);
+    assert.equal(video.height, 360);
+    assert.ok(Number(metadata.format.duration) >= 1.4);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
