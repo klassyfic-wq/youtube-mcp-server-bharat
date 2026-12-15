@@ -60,6 +60,7 @@ test("topic orchestration queues free code-based Paper Cut animation without ext
       audience: "children",
       aspectRatio: "16:9",
       tone: "Paper Cut animation",
+      characterName: "Mira",
       idempotencyKey: "11111111-1111-4111-8111-111111111111",
     };
     const result = await handler(input);
