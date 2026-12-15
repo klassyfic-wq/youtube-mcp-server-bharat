@@ -195,7 +195,7 @@ form.addEventListener('submit',event=>{
   Language:document.getElementById('language').value,
   Duration:document.getElementById('duration').value,
   Format:document.getElementById('ratio').value,
-  Narration:document.getElementById('voice').value,
+  Audio:document.getElementById('voice').value,
   Character:document.getElementById('character').value.trim()||'Not specified'
  };
  const summary=Object.entries(data).map(([key,value])=>key+': '+value).join('\\n');
