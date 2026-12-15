@@ -118,7 +118,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
       topic: z.string().trim().min(3).max(500),
       title: z.string().trim().min(1).max(100),
       language: z.enum(["Marathi", "Hindi", "English"]),
-      durationMinutes: z.number().min(0.25).max(10),
+      durationMinutes: z.number().min(0.15).max(1.5),
       audience: z.string().trim().min(2).max(200),
       aspectRatio: z.enum(["16:9", "9:16", "1:1"]).default("16:9"),
       tone: z.string().trim().min(2).max(100).default("clear and engaging"),
@@ -131,8 +131,8 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
     try {
       const userId = authProps?.userId;
       if (!userId) throw new Error("Authentication required. Connect your YouTube account first.");
-      const rendererKey = env.RENDERER_API_KEY;
-      const rendererUrlValue = env.RENDERER_API_URL;
+      const rendererKey = env.RENDERER_API_KEY ?? env.TTS_API_KEY;
+      const rendererUrlValue = env.RENDERER_API_URL ?? (env.TTS_API_URL ? new URL(env.TTS_API_URL).origin : undefined);
       if (!rendererKey || !rendererUrlValue) throw new Error("Renderer configuration is incomplete; no external media provider was called.");
       const rendererBase = cleanHttps(rendererUrlValue, "RENDERER_API_URL");
       if (input.idempotencyKey) {
