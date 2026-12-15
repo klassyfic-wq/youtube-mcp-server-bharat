@@ -40,7 +40,6 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 </section>
 <aside class="panel"><h2>2. Your production brief</h2><div class="preview"><div class="preview-icon">🎬</div><h3 id="preview-title">Your story starts here</h3><p id="preview-copy">Fill in the brief and tap “Preview video brief” to see your selected settings.</p></div><pre class="summary" id="summary" aria-live="polite"></pre>
 <div id="job-controls" style="display:none;margin-top:14px">
-<label class="hint" style="display:flex;gap:9px;align-items:flex-start;margin:12px 0"><input id="provider-consent" type="checkbox" style="width:auto;margin-top:3px"><span>I approve the configured AI script, image, voice and AI-motion provider charges for generating this private animated preview. No public upload.</span></label>
 <button class="primary" id="create-job" type="button">Generate private animated video</button>
 <p class="hint" id="job-status" role="status" aria-live="polite">Preview your brief first. Code-based rendering starts without paid media-provider calls.</p>
 <button class="primary" id="refresh-job" type="button" style="display:none">Refresh render status</button>
@@ -149,7 +148,6 @@ const createJobButton=document.getElementById('create-job');
 const refreshJobButton=document.getElementById('refresh-job');
 createJobButton.addEventListener('click',async()=>{
  if(!studioAccessToken){jobStatus.textContent='Connect Google / YouTube before generating a video.';return;}
- if(!document.getElementById('provider-consent').checked){jobStatus.textContent='Please approve the configured provider charges before starting generation.';return;}
  const topic=document.getElementById('topic').value.trim();
  if(topic.length<3||topic.length>500){jobStatus.textContent='Story must be between 3 and 500 characters.';return;}
  const language=document.getElementById('language').value;
@@ -163,7 +161,6 @@ createJobButton.addEventListener('click',async()=>{
    topic,title,language,durationMinutes,audience:'General audience',
    aspectRatio:document.getElementById('ratio').value,
    tone:form.elements.style.value+' animation. Main character: '+(document.getElementById('character').value.trim()||'create an original child-friendly character')+'. Keep the same character design across all scenes.',
-   confirmConfiguredProviderCharges:'I_APPROVE_CONFIGURED_IMAGE_TTS_AND_AI_MOTION_CHARGES'
   });
   if(!created.jobId)throw new Error('Animation workflow returned no job ID.');
   activeJobId=created.jobId;
