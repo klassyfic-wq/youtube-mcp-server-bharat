@@ -117,7 +117,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
     inputSchema: {
       topic: z.string().trim().min(3).max(500),
       title: z.string().trim().min(1).max(100),
-      language: z.string().trim().min(2).max(40),
+      language: z.enum(["Marathi", "Hindi", "English"]),
       durationMinutes: z.number().min(0.25).max(10),
       audience: z.string().trim().min(2).max(200),
       aspectRatio: z.enum(["16:9", "9:16", "1:1"]).default("16:9"),
@@ -179,7 +179,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
         cues.push({ start, end, text: scene.narration });
         return { sceneNumber: scene.sceneNumber, startSeconds: start, durationSeconds: scene.durationSeconds, narrationText: scene.narration, onScreenText: scene.onScreenText, paperCutAction: scene.paperCutAction, paperCutExpression: scene.paperCutExpression, transition: scene.transition };
       });
-      const subtitleSrt = cues.map((cue,index)=>`${index+1}\\n${srtTime(cue.start)} --> ${srtTime(cue.end)}\\n${cue.text}\\n`).join("\\n");
+      const subtitleSrt = cues.map((cue,index)=>`${index+1}\n${srtTime(cue.start)} --> ${srtTime(cue.end)}\n${cue.text}\n`).join("\n");
       const renderManifest = { schemaVersion: 1, jobId, language, title, targetDurationSeconds: total, aspectRatio: input.aspectRatio, renderMode: "paper_cut", programmaticAudioMode: "music_only", voiceoverTracks: tracks, subtitles: { format: "srt", content: subtitleSrt }, renderer: { engine: "ffmpeg-svg-frames", status: "queued" } };
       await env.OAUTH_KV.put(manifestKey(userId, jobId), JSON.stringify(renderManifest), { expirationTtl: TTL });
       const renderResponse = await fetch(new URL("/render", rendererBase), {
