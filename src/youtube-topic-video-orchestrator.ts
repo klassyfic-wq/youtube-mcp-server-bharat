@@ -130,21 +130,14 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
     try {
       const userId = authProps?.userId;
       if (!userId) throw new Error("Authentication required. Connect your YouTube account first.");
-      const rendererKey = env.RENDERER_API_KEY ?? env.TTS_API_KEY;
-      const rendererUrlValue = env.RENDERER_API_URL ?? (env.TTS_API_URL ? new URL(env.TTS_API_URL).origin : undefined);
-      if (!rendererKey || !rendererUrlValue || !env.MEDIA_BASE_URL) throw new Error("Renderer or private media delivery configuration is incomplete; no media provider was called.");
+      const rendererKey = env.RENDERER_API_KEY;
+      const rendererUrlValue = env.RENDERER_API_URL;
+      if (!rendererKey || !rendererUrlValue) throw new Error("Renderer configuration is incomplete; no external media provider was called.");
       const rendererBase = cleanHttps(rendererUrlValue, "RENDERER_API_URL");
-      const mediaBase = cleanHttps(env.MEDIA_BASE_URL, "MEDIA_BASE_URL");
-      const languageCode = input.language.trim().toLowerCase();
-      const defaultVoice = /^(mr|marathi)([-_\s]|$)/.test(languageCode) ? env.TTS_VOICE : undefined;
-      const voice = input.voiceId ?? defaultVoice;
-      if (!voice) throw new Error("A voiceId matching the requested language is required. The configured default voice is Marathi and will not be used for a different language; no provider was called.");
       if (input.idempotencyKey) {
         const existing = await env.OAUTH_KV.get(idempotencyKey(userId, input.idempotencyKey));
-        if (existing) return response({ jobId: existing, status: "already_started", nextAction: "Use get_video_job_status or get_video_render_status; this idempotency key will not create duplicate provider charges." });
+        if (existing) return response({ jobId: existing, status: "already_started", nextAction: "Use get_video_render_status and create_video_preview_link; this idempotency key will not create duplicate render jobs." });
       }
-      const jobId = crypto.randomUUID();
-      const brief = { topic: input.topic, title: input.title, language: input.language, durationMinutes: input.durationMinutes, audience: input.audience, aspectRatio: input.aspectRatio, tone: input.tone, voiceId: voice };
       const targetSeconds = Math.round(input.durationMinutes * 60);
       if (targetSeconds < 9 || targetSeconds > 90) throw new Error("Free Paper Cut animation currently supports 9 to 90 seconds. Choose up to 90 seconds.");
       const topic = input.topic.trim().replace(/\\s+/g, " ");
