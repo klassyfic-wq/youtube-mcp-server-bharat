@@ -14,13 +14,15 @@ test("Studio page serves a no-store HTML brief preview on GET", async () => {
   const html = await response.text();
   assert.match(html, /Klassyfic Studio/);
   assert.match(html, /Preview video brief/);
-  assert.match(html, /does not call AI/);
+  assert.match(html, /No AI image, speech, or video-generation provider is called/);
   assert.match(html, /Connect Google \/ YouTube/);
   assert.match(html, /code_challenge_method/);
   assert.match(html, /studio_oauth_verifier/);
   assert.match(html, /token_endpoint_auth_method/);
+  assert.match(html, /Paper Cut/);
+  assert.match(html, /Generated instrumental audio · free/);
   assert.match(html, /Generate private animated video/);
-  assert.match(html, /I approve the configured AI script, image, voice and AI-motion provider charges/);
+  assert.doesNotMatch(html, /I approve the configured AI script, image, voice and AI-motion provider charges/);
   assert.match(html, /Refresh render status/);
   assert.match(html, /create_topic_video_private_preview/);
   assert.match(html, /get_video_render_status/);
@@ -28,7 +30,6 @@ test("Studio page serves a no-store HTML brief preview on GET", async () => {
   assert.match(html, /Mcp-Session-Id/);
   assert.match(html, /mcpInitialized/);
   assert.doesNotMatch(html, /localStorage/);
-  assert.match(html, /does not call AI/);
   const script = html.split("<script>")[1]?.split("</script>")[0];
   assert.ok(script, "Studio script exists");
   assert.doesNotThrow(() => new vm.Script(script), "Studio browser script parses");

@@ -2,7 +2,8 @@ import http from "node:http";
 import { generateVertexImage, synthesizeCloudSpeech } from "./google-media.mjs";
 import { buildSceneJoinArgs, buildSceneVideoFilter } from "./video-effects.mjs";
 import { buildProgrammaticAudioArgs, buildProgrammaticAudioMixArgs, buildProgrammaticVideoArgs, programmaticFontFamily, resolveCaptionLanguage, resolveProgrammaticTheme } from "./programmatic-animation.mjs";
-import { buildPaperCutSceneFrames, buildPaperCutVideoArgs, mapWithConcurrency } from "./paper-cut-render.mjs";
+import { buildPaperCutVideoArgs, mapWithConcurrency } from "./paper-cut-render.mjs";
+import { buildStoryPaperCutFrames } from "./story-paper-cut.mjs";
 import { createShortsPreview, readShortsPreview } from "./shorts-preview.mjs";
 import { spawn } from "node:child_process";
 import { mkdtemp, mkdir, readFile, rm, writeFile, stat, readdir } from "node:fs/promises";
@@ -335,7 +336,7 @@ function validateManifest(m) {
     if ((programmatic || paperCut) && m.programmaticAudioMode !== undefined && !["narration_with_music", "music_only"].includes(m.programmaticAudioMode)) throw new Error("Programmatic audio mode must be narration_with_music or music_only.");
     const expectedFlowPath = "google-flow-imports/" + m.jobId + "/scene-" + t.sceneNumber + ".mp4";
     const validProgrammaticScene = programmatic && typeof t.visualTheme === "string" && typeof t.narrationText === "string" && t.narrationText.length <= 1000 && (t.audioUrl === undefined || typeof t.audioUrl === "string");
-    const validPaperCutScene = paperCut && typeof t.narrationText === "string" && t.narrationText.length <= 1000 && (t.audioUrl === undefined || typeof t.audioUrl === "string") && (t.onScreenText === undefined || (typeof t.onScreenText === "string" && t.onScreenText.length <= 200)) && (t.paperCutAction === undefined || ["idle","wave","talk","walk","jump"].includes(t.paperCutAction)) && (t.paperCutExpression === undefined || ["happy","surprised","thinking","sad","angry"].includes(t.paperCutExpression));
+    const validPaperCutScene = paperCut && typeof t.narrationText === "string" && t.narrationText.length <= 1000 && (t.audioUrl === undefined || typeof t.audioUrl === "string") && (t.onScreenText === undefined || (typeof t.onScreenText === "string" && t.onScreenText.length <= 200)) && (t.characterName === undefined || (typeof t.characterName === "string" && t.characterName.length <= 80)) && (t.paperCutAction === undefined || ["idle","wave","talk","walk","jump"].includes(t.paperCutAction)) && (t.paperCutExpression === undefined || ["happy","surprised","thinking","sad","angry"].includes(t.paperCutExpression));
     const validProviderScene = typeof t.audioUrl === "string" && (hasFlowAsset ? t.googleFlowAssetPath === expectedFlowPath : typeof t.imageUrl === "string");
     if (!Number.isInteger(t.sceneNumber) || !Number.isFinite(t.startSeconds) || !Number.isFinite(t.durationSeconds) || t.startSeconds < 0 || t.durationSeconds <= 0 || Math.abs(t.startSeconds-cursor) > 0.05 || (programmatic ? !validProgrammaticScene || hasFlowAsset : paperCut ? !validPaperCutScene || hasFlowAsset || t.durationSeconds > 30 : !validProviderScene)) throw new Error("Each scene needs sequential timing and either programmatic visualTheme/narrationText, paper_cut narrationText, imageUrl/audioUrl, or its exact private Google Flow MP4 path.");
     cursor += t.durationSeconds;
@@ -442,13 +443,14 @@ async function render(jobId, manifest, edits = {}) {
         }
       }
       if (paperCutMode) {
-        const frames = buildPaperCutSceneFrames({
+        const frames = buildStoryPaperCutFrames({
           durationSeconds: durationForScene,
           width: 1920,
           height: 1080,
           action: track.paperCutAction,
           expression: track.paperCutExpression,
-          title: track.onScreenText || "बाल हनुमान"
+          title: track.onScreenText || "A little story",
+          characterName: track.characterName || "Story Hero"
         });
         const frameDir = path.join(work, `paper-cut-${index}`);
         await mkdir(frameDir, { recursive: true });

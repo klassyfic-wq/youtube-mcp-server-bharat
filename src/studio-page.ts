@@ -16,7 +16,7 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 <body><main class="wrap">
 <header class="top"><div class="brand"><div class="mark">K</div><span>Klassyfic Studio</span></div><div class="status">Studio beta · Private preview</div></header>
 <h1>Turn your story into an animation.</h1>
-<p class="intro">Describe an idea, choose your visual style, and shape the video brief. Connect your Google account, approve provider charges, and generate a private animated preview.</p>
+<p class="intro">Describe a story and generate a private animation using code-drawn characters and frame-by-frame movement. No AI image, speech, or video-generation provider is called.</p>
 <section class="panel" style="margin-bottom:20px"><h2>Connect your YouTube account</h2><p class="hint" id="auth-status" role="status">Not connected. Sign in securely with Google to continue.</p><button class="primary" id="connect-google" type="button">Connect Google / YouTube</button><p class="hint">OAuth 2.1 Authorization Code + PKCE. The access token stays in page memory and is not saved to browser storage. Reloading this page requires reconnecting.</p></section>
 <div class="layout">
 <section class="panel"><h2>1. Create your video brief</h2>
@@ -24,30 +24,27 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 <div class="field"><label for="topic">What should the video be about?</label><textarea id="topic" required maxlength="500" placeholder="उदा. बाल हनुमानाची गोष्ट — लहान मुलांसाठी सुंदर, मजेशीर कथा..."></textarea></div>
 <div class="field"><span class="group-label">Animation style</span><div class="choices">
 <label class="choice"><input type="radio" name="style" value="Paper Cut" checked><span>Paper Cut</span></label>
-<label class="choice"><input type="radio" name="style" value="2D Cartoon"><span>2D Cartoon</span></label>
-<label class="choice"><input type="radio" name="style" value="Storybook"><span>Storybook</span></label>
 </div></div>
 <div class="two">
 <div class="field"><label for="language">Language</label><select id="language"><option value="Marathi">मराठी</option><option value="Hindi" disabled>हिन्दी · voice setup pending</option><option value="English" disabled>English · voice setup pending</option></select></div>
-<div class="field"><label for="duration">Duration</label><select id="duration"><option value="15 seconds">15 seconds</option><option value="30 seconds">30 seconds</option><option value="1 minute">1 minute</option><option value="3 minutes">3 minutes</option></select></div>
+<div class="field"><label for="duration">Duration</label><select id="duration"><option value="15 seconds">15 seconds</option><option value="30 seconds">30 seconds</option><option value="1 minute">1 minute</option><option value="3 minutes" disabled>3 minutes · coming soon</option></select></div>
 <div class="field"><label for="ratio">Video format</label><select id="ratio"><option value="16:9">YouTube · 16:9</option><option value="9:16">Reels / Shorts · 9:16</option><option value="1:1">Square · 1:1</option></select></div>
-<div class="field"><label for="voice">Narration voice</label><select id="voice"><option value="configured">Configured Marathi voice</option></select></div>
+<div class="field"><label for="voice">Audio</label><select id="voice"><option value="instrumental">Generated instrumental audio · free</option></select></div>
 </div>
 <div class="field"><label for="character">Main character (optional)</label><input id="character" maxlength="100" placeholder="उदा. बाल हनुमान"></div>
 <button class="primary" type="submit">Preview video brief</button>
 </form>
-<div class="notice">Previewing the brief is free and does not call AI, generate media, or incur provider charges. Actual animation generation requires the explicit provider-charge approval below. No public YouTube publishing is performed.</div>
+<div class="notice">Code-based Paper Cut characters, movement, captions and instrumental audio are rendered locally. No paid AI image, voice or video generation. Private preview only.</div>
 </section>
 <aside class="panel"><h2>2. Your production brief</h2><div class="preview"><div class="preview-icon">🎬</div><h3 id="preview-title">Your story starts here</h3><p id="preview-copy">Fill in the brief and tap “Preview video brief” to see your selected settings.</p></div><pre class="summary" id="summary" aria-live="polite"></pre>
 <div id="job-controls" style="display:none;margin-top:14px">
-<label class="hint" style="display:flex;gap:9px;align-items:flex-start;margin:12px 0"><input id="provider-consent" type="checkbox" style="width:auto;margin-top:3px"><span>I approve the configured AI script, image, voice and AI-motion provider charges for generating this private animated preview. No public upload.</span></label>
 <button class="primary" id="create-job" type="button">Generate private animated video</button>
-<p class="hint" id="job-status" role="status" aria-live="polite">Preview your brief first. Provider generation starts only after explicit approval above.</p>
+<p class="hint" id="job-status" role="status" aria-live="polite">Preview your brief first. Code-based rendering starts without paid media-provider calls.</p>
 <button class="primary" id="refresh-job" type="button" style="display:none">Refresh render status</button>
 <video id="video-preview" controls playsinline style="display:none;width:100%;margin-top:14px;border-radius:12px;background:#000"></video><a id="download-preview" href="#" download style="display:none;color:#ffd39a;margin-top:10px">Download private MP4</a>
 </div>
-<div class="steps"><div class="step"><span class="num">1</span><span>Review your story and creative settings.</span></div><div class="step"><span class="num">2</span><span>Generate a private three-scene animation with the configured voice and AI motion.</span></div><div class="step"><span class="num">3</span><span>Refresh render status, watch the private MP4, and download it for review.</span></div></div>
-<div class="notice">No public YouTube publishing. Any future upload must remain private unless you explicitly approve otherwise.</div>
+<div class="steps"><div class="step"><span class="num">1</span><span>Review your story and creative settings.</span></div><div class="step"><span class="num">2</span><span>Generate three code-animated Paper Cut scenes with captions and free synthetic instrumental audio.</span></div><div class="step"><span class="num">3</span><span>Refresh render status, watch the private MP4, and download it for review.</span></div></div>
+<div class="notice">No public YouTube publishing. The generated MP4 stays a private preview.</div>
 </aside>
 </div><div class="foot">Klassyfic Studio · Early interface preview</div>
 </main>
@@ -149,12 +146,11 @@ const createJobButton=document.getElementById('create-job');
 const refreshJobButton=document.getElementById('refresh-job');
 createJobButton.addEventListener('click',async()=>{
  if(!studioAccessToken){jobStatus.textContent='Connect Google / YouTube before generating a video.';return;}
- if(!document.getElementById('provider-consent').checked){jobStatus.textContent='Please approve the configured provider charges before starting generation.';return;}
  const topic=document.getElementById('topic').value.trim();
  if(topic.length<3||topic.length>500){jobStatus.textContent='Story must be between 3 and 500 characters.';return;}
  const language=document.getElementById('language').value;
  if(language!=='Marathi'){jobStatus.textContent='The configured production narration voice is currently Marathi. Hindi and English voice configuration is not deployed yet.';return;}
- createJobButton.disabled=true;jobStatus.textContent='Generating script, three scene assets, narration and AI motion. This may take several minutes…';
+ createJobButton.disabled=true;jobStatus.textContent='Building three animated scenes from code and rendering the private MP4. This may take several minutes…';
  try{
   const duration=document.getElementById('duration').value;
   const durationMinutes=({'15 seconds':0.25,'30 seconds':0.5,'1 minute':1,'3 minutes':3})[duration];
@@ -162,12 +158,12 @@ createJobButton.addEventListener('click',async()=>{
   const created=await callStudioTool('create_topic_video_private_preview',{
    topic,title,language,durationMinutes,audience:'General audience',
    aspectRatio:document.getElementById('ratio').value,
-   tone:form.elements.style.value+' animation. Main character: '+(document.getElementById('character').value.trim()||'create an original child-friendly character')+'. Keep the same character design across all scenes.',
-   confirmConfiguredProviderCharges:'I_APPROVE_CONFIGURED_IMAGE_TTS_AND_AI_MOTION_CHARGES'
+   tone:form.elements.style.value+' animation. Keep the same character design across all scenes.',
+   characterName:document.getElementById('character').value.trim()||'Story Hero',
   });
   if(!created.jobId)throw new Error('Animation workflow returned no job ID.');
   activeJobId=created.jobId;
-  jobStatus.textContent='Animation job queued · '+created.jobId+'\nStage: '+created.stage+' · Status: '+created.status+'\nThree scenes · AI motion required for every scene · Private preview only.';
+  jobStatus.textContent='Animation job queued · '+created.jobId+'\nStage: '+created.stage+' · Status: '+created.status+'\nThree code-animated scenes · no external media-generation providers · Private preview only.';
   refreshJobButton.style.display='block';
  }catch(error){jobStatus.textContent=error instanceof Error?error.message:'Could not start animation workflow.';}
  finally{createJobButton.disabled=false;}
@@ -199,7 +195,7 @@ form.addEventListener('submit',event=>{
   Language:document.getElementById('language').value,
   Duration:document.getElementById('duration').value,
   Format:document.getElementById('ratio').value,
-  Narration:document.getElementById('voice').value,
+  Audio:document.getElementById('voice').value,
   Character:document.getElementById('character').value.trim()||'Not specified'
  };
  const summary=Object.entries(data).map(([key,value])=>key+': '+value).join('\\n');
