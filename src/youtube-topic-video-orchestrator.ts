@@ -122,6 +122,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
       audience: z.string().trim().min(2).max(200),
       aspectRatio: z.enum(["16:9", "9:16", "1:1"]).default("16:9"),
       tone: z.string().trim().min(2).max(100).default("clear and engaging"),
+      characterName: z.string().trim().min(1).max(80).default("Story Hero"),
       voiceId: z.string().trim().min(1).max(100).optional(),
       researchContext: z.string().trim().max(12000).optional(),
       idempotencyKey: z.string().uuid().optional(),
@@ -162,7 +163,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
       }));
       const total = scenes.reduce((sum, scene) => sum + scene.durationSeconds, 0);
       const jobId = crypto.randomUUID();
-      const brief = { topic, title, language, durationMinutes: input.durationMinutes, audience: input.audience, aspectRatio: input.aspectRatio, tone: input.tone, visualEngine: "code-based-paper-cut", providerCost: 0 };
+      const brief = { topic, title, language, durationMinutes: input.durationMinutes, audience: input.audience, aspectRatio: input.aspectRatio, tone: input.tone, characterName: input.characterName, visualEngine: "code-based-paper-cut", providerCost: 0 };
       const now = new Date().toISOString();
       const script = { title, hook: sceneTexts[0], outline: scenes.map(scene => scene.onScreenText), narration: sceneTexts.join(" "), description: title + " — code-generated Paper Cut animation.", tags: ["Klassyfic", "Paper Cut", "Animation"], factCheckNotes: ["Narration is a deterministic template; review wording before publishing."] };
       const scenePlan = { scenes, totalDurationSeconds: total };
@@ -177,7 +178,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
       const tracks = scenes.map(scene => {
         const start = cursor; const end = start + scene.durationSeconds; cursor = end;
         cues.push({ start, end, text: scene.narration });
-        return { sceneNumber: scene.sceneNumber, startSeconds: start, durationSeconds: scene.durationSeconds, narrationText: scene.narration, onScreenText: scene.onScreenText, paperCutAction: scene.paperCutAction, paperCutExpression: scene.paperCutExpression, transition: scene.transition };
+        return { sceneNumber: scene.sceneNumber, startSeconds: start, durationSeconds: scene.durationSeconds, narrationText: scene.narration, onScreenText: scene.onScreenText, paperCutAction: scene.paperCutAction, paperCutExpression: scene.paperCutExpression, characterName: input.characterName, transition: scene.transition };
       });
       const subtitleSrt = cues.map((cue,index)=>`${index+1}\n${srtTime(cue.start)} --> ${srtTime(cue.end)}\n${cue.text}\n`).join("\n");
       const renderManifest = { schemaVersion: 1, jobId, language, title, targetDurationSeconds: total, aspectRatio: input.aspectRatio, renderMode: "paper_cut", programmaticAudioMode: "music_only", voiceoverTracks: tracks, subtitles: { format: "srt", content: subtitleSrt }, renderer: { engine: "ffmpeg-svg-frames", status: "queued" } };
