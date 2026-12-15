@@ -21,7 +21,7 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 <div class="layout">
 <section class="panel"><h2>1. Create your video brief</h2>
 <form id="brief-form">
-<div class="field"><label for="topic">What should the video be about?</label><textarea id="topic" required maxlength="1200" placeholder="उदा. बाल हनुमानाची गोष्ट — लहान मुलांसाठी सुंदर, मजेशीर कथा..."></textarea></div>
+<div class="field"><label for="topic">What should the video be about?</label><textarea id="topic" required maxlength="500" placeholder="उदा. बाल हनुमानाची गोष्ट — लहान मुलांसाठी सुंदर, मजेशीर कथा..."></textarea></div>
 <div class="field"><span class="group-label">Animation style</span><div class="choices">
 <label class="choice"><input type="radio" name="style" value="Paper Cut" checked><span>Paper Cut</span></label>
 <label class="choice"><input type="radio" name="style" value="2D Cartoon"><span>2D Cartoon</span></label>
@@ -39,6 +39,11 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 <div class="notice">This button only previews your selections. It does not call AI, create a render job, upload a video, or incur provider / GCP rendering charges.</div>
 </section>
 <aside class="panel"><h2>2. Your production brief</h2><div class="preview"><div class="preview-icon">🎬</div><h3 id="preview-title">Your story starts here</h3><p id="preview-copy">Fill in the brief and tap “Preview video brief” to see your selected settings.</p></div><pre class="summary" id="summary" aria-live="polite"></pre>
+<div id="job-controls" style="display:none;margin-top:14px">
+<button class="primary" id="create-job" type="button">Create private video job</button>
+<p class="hint" id="job-status" role="status" aria-live="polite">Preview your brief first.</p>
+<button class="primary" id="refresh-job" type="button" style="display:none">Refresh job status</button>
+</div>
 <div class="steps"><div class="step"><span class="num">1</span><span>Review your story and creative settings.</span></div><div class="step"><span class="num">2</span><span>Next: connect this screen to your secure Klassyfic account and existing video workflow.</span></div><div class="step"><span class="num">3</span><span>Then: show render progress, private preview, and MP4 download.</span></div></div>
 <div class="notice">No public YouTube publishing. Any future upload must remain private unless you explicitly approve otherwise.</div>
 </aside>
@@ -92,7 +97,81 @@ connectButton.addEventListener('click',async()=>{
  }catch(error){authStatus.textContent=error instanceof Error?error.message:'Could not start sign-in.';connectButton.disabled=false;}
 });
 finishStudioOAuth();
+let mcpSessionId=null;
+let mcpRequestId=0;
+let activeJobId=null;
+async function mcpRequest(method,params,notification=false){
+ if(!studioAccessToken)throw new Error('Connect Google / YouTube first.');
+ const headers={'Authorization':'Bearer '+studioAccessToken,'Content-Type':'application/json','Accept':'application/json, text/event-stream'};
+ if(mcpSessionId)headers['Mcp-Session-Id']=mcpSessionId;
+ const payload={jsonrpc:'2.0',method,...(notification?{}:{id:++mcpRequestId}),...(params===undefined?{}:{params})};
+ const response=await fetch('/mcp',{method:'POST',headers,body:JSON.stringify(payload)});
+ if(response.status===401){studioAccessToken=null;authStatus.textContent='Session expired. Connect Google again.';throw new Error('Your Studio session expired. Reconnect Google.');}
+ if(!response.ok&&response.status!==202)throw new Error('MCP request failed (HTTP '+response.status+').');
+ const session=response.headers.get('Mcp-Session-Id');if(session)mcpSessionId=session;
+ if(notification||response.status===202)return null;
+ const raw=await response.text();
+ let message=null;
+ try{message=JSON.parse(raw);}catch{
+  const dataLine=raw.split('\n').find(line=>line.startsWith('data:'));
+  if(dataLine){try{message=JSON.parse(dataLine.slice(5).trim());}catch{}}
+ }
+ if(!message)throw new Error('Studio received an unreadable MCP response.');
+ if(message.error)throw new Error(message.error.message||'MCP request failed.');
+ return message.result;
+}
+async function ensureMcpSession(){
+ if(mcpSessionId)return;
+ const initialized=await mcpRequest('initialize',{protocolVersion:'2025-03-26',capabilities:{},clientInfo:{name:'Klassyfic Studio',version:'1.0.0'}});
+ if(!initialized?.protocolVersion)throw new Error('MCP initialization did not return a protocol version.');
+ await mcpRequest('notifications/initialized',undefined,true);
+}
+async function callStudioTool(name,args){
+ await ensureMcpSession();
+ const listed=await mcpRequest('tools/list',{});
+ const tool=(listed?.tools||[]).find(item=>item.name===name);
+ if(!tool)throw new Error('Required video workflow tool is not available: '+name);
+ const result=await mcpRequest('tools/call',{name,arguments:args});
+ if(result?.isError)throw new Error((result.content||[]).map(item=>item.text||'').join('\n')||'Video workflow operation failed.');
+ const textContent=(result?.content||[]).find(item=>item.type==='text')?.text;
+ if(!textContent)throw new Error('Video workflow returned no job details.');
+ try{return JSON.parse(textContent);}catch{throw new Error('Video workflow returned invalid job details.');}
+}
 const form=document.getElementById('brief-form');
+const jobControls=document.getElementById('job-controls');
+const jobStatus=document.getElementById('job-status');
+const createJobButton=document.getElementById('create-job');
+const refreshJobButton=document.getElementById('refresh-job');
+createJobButton.addEventListener('click',async()=>{
+ if(!studioAccessToken){jobStatus.textContent='Connect Google / YouTube before creating a job.';return;}
+ const topic=document.getElementById('topic').value.trim();
+ if(topic.length<3||topic.length>500){jobStatus.textContent='Story must be between 3 and 500 characters to create a job.';return;}
+ createJobButton.disabled=true;jobStatus.textContent='Creating your private workflow record…';
+ try{
+  const duration=document.getElementById('duration').value;
+  const durationMinutes=({'15 seconds':0.25,'30 seconds':0.5,'1 minute':1,'3 minutes':3})[duration];
+  const title=topic.replace(/\s+/g,' ').slice(0,100);
+  const created=await callStudioTool('create_video_job',{
+   topic,title,language:document.getElementById('language').value,
+   durationMinutes,audience:'General audience',aspectRatio:document.getElementById('ratio').value,
+   tone:form.elements.style.value+' animation'
+  });
+  if(!created.jobId)throw new Error('Job creation returned no job ID.');
+  activeJobId=created.jobId;
+  jobStatus.textContent='Private job created · '+created.jobId+'\nStage: '+created.stage+' · Status: '+created.status+'\nNo AI, TTS, image, video, or rendering provider was called.';
+  refreshJobButton.style.display='block';
+ }catch(error){jobStatus.textContent=error instanceof Error?error.message:'Could not create the video job.';}
+ finally{createJobButton.disabled=false;}
+});
+refreshJobButton.addEventListener('click',async()=>{
+ if(!activeJobId)return;
+ refreshJobButton.disabled=true;jobStatus.textContent='Checking job status…';
+ try{
+  const status=await callStudioTool('get_video_job_status',{jobId:activeJobId});
+  jobStatus.textContent='Private job · '+status.jobId+'\nStage: '+status.stage+' · Status: '+status.status+'\nNo media has been generated yet.';
+ }catch(error){jobStatus.textContent=error instanceof Error?error.message:'Could not refresh job status.';}
+ finally{refreshJobButton.disabled=false;}
+});
 form.addEventListener('submit',event=>{
  event.preventDefault();
  const topic=document.getElementById('topic').value.trim();
