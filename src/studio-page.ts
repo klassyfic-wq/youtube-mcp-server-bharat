@@ -14,7 +14,7 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 </style>
 </head>
 <body><main class="wrap">
-<header class="top"><div class="brand"><div class="mark">K</div><span>Klassyfic Studio</span></div><div class="status">Studio preview · Not deployed</div></header>
+<header class="top"><div class="brand"><div class="mark">K</div><span>Klassyfic Studio</span></div><div class="status">Studio beta · Private preview</div></header>
 <h1>Turn your story into an animation.</h1>
 <p class="intro">Describe an idea, choose your visual style, and shape the video brief. Connect your Google account, approve provider charges, and generate a private animated preview.</p>
 <section class="panel" style="margin-bottom:20px"><h2>Connect your YouTube account</h2><p class="hint" id="auth-status" role="status">Not connected. Sign in securely with Google to continue.</p><button class="primary" id="connect-google" type="button">Connect Google / YouTube</button><p class="hint">OAuth 2.1 Authorization Code + PKCE. The access token stays in page memory and is not saved to browser storage. Reloading this page requires reconnecting.</p></section>
@@ -28,10 +28,10 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 <label class="choice"><input type="radio" name="style" value="Storybook"><span>Storybook</span></label>
 </div></div>
 <div class="two">
-<div class="field"><label for="language">Language</label><select id="language"><option value="Marathi">मराठी</option><option value="Hindi">हिन्दी</option><option value="English">English</option></select></div>
+<div class="field"><label for="language">Language</label><select id="language"><option value="Marathi">मराठी</option><option value="Hindi" disabled>हिन्दी · voice setup pending</option><option value="English" disabled>English · voice setup pending</option></select></div>
 <div class="field"><label for="duration">Duration</label><select id="duration"><option value="15 seconds">15 seconds</option><option value="30 seconds">30 seconds</option><option value="1 minute">1 minute</option><option value="3 minutes">3 minutes</option></select></div>
 <div class="field"><label for="ratio">Video format</label><select id="ratio"><option value="16:9">YouTube · 16:9</option><option value="9:16">Reels / Shorts · 9:16</option><option value="1:1">Square · 1:1</option></select></div>
-<div class="field"><label for="voice">Narration voice</label><select id="voice"><option value="Male">Male</option><option value="Female">Female</option><option value="No narration">No narration</option></select></div>
+<div class="field"><label for="voice">Narration voice</label><select id="voice"><option value="configured">Configured Marathi voice</option></select></div>
 </div>
 <div class="field"><label for="character">Main character (optional)</label><input id="character" maxlength="100" placeholder="उदा. बाल हनुमान"></div>
 <button class="primary" type="submit">Preview video brief</button>
@@ -44,9 +44,9 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 <button class="primary" id="create-job" type="button">Generate private animated video</button>
 <p class="hint" id="job-status" role="status" aria-live="polite">Preview your brief first. Provider generation starts only after explicit approval above.</p>
 <button class="primary" id="refresh-job" type="button" style="display:none">Refresh render status</button>
-<video id="video-preview" controls playsinline style="display:none;width:100%;margin-top:14px;border-radius:12px;background:#000"></video>
+<video id="video-preview" controls playsinline style="display:none;width:100%;margin-top:14px;border-radius:12px;background:#000"></video><a id="download-preview" href="#" download style="display:none;color:#ffd39a;margin-top:10px">Download private MP4</a>
 </div>
-<div class="steps"><div class="step"><span class="num">1</span><span>Review your story and creative settings.</span></div><div class="step"><span class="num">2</span><span>Next: connect this screen to your secure Klassyfic account and existing video workflow.</span></div><div class="step"><span class="num">3</span><span>Then: show render progress, private preview, and MP4 download.</span></div></div>
+<div class="steps"><div class="step"><span class="num">1</span><span>Review your story and creative settings.</span></div><div class="step"><span class="num">2</span><span>Generate a private three-scene animation with the configured voice and AI motion.</span></div><div class="step"><span class="num">3</span><span>Refresh render status, watch the private MP4, and download it for review.</span></div></div>
 <div class="notice">No public YouTube publishing. Any future upload must remain private unless you explicitly approve otherwise.</div>
 </aside>
 </div><div class="foot">Klassyfic Studio · Early interface preview</div>
@@ -162,7 +162,7 @@ createJobButton.addEventListener('click',async()=>{
   const created=await callStudioTool('create_topic_video_private_preview',{
    topic,title,language,durationMinutes,audience:'General audience',
    aspectRatio:document.getElementById('ratio').value,
-   tone:form.elements.style.value+' animation',
+   tone:form.elements.style.value+' animation. Main character: '+(document.getElementById('character').value.trim()||'create an original child-friendly character')+'. Keep the same character design across all scenes.',
    confirmConfiguredProviderCharges:'I_APPROVE_CONFIGURED_IMAGE_TTS_AND_AI_MOTION_CHARGES'
   });
   if(!created.jobId)throw new Error('Animation workflow returned no job ID.');
@@ -182,7 +182,7 @@ refreshJobButton.addEventListener('click',async()=>{
    const link=await callStudioTool('create_video_preview_link',{jobId:activeJobId});
    const video=document.getElementById('video-preview');
    if(typeof link.url!=='string')throw new Error('Preview link was not returned.');
-   video.src=link.url;video.style.display='block';
+   video.src=link.url;video.style.display='block';\n   const download=document.getElementById('download-preview');download.href=link.url;download.style.display='inline-block';
    jobStatus.textContent+='\nPrivate MP4 preview is ready. No YouTube upload or publishing occurred.';
   }
  }catch(error){jobStatus.textContent=error instanceof Error?error.message:'Could not refresh render status.';}
