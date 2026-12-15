@@ -118,7 +118,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
       topic: z.string().trim().min(3).max(500),
       title: z.string().trim().min(1).max(100),
       language: z.string().trim().min(2).max(40),
-      durationMinutes: z.number().min(0.5).max(10),
+      durationMinutes: z.number().min(0.25).max(10),
       audience: z.string().trim().min(2).max(200),
       aspectRatio: z.enum(["16:9", "9:16", "1:1"]).default("16:9"),
       tone: z.string().trim().min(2).max(100).default("clear and engaging"),
