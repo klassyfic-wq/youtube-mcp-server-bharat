@@ -182,7 +182,8 @@ refreshJobButton.addEventListener('click',async()=>{
    const link=await callStudioTool('create_video_preview_link',{jobId:activeJobId});
    const video=document.getElementById('video-preview');
    if(typeof link.url!=='string')throw new Error('Preview link was not returned.');
-   video.src=link.url;video.style.display='block';\n   const download=document.getElementById('download-preview');download.href=link.url;download.style.display='inline-block';
+   video.src=link.url;video.style.display='block';
+   const download=document.getElementById('download-preview');download.href=link.url;download.style.display='inline-block';
    jobStatus.textContent+='\nPrivate MP4 preview is ready. No YouTube upload or publishing occurred.';
   }
  }catch(error){jobStatus.textContent=error instanceof Error?error.message:'Could not refresh render status.';}
