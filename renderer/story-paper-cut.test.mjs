@@ -2,19 +2,30 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildStoryPaperCutFrames, renderStoryPaperCutFrame } from "./story-paper-cut.mjs";
 
-test("story Paper Cut generator renders reusable character art at HD dimensions", () => {
+test("story Paper Cut generator renders a layered illustrated character scene at HD dimensions", () => {
   const svg = renderStoryPaperCutFrame({ title: "The Little Explorer", characterName: "Mira" });
   assert.match(svg, /width="1920" height="1080"/);
-  assert.match(svg, /aria-label="Paper Cut character Mira"/);
-  assert.match(svg, /filter id="shadow"/);
-  assert.match(svg, /<linearGradient id="shirt"/);
+  assert.match(svg, /aria-label="Animated paper cut story with Mira"/);
+  assert.match(svg, /id="paperShadow"/);
+  assert.match(svg, /id="foxBody"/);
+  assert.match(svg, /id="sky"/);
+  assert.match(svg, /fluffy fox tail/);
+  assert.match(svg, /foreground flowers sway with wind/);
+  assert.match(svg, /#f18fb2/);
 });
 
-test("story Paper Cut actions produce real frame-to-frame movement", () => {
-  const first = renderStoryPaperCutFrame({ action: "walk", timeSeconds: 0 });
-  const next = renderStoryPaperCutFrame({ action: "walk", timeSeconds: 0.2 });
+test("idle scenes animate environmental elements and character breathing", () => {
+  const first = renderStoryPaperCutFrame({ action: "idle", timeSeconds: 0 });
+  const next = renderStoryPaperCutFrame({ action: "idle", timeSeconds: 0.4 });
   assert.notEqual(first, next);
+  assert.match(first, /translate\(/);
   assert.match(first, /rotate\(/);
+});
+
+test("walk, wave, talk and jump actions produce distinct articulated poses", () => {
+  const poses = ["walk", "wave", "talk", "jump"].map(action => renderStoryPaperCutFrame({ action, timeSeconds: 0.2 }));
+  assert.equal(new Set(poses).size, poses.length);
+  assert.match(poses[0], /rotate\(/);
 });
 
 test("story Paper Cut title and character labels are XML escaped", () => {
