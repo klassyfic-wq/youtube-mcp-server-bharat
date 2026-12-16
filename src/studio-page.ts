@@ -31,7 +31,7 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 <div class="field"><label for="ratio">Video format</label><select id="ratio"><option value="16:9">YouTube · 16:9</option><option value="9:16">Reels / Shorts · 9:16</option><option value="1:1">Square · 1:1</option></select></div>
 <div class="field"><label for="voice">Audio</label><select id="voice"><option value="instrumental">Local instrumental audio · free</option></select></div>
 </div>
-<div class="field"><label for="character">Character description (optional)</label><input id="character" maxlength="500" placeholder="उदा. लाल कपडे, काळे केस, मोठे डोळे असलेली लहान मुलगी"></div><div class="field"><label for="reference-image">Reference image (optional)</label><input id="reference-image" type="file" accept="image/png,image/jpeg,image/webp"><p class="hint">PNG, JPEG or WebP · maximum 5 MiB. Used as visual guidance by the configured free vision model.</p></div>
+<div class="field"><label for="creative-instructions">Additional creative instructions (optional)</label><textarea id="creative-instructions" maxlength="5000" placeholder="उदा. warm lighting, close-up expressions, slow camera movement, character consistency..."></textarea></div><div class="field"><label for="character">Character description (optional)</label><input id="character" maxlength="500" placeholder="उदा. लाल कपडे, काळे केस, मोठे डोळे असलेली लहान मुलगी"></div><div class="field"><label for="reference-image">Reference image (optional)</label><input id="reference-image" type="file" accept="image/png,image/jpeg,image/webp"><p class="hint">PNG, JPEG or WebP · maximum 5 MiB. The image is sent to your configured AI endpoint for visual analysis and stored privately with this job.</p></div>
 <button class="primary" type="submit">Preview video brief</button>
 </form>
 <div class="notice">Storyboard and character planning use the configured free AI model. Character frames and captions are rendered locally with instrumental audio. Spoken narration is not generated in this provider-free path. Paid fallback, paid image/video generation and TTS are blocked.</div>
@@ -159,7 +159,7 @@ createJobButton.addEventListener('click',async()=>{
   const title=script.split(/[.!?\n]/)[0].replace(/\s+/g,' ').slice(0,100)||'Klassyfic Story';
   const referenceImageDataUrl=referenceFile?await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Could not read reference image.'));reader.readAsDataURL(referenceFile);}):undefined;
   const created=await callStudioTool('create_topic_video_private_preview',{
-   topic,script,title,referenceImageDataUrl,research:true,language,durationMinutes,audience:'General audience',
+   topic,script,creativeInstructions:document.getElementById('creative-instructions').value.trim(),title,referenceImageDataUrl,research:true,language,durationMinutes,audience:'General audience',
    aspectRatio:document.getElementById('ratio').value,
    tone:form.elements.style.value+' animation. Keep the same character design across all scenes.',
    characterName:document.getElementById('character').value.trim()||'Create a character that fits the supplied script and reference.',
