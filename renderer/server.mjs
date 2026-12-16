@@ -409,7 +409,7 @@ async function render(jobId, manifest, edits = {}) {
 // Existing provider-mode overlay font: drawtext=fontfile=/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf.
       // AI motion is opt-in per manifest and runtime; strict mode requires every scene, with a configurable scene cap.
       // All narration remains the authoritative audio track; generated video audio is discarded.
-      const canGenerateAiMotion = !programmaticMode && !paperCutMode && !hasFlowAsset && motionPolicy.enabled && index < motionPolicy.maxScenes;
+      const canGenerateAiMotion = !programmaticMode && !paperCutMode && !genericCharacterMode && !hasFlowAsset && motionPolicy.enabled && index < motionPolicy.maxScenes;
       if (canGenerateAiMotion) {
         const imageBytes = await readFile(image);
         const isPng = imageBytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
