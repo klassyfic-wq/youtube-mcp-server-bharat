@@ -459,7 +459,8 @@ async function render(jobId, manifest, edits = {}) {
           height: 1080,
           action: track.characterAction || "idle",
           expression: track.characterExpression || "happy",
-          title: track.onScreenText || track.characterSpec.name
+          title: track.onScreenText || track.characterSpec.name,
+          backgroundSpec: track.backgroundSpec
         });
         const frameDir = path.join(work, `generic-character-${index}`);
         await mkdir(frameDir, { recursive: true });
