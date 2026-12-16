@@ -97,3 +97,26 @@ The portal is the product surface and the source of truth for the project, scrip
 - The MP4 is validated for dimensions, duration, video stream, and selected audio behavior.
 - No paid Vertex image, AI motion/video, or TTS endpoint is called in the default provider-free render flow.
 - Preview remains private and no YouTube upload occurs unless the user explicitly chooses it.
+
+## Implementation added in this branch
+
+- Studio form now accepts a full script/instruction (up to 20,000 characters), an optional PNG/JPEG/WebP reference image (5 MiB), and a character description.
+- The topic-video orchestrator can search Wikipedia for a small set of public source snippets, then call the configured free-only OpenAI-compatible multimodal model to produce a structured character specification and scene plan.
+- User-supplied script text is checked against the concatenated scene narration. If the planner changes or omits words, the job is rejected rather than silently replacing the script.
+- Reference images are sent to the configured free vision-capable model and retained in the authenticated user's KV namespace with the job's 30-day TTL.
+- Paid fallback is explicitly disabled for this Studio planning call, regardless of whether paid credentials/fallback settings exist. Image generation, AI motion, and TTS are not invoked by this render path.
+- Renderer now accepts `renderMode: "generic_character"`, validates the character specification, and renders 24-fps vector frames with action/expression animation and local instrumental audio.
+- Added unit tests for generic character schema/rendering, multimodal free-only provider calls, and script/reference-image orchestration.
+
+## Explicit remaining product gaps
+
+This branch is a substantial first integration, not a claim that a complete Claude-equivalent assistant is already production-ready:
+
+- The free AI model endpoint must be configured in Cloudflare Worker secrets/vars. It must support JSON chat completions; reference-image mode additionally requires vision/multimodal support. If unavailable, Studio fails closed and does not use paid fallback.
+- Research currently uses Wikipedia search only. It is not broad Internet research, and source material must still be reviewed.
+- The procedural character rig currently supports one primary character per scene and a limited set of stylized 2D traits. It does not yet reconstruct arbitrary image anatomy, detailed costumes, or multiple interacting characters.
+- Reference images guide the free vision model's structured description; they are not converted pixel-perfectly into layered skeletal rigs.
+- Spoken narration is not included. The default output has subtitles/captions and local instrumental audio only; paid TTS remains intentionally unused.
+- Scene transitions currently use hard cuts in the generic character manifest.
+- The portal still needs a persistent multi-turn project chat, saved character library, scene-by-scene visual editor, and natural-language revision workflow to match the full conversational product vision.
+- Production acceptance still requires CI, a deployed free vision model configuration, one private end-to-end render, and visual inspection of the actual MP4 before any production-readiness claim.
