@@ -51,3 +51,21 @@ A manifest may set `renderMode: "programmatic"` and provide each scene with a `v
 
 ## Paper-cut character animation (provider-free)
 A manifest may set `renderMode: "paper_cut"` and provide sequential `voiceoverTracks` with `narrationText`, optional allowlisted `audioUrl`, optional `onScreenText`, and optional `paperCutAction` (`idle`, `wave`, `talk`, `walk`, `jump`) / `paperCutExpression` (`happy`, `surprised`, `thinking`, `sad`, `angry`). The renderer creates 24-fps 1080p SVG character frames, rasterizes them with `rsvg-convert`, and encodes H.264 MP4 at CRF 18. Each scene is limited to 30 seconds. If an audio URL is supplied it is mixed with locally synthesized quiet music; otherwise a local instrumental bed is generated. This mode does not call Vertex AI, Cloud TTS, or image-to-video providers. It is the first integrated procedural character rig, not yet a polished illustrated production character; visual review and further rig refinement are still required.
+
+## Generic character animation mode (provider-free media rendering)
+
+A manifest may set `renderMode: "generic_character"` and provide sequential `voiceoverTracks` with:
+- `narrationText` and optional `onScreenText`
+- a validated, data-driven `characterSpec` (name, archetype, palette, appearance, proportions, and optional source provenance)
+- optional `characterAction`: `idle`, `wave`, `talk`, `walk`, `run`, `jump`, `dance`, or `point`
+- optional `characterExpression`: `happy`, `sad`, `surprised`, `angry`, `thinking`, or `neutral`
+
+The renderer creates 24-fps SVG character frames, rasterizes them with `rsvg-convert`, and encodes HD H.264 MP4 with FFmpeg. When no audio URL is supplied it creates a local instrumental bed. This path does not call Vertex image generation, paid image/video generation, Cloud TTS, or AI motion services.
+
+The `characterSpec` is intentionally independent of any named character. A free-only multimodal planning model can produce it from a text description and an optional reference image; the renderer validates and animates the resulting structured rig. The built-in deterministic description helper is only a basic fallback/prototype: it selects a limited set of archetypes and appearance traits. It is not a general-purpose image-to-rig reconstruction system and does not guarantee a faithful reconstruction of arbitrary images. The current rig is a stylized 2D starter, not photorealistic animation.
+
+## Portal AI configuration and limitations
+
+The Studio orchestration flow requires `AI_FREE_API_URL`, `AI_FREE_API_KEY`, and `AI_FREE_MODEL` to point to an OpenAI-compatible chat-completions endpoint whose selected model supports JSON output. If a reference image is uploaded, that model must also support OpenAI-compatible `image_url` multimodal input. The Studio call explicitly disables paid fallback even if paid credentials are configured. If the free model is missing or fails, the job fails closed and no paid model is called.
+
+The current research adapter performs a small public Wikipedia search and returns source URLs/snippets for context. It is a starting point, not comprehensive web research or a guarantee of factual correctness. Spoken narration is not generated in this provider-free path: the MP4 uses local instrumental audio and script captions. Do not imply that a narrated voice track exists unless a separately approved speech engine is integrated.
