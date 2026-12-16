@@ -395,7 +395,7 @@ async function render(jobId, manifest, edits = {}) {
       }
       const audioDuration = await probeDuration(audio);
       const durationForScene = Number(Math.max(track.durationSeconds, audioDuration).toFixed(3));
-      if ((paperCutMode || genericCharacterMode) && durationForScene > 30) throw new Error("Paper-cut scene audio must be 30 seconds or shorter.");
+      if ((paperCutMode || genericCharacterMode) && durationForScene > 30) throw new Error("Procedural character scene audio must be 30 seconds or shorter.");
       actualDurations.push(durationForScene);
       // Narration subtitles are burned in once after scene joining. Keep per-scene text opt-in to avoid duplicate Marathi captions by default.
       const overlay = manifest.renderSceneOverlays === true && typeof track.onScreenText === "string" ? track.onScreenText.trim().slice(0, 200) : "";
@@ -520,7 +520,7 @@ async function render(jobId, manifest, edits = {}) {
           durationMs: Date.now() - conversionStartedAt
         }));
         const framePattern = path.join(frameDir, "frame-%05d.png");
-        await run("ffmpeg", buildPaperCutVideoArgs({ width, height, durationSeconds: durationForScene, framePattern, audioPath: audio, outputPath: clip }));
+        await run("ffmpeg", buildFrameSequenceVideoArgs({ width, height, durationSeconds: durationForScene, framePattern, audioPath: audio, outputPath: clip, fps: 24 }));
       } else if (programmaticMode) {
         const titleFile = path.join(work, `scene-${index}.title.txt`);
         await writeFile(titleFile, track.onScreenText || track.narrationText, "utf8");
