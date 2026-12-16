@@ -1,0 +1,57 @@
+const ACTIONS = new Set(["idle","wave","talk","walk","run","jump","dance","point"]);
+const EXPRESSIONS = new Set(["happy","sad","surprised","angry","thinking","neutral"]);
+const clamp = (n,a,b) => Math.min(b,Math.max(a,n));
+const esc = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]));
+const hash = s => { let h=2166136261; for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);} return h>>>0; };
+const validColor = (v,f) => typeof v==="string" && /^#[0-9a-f]{6}$/i.test(v) ? v : f;
+export function validateCharacterSpec(input) {
+  if(!input || typeof input!=="object" || Array.isArray(input)) throw new TypeError("Character specification must be an object.");
+  const name=typeof input.name==="string"?input.name.trim():"";
+  if(!name || name.length>80) throw new Error("Character name must contain 1 to 80 characters.");
+  const p=input.palette||{}, a=input.appearance||{}, r=input.proportions||{};
+  const archetype=["human","animal","robot","fantasy"].includes(input.archetype)?input.archetype:"human";
+  return {schemaVersion:1,id:typeof input.id==="string" && /^[a-z0-9_-]{1,64}$/i.test(input.id)?input.id:"character-"+hash(name).toString(16),name,archetype,
+    palette:{body:validColor(p.body,"#d9a06c"),hair:validColor(p.hair,"#342b2a"),clothing:validColor(p.clothing,"#4e79a7"),accent:validColor(p.accent,"#f0c45b"),outline:validColor(p.outline,"#382d2a"),background:validColor(p.background,"#8fc9e8")},
+    appearance:{headShape:["round","oval","square"].includes(a.headShape)?a.headShape:"round",hairStyle:["short","long","spiky","none"].includes(a.hairStyle)?a.hairStyle:"short",hasTail:a.hasTail===true||archetype==="animal",hasEars:a.hasEars!==false,accessory:typeof a.accessory==="string"?a.accessory.slice(0,40):""},
+    proportions:{headScale:clamp(Number.isFinite(r.headScale)?r.headScale:1,.65,1.5),limbScale:clamp(Number.isFinite(r.limbScale)?r.limbScale:1,.65,1.4)},
+    source:{kind:["text","reference_image","research","mixed"].includes(input.source?.kind)?input.source.kind:"text",referenceId:typeof input.source?.referenceId==="string"?input.source.referenceId.slice(0,100):undefined,notes:typeof input.source?.notes==="string"?input.source.notes.slice(0,1000):undefined}};
+}
+/** Provider-free starter; a research/vision/LLM planner can produce the same versioned schema. */
+export function createCharacterSpecFromDescription(description, options={}) {
+  if(typeof description!=="string" || description.trim().length<2 || description.length>2000) throw new Error("Character description must contain 2 to 2000 characters.");
+  const text=description.trim(), low=text.toLowerCase(), seed=hash(text);
+  const archetype=/\b(robot|android|droid|machine)\b/.test(low)?"robot":/\b(dragon|fairy|wizard|monster|alien|mythic|fantasy)\b/.test(low)?"fantasy":/\b(fox|dog|cat|rabbit|lion|tiger|bird|elephant|monkey|bear|horse)\b/.test(low)?"animal":"human";
+  const colors=["#e6a06b","#c77b55","#8b6fbd","#5c9db7","#d49b35","#6eaa79","#d8798c"], clothes=["#d85b48","#3d6fa5","#4f936c","#8058a5","#d49b35","#34465f"];
+  return validateCharacterSpec({name:options.name||text.split(/[,.!?\n]/)[0].slice(0,80)||"New Character",archetype,style:options.style||"2D illustrated",
+    palette:{body:colors[seed%colors.length],hair:["#2c2530","#513b2d","#a45c2c","#d9b35e"][seed%4],clothing:clothes[(seed>>>4)%clothes.length],accent:colors[(seed>>>8)%colors.length]},
+    appearance:{headShape:archetype==="robot"?"square":"round",hairStyle:/long hair|braid|ponytail/.test(low)?"long":/spiky/.test(low)?"spiky":/bald|robot/.test(low)?"none":"short",hasTail:archetype==="animal"||/\btail\b/.test(low),hasEars:archetype!=="robot",accessory:/glasses/.test(low)?"glasses":/crown/.test(low)?"crown":""},
+    source:{kind:"text",notes:text}});
+}
+function pose(action,t) {
+ const p=t*Math.PI*2,w=Math.sin(p*2);
+ return {bob:action==="jump"?-Math.abs(Math.sin(p*1.5))*85:(action==="walk"||action==="run")?-Math.abs(w)*20:Math.sin(p)*5,
+  la:action==="wave"?-75+Math.sin(p*2)*28:action==="talk"?-20+Math.sin(p*4)*8:action==="point"?-65:(action==="walk"||action==="run")?w*28:action==="dance"?Math.sin(p*2)*55:-8,
+  ra:(action==="walk"||action==="run")?-w*28:action==="jump"?-65:action==="dance"?-Math.sin(p*2)*55:18,
+  ll:(action==="walk"||action==="run")?-w*28:action==="jump"?-18:0,rl:(action==="walk"||action==="run")?w*28:action==="jump"?18:0,
+  tail:Math.sin(p*1.2)*18,blink:Math.pow(Math.max(0,Math.sin(p*.5)),22),mouth:action==="talk"?8+Math.abs(Math.sin(p*4))*16:6};
+}
+export function renderGenericCharacterFrame(o={}) {
+ const s=validateCharacterSpec(o.character), w=Number.isFinite(o.width)?o.width:1920,h=Number.isFinite(o.height)?o.height:1080;
+ if(!Number.isInteger(w)||!Number.isInteger(h)||w<320||h<180||w>3840||h>2160) throw new Error("Character frame dimensions must be integers within 320x180 and 3840x2160.");
+ const action=ACTIONS.has(o.action)?o.action:"idle", expression=EXPRESSIONS.has(o.expression)?o.expression:"happy";
+ const q=pose(action,clamp(Number.isFinite(o.timeSeconds)?o.timeSeconds:0,0,3600)),c=s.palette,a=s.appearance,r=s.proportions;
+ const hair=a.hairStyle==="none"?"":a.hairStyle==="long"?'<path d="M-100 -165 Q-145 -80 -125 95 L-75 120 L-78 -65 M100 -165 Q145 -80 125 95 L75 120 L78 -65"':a.hairStyle==="spiky"?'<path d="M-105 -120 L-125 -205 L-58 -165 L-22 -225 L12 -165 L80 -208 L72 -135 Q0 -180 -105 -120Z"':'<path d="M-105 -125 Q-110 -215 0 -215 Q110 -215 105 -125 Q45 -175 0 -165 Q-50 -175 -105 -125Z">';
+ const ears=a.hasEars?'<path d="M-82 -155 Q-145 -245 -158 -150 Q-150 -95 -90 -95Z M82 -155 Q145 -245 158 -150 Q150 -95 90 -95Z" fill="'+c.body+'" stroke="'+c.outline+'" stroke-width="9"/>':"";
+ const tail=a.hasTail?'<path d="M130 125 Q245 65 205 -15 Q180 -55 155 -10 Q190 35 125 65" transform="rotate('+q.tail+' 140 70)" fill="none" stroke="'+c.body+'" stroke-width="38" stroke-linecap="round"/>':"";
+ const mouth=expression==="surprised"?'<ellipse cx="0" cy="0" rx="15" ry="22" fill="#5b2424"/>':expression==="sad"?'<path d="M-24 10 Q0 -12 24 10" fill="none" stroke="#5b2424" stroke-width="8"/>':'<ellipse cx="0" cy="0" rx="20" ry="'+(action==="talk"?q.mouth:expression==="happy"?12:5)+'" fill="#5b2424"/>';
+ const accessory=a.accessory==="glasses"?'<g fill="none" stroke="#292d35" stroke-width="8"><circle cx="-48" cy="-115" r="35"/><circle cx="48" cy="-115" r="35"/><path d="M-13 -115 H13"/></g>':a.accessory==="crown"?'<path d="M-70 -195 L-55 -245 L-15 -210 L0 -255 L20 -210 L58 -245 L70 -195Z" fill="#f5c84d" stroke="#8b6225" stroke-width="8"/>':"";
+ const robot=s.archetype==="robot"?'<rect x="-58" y="-35" width="116" height="55" rx="12" fill="#6e8797"/><circle cx="-25" cy="-8" r="8" fill="#8cf0ff"/><circle cx="25" cy="-8" r="8" fill="#8cf0ff"/>':"";
+ const leg=(x,rot,dir)=>'<g transform="translate('+x+' 285) rotate('+rot+')"><path d="M0 0 L'+(12*dir)+' 140 L'+(55*dir)+' 155" stroke="'+c.body+'" stroke-width="'+(44*r.limbScale)+'" fill="none" stroke-linecap="round"/><ellipse cx="'+(60*dir)+'" cy="158" rx="42" ry="20" fill="'+c.clothing+'"/></g>';
+ return '<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 1920 1080" role="img" aria-label="Animated character '+esc(s.name)+'"><defs><filter id="shadow"><feGaussianBlur in="SourceAlpha" stdDeviation="8"/><feOffset dx="5" dy="10"/><feComponentTransfer><feFuncA type="linear" slope=".25"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><rect width="1920" height="1080" fill="'+c.background+'"/><circle cx="1530" cy="205" r="110" fill="#fff1b4"/><path d="M0 760 Q350 630 690 760 T1380 750 T1920 735 V1080 H0Z" fill="#78b96c"/><g transform="translate(960 '+(570+q.bob)+')" filter="url(#shadow)">'+tail+leg(-54,q.ll,-1)+leg(54,q.rl,1)+'<path d="M-120 10 Q-155 110 -110 290 Q0 340 110 290 Q155 110 120 10Z" fill="'+c.clothing+'" stroke="'+c.outline+'" stroke-width="10"/><g transform="translate(-115 55) rotate('+q.la+')"><path d="M0 0 Q-55 45 -75 130" stroke="'+c.body+'" stroke-width="42" stroke-linecap="round" fill="none"/><circle cx="-75" cy="135" r="27" fill="'+c.body+'"/></g><g transform="translate(115 55) rotate('+q.ra+')"><path d="M0 0 Q55 45 75 130" stroke="'+c.body+'" stroke-width="42" stroke-linecap="round" fill="none"/><circle cx="75" cy="135" r="27" fill="'+c.body+'"/></g><ellipse cx="0" cy="-100" rx="'+(108*r.headScale)+'" ry="'+(a.headShape==="oval"?135:a.headShape==="square"?105:116)*r.headScale+'" fill="'+c.body+'" stroke="'+c.outline+'" stroke-width="10"/>'+ears+(hair?hair.replace("<path","<path fill=\""+c.hair+"\" stroke=\""+c.outline+"\" stroke-width=\"9\""):"")+'<ellipse cx="-43" cy="-105" rx="22" ry="'+Math.max(3,28*(1-q.blink*.95))+'" fill="#fff"/><ellipse cx="43" cy="-105" rx="22" ry="'+Math.max(3,28*(1-q.blink*.95))+'" fill="#fff"/><circle cx="-43" cy="-103" r="11" fill="#292525"/><circle cx="43" cy="-103" r="11" fill="#292525"/>'+robot+'<g transform="translate(0 -35)">'+mouth+'</g>'+accessory+'<path d="M-35 -5 Q0 15 35 -5" fill="none" stroke="'+c.accent+'" stroke-width="8"/></g><text x="960" y="90" text-anchor="middle" font-family="sans-serif" font-size="38" font-weight="700" fill="#fff">'+esc(o.title||s.name)+'</text></svg>';
+}
+export function buildGenericCharacterFrames({character,durationSeconds,fps=24,width=1920,height=1080,action="idle",expression="happy",title}={}) {
+ if(!Number.isFinite(durationSeconds)||durationSeconds<=0||durationSeconds>30) throw new Error("Generic character scene duration must be greater than 0 and no more than 30 seconds.");
+ if(!Number.isInteger(fps)||fps<1||fps>30) throw new Error("Generic character frame rate must be between 1 and 30 fps.");
+ const spec=validateCharacterSpec(character);
+ return Array.from({length:Math.ceil(durationSeconds*fps)},(_,i)=>renderGenericCharacterFrame({character:spec,width,height,timeSeconds:i/fps,action,expression,title}));
+}
