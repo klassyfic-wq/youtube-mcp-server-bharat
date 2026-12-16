@@ -25,6 +25,6 @@ test("Shorts request builder retains the legacy default subtitle when none is sp
     const result = spawnSync("python3", [".github/scripts/build-shorts-request.py", output, "https://media.example/render.mp4", "12"], { encoding: "utf8" });
     assert.equal(result.status, 0, result.stderr);
     const payload = JSON.parse(readFileSync(output, "utf8"));
-    assert.match(payload.subtitlesSrt, /નમસ્કાર/);
+    assert.match(payload.subtitlesSrt, /नमस्कार/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
