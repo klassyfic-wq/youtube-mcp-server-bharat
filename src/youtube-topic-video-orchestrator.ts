@@ -154,6 +154,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
     inputSchema: {
       topic: z.string().trim().min(3).max(500).optional(),
       script: z.string().trim().min(20).max(20000).optional(),
+      creativeInstructions: z.string().trim().max(5000).optional(),
       referenceImageDataUrl: z.string().max(7_000_000).regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/).optional(),
       research: z.boolean().default(true),
       title: z.string().trim().min(1).max(100),
@@ -192,6 +193,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
         topic, title, language, targetSeconds, audience: input.audience, tone: input.tone,
         userScript: scriptText || null,
         characterDirection: input.characterName,
+        additionalCreativeInstructions: input.creativeInstructions ?? "",
         research: research.context,
         requirements: [
           "Return one reusable character specification and a sequential multi-scene storyboard.",
