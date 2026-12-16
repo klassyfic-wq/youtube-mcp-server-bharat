@@ -100,7 +100,7 @@ The portal is the product surface and the source of truth for the project, scrip
 
 ## Implementation added in this branch
 
-- Studio form now accepts a full script/instruction (up to 20,000 characters), an optional PNG/JPEG/WebP reference image (5 MiB), and a character description.
+- Studio form now accepts a full script/instruction (up to 20,000 characters), additional natural-language creative directions, an optional PNG/JPEG/WebP reference image (5 MiB), and a character description.
 - The topic-video orchestrator can search Wikipedia for a small set of public source snippets, then call the configured free-only OpenAI-compatible multimodal model to produce a structured character specification and scene plan.
 - User-supplied script text is checked against the concatenated scene narration. If the planner changes or omits words, the job is rejected rather than silently replacing the script.
 - Reference images are sent to the configured free vision-capable model and retained in the authenticated user's KV namespace with the job's 30-day TTL.
