@@ -156,7 +156,7 @@ test("free-only multimodal requests never fall back to a configured paid provide
       AI_PAID_MAX_REQUEST_USD: "1",
     }, [
       { role: "system", content: "Return JSON." },
-      { role: "user", content: [{ type: "text", text: "Describe the reference." }, { type: "image_url", image_url: { url: "data:image/png;base64,AAAA", detail: "high" } ] },
+      { role: "user", content: [{ type: "text", text: "Describe the reference." }, { type: "image_url", image_url: { url: "data:image/png;base64,AAAA", detail: "high" } } ] },
     ], { temperature: 0.2, allowPaidFallback: false }), /HTTP 503/);
     assert.deepEqual(calls, ["https://free.example/chat"]);
   } finally { globalThis.fetch = originalFetch; }
