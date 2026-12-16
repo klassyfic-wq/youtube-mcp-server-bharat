@@ -204,7 +204,7 @@ test("authorized Shorts preview sends only reviewed source and returns private p
 });
 
 
-test("renderer tool exposes provider-free Paper-Cut mode without requiring scene images", async () => {
+test("renderer tool exposes generic character mode without requiring scene images", async () => {
   const kv = fakeKv(); seed(kv);
   const server = fakeServer(); registerVideoRendererTools(server, auth, { ...env, OAUTH_KV: kv });
   const originalFetch = globalThis.fetch; let sent;
@@ -217,20 +217,21 @@ test("renderer tool exposes provider-free Paper-Cut mode without requiring scene
   };
   try {
     const queued = parse(await server.handlers.get("render_video_preview")({
-      jobId, renderMode: "paper_cut", paperCutAction: "talk", paperCutExpression: "happy"
+      jobId, renderMode: "generic_character", characterSpec: { name: "Test Character", archetype: "human" }, characterAction: "talk", characterExpression: "happy"
     }));
     assert.equal(queued.status, "queued");
-    assert.equal(sent.manifest.renderMode, "paper_cut");
+    assert.equal(sent.manifest.renderMode, "generic_character");
     assert.equal(sent.manifest.enableAiMotion, false);
     assert.equal(sent.manifest.requireAiMotionForAllScenes, false);
-    assert.equal(sent.manifest.voiceoverTracks[0].paperCutAction, "talk");
-    assert.equal(sent.manifest.voiceoverTracks[0].paperCutExpression, "happy");
+    assert.equal(sent.manifest.voiceoverTracks[0].characterAction, "talk");
+    assert.equal(sent.manifest.voiceoverTracks[0].characterExpression, "happy");
+    assert.equal(sent.manifest.voiceoverTracks[0].characterSpec.name, "Test Character");
     assert.match(sent.manifest.voiceoverTracks[0].audioUrl, /\/media\/audio\//);
     assert.equal(sent.manifest.voiceoverTracks[0].imageUrl, undefined);
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test("Paper-Cut mode supports local music without an existing narration artifact", async () => {
+test("generic character mode supports local music without an existing narration artifact", async () => {
   const kv = fakeKv(); seed(kv);
   const key = `youtube:video-media-manifest:${userId}:${jobId}`;
   const manifest = JSON.parse(kv.values.get(key));
@@ -247,9 +248,9 @@ test("Paper-Cut mode supports local music without an existing narration artifact
     throw new Error("Unexpected renderer path");
   };
   try {
-    const queued = parse(await server.handlers.get("render_video_preview")({ jobId, renderMode: "paper_cut" }));
+    const queued = parse(await server.handlers.get("render_video_preview")({ jobId, renderMode: "generic_character", characterSpec: { name: "Test Character", archetype: "human" } }));
     assert.equal(queued.status, "queued");
-    assert.equal(sent.manifest.renderMode, "paper_cut");
+    assert.equal(sent.manifest.renderMode, "generic_character");
     assert.equal(sent.manifest.enableAiMotion, false);
     assert.equal(sent.manifest.voiceoverTracks[0].audioUrl, undefined);
   } finally { globalThis.fetch = originalFetch; }
