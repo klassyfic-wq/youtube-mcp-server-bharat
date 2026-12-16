@@ -141,9 +141,9 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
     }catch(error){return failure(error);}
   });
   server.registerTool("render_video_preview",{
-    description:"Render a private FFmpeg video preview from stored scene assets. Choose provider-free paper_cut mode to animate the Bal Hanuman character without scene images or paid AI motion; existing voiceover audio is optional and local music is used when absent. Creates a preview only; it does not upload or publish to YouTube.",
-    inputSchema:{jobId:z.string().uuid(),sceneNumber:z.number().int().positive().optional(),renderMode:z.enum(["paper_cut"]).optional().describe("Use the provider-free Paper-Cut Bal Hanuman character renderer instead of scene images."),paperCutAction:z.enum(["idle","wave","talk","walk","jump"]).optional(),paperCutExpression:z.enum(["happy","surprised","thinking","sad","angry"]).optional(),programmaticAudioMode:z.enum(["narration_with_music","music_only"]).optional().describe("Provider-free modes only. narration_with_music mixes an existing scene voiceover with quiet locally generated music; music_only uses local instrumental audio only.")},
-  },async({jobId,sceneNumber,renderMode,paperCutAction,paperCutExpression,programmaticAudioMode})=>{
+    description:"Render a private FFmpeg video preview from stored scene assets or a reusable generic character specification. Generic character mode uses procedural vector animation and local music when no scene audio exists; it never calls paid image, motion, or TTS providers. Creates a preview only; it does not upload or publish to YouTube.",
+    inputSchema:{jobId:z.string().uuid(),sceneNumber:z.number().int().positive().optional(),renderMode:z.enum(["generic_character"]).optional().describe("Use the reusable data-driven procedural character renderer."),characterSpec:z.record(z.string(),z.unknown()).optional(),characterAction:z.enum(["idle","wave","talk","walk","run","jump","dance","point"]).optional(),characterExpression:z.enum(["happy","sad","surprised","angry","thinking","neutral"]).optional(),backgroundSpec:z.object({environment:z.enum(["meadow","forest","city","space","beach","room","mountain"]).optional(),skyColor:z.string().optional(),groundColor:z.string().optional(),accentColor:z.string().optional()}).optional(),programmaticAudioMode:z.enum(["narration_with_music","music_only"]).optional().describe("Provider-free modes only. narration_with_music mixes an existing scene voiceover with quiet locally generated music; music_only uses local instrumental audio only.")},
+  },async({jobId,sceneNumber,renderMode,characterSpec,characterAction,characterExpression,backgroundSpec,programmaticAudioMode})=>{
     try{
       const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");
       const rawJob=await env.OAUTH_KV.get(jobKey(userId,jobId));if(!rawJob)throw new Error("Video job not found or expired.");
@@ -154,21 +154,23 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const base=mediaBase(env);const now=Date.now();const tracks=[];
       const selectedTracks = sceneNumber === undefined ? manifest.voiceoverTracks : manifest.voiceoverTracks.filter((track) => track.sceneNumber === sceneNumber);
       if (!selectedTracks.length) throw new Error(sceneNumber === undefined ? "Media manifest contains no scenes." : `Scene ${sceneNumber} does not exist in the media manifest.`);
-      const paperCutMode = renderMode === "paper_cut" || manifest.renderMode === "paper_cut";
-      const programmaticMode = !paperCutMode && manifest.renderMode === "programmatic";
+      const genericCharacterMode = renderMode === "generic_character" || manifest.renderMode === "generic_character";
+      const programmaticMode = !genericCharacterMode && manifest.renderMode === "programmatic";
       for(const sourceTrack of selectedTracks){
         const track = sceneNumber === undefined ? sourceTrack : { ...sourceTrack, startSeconds: 0 };
-        if (programmaticMode || paperCutMode) {
+        if (programmaticMode || genericCharacterMode) {
           if (typeof track.narrationText !== "string") throw new Error(`Scene ${track.sceneNumber} is missing narration text for the provider-free renderer.`);
           if (programmaticMode && typeof track.visualTheme !== "string") throw new Error(`Scene ${track.sceneNumber} is missing its programmatic visual theme.`);
+          const genericFields = genericCharacterMode ? { characterSpec: characterSpec ?? track.characterSpec, characterAction: characterAction ?? track.characterAction ?? "idle", characterExpression: characterExpression ?? track.characterExpression ?? "happy", backgroundSpec: backgroundSpec ?? track.backgroundSpec } : {};
+          if (genericCharacterMode && (!genericFields.characterSpec || typeof genericFields.characterSpec !== "object" || Array.isArray(genericFields.characterSpec))) throw new Error(`Scene ${track.sceneNumber} requires a generic character specification.`);
           if (track.audioArtifactRef) {
             const akey = audioKey(userId, jobId, track.sceneNumber);
             if (!await env.OAUTH_KV.get(akey)) throw new Error(`Scene ${track.sceneNumber} narration audio artifact is missing.`);
             const at = randomToken();
             await env.OAUTH_KV.put(audioGrantKey(at), JSON.stringify({ audioKey: akey, userId, jobId, sceneNumber: track.sceneNumber, expiresAt: now + 3600000 }), { expirationTtl: 3600 });
-            tracks.push({ ...track, audioUrl: new URL(`/media/audio/${at}`, base).toString(), ...(paperCutMode ? { paperCutAction: paperCutAction ?? track.paperCutAction ?? "idle", paperCutExpression: paperCutExpression ?? track.paperCutExpression ?? "happy" } : {}) });
+            tracks.push({ ...track, audioUrl: new URL(`/media/audio/${at}`, base).toString(), ...genericFields });
           } else {
-            tracks.push({ ...track, ...(paperCutMode ? { paperCutAction: paperCutAction ?? track.paperCutAction ?? "idle", paperCutExpression: paperCutExpression ?? track.paperCutExpression ?? "happy" } : {}) });
+            tracks.push({ ...track, ...genericFields });
           }
           continue;
         }
@@ -192,7 +194,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const renderManifest={
         ...manifest,
         voiceoverTracks:tracks,
-        ...(paperCutMode ? { renderMode: "paper_cut", enableAiMotion: false, requireAiMotionForAllScenes: false, ...(programmaticAudioMode ? { programmaticAudioMode } : {}) } : programmaticMode ? { renderMode: "programmatic", enableAiMotion: false, requireAiMotionForAllScenes: false, ...(programmaticAudioMode ? { programmaticAudioMode } : {}) } : {
+        ...(genericCharacterMode ? { renderMode: "generic_character", enableAiMotion: false, requireAiMotionForAllScenes: false, ...(programmaticAudioMode ? { programmaticAudioMode } : {}) } : programmaticMode ? { renderMode: "programmatic", enableAiMotion: false, requireAiMotionForAllScenes: false, ...(programmaticAudioMode ? { programmaticAudioMode } : {}) } : {
           enableAiMotion: !tracks.some(track => typeof track.googleFlowAssetPath === "string"),
           requireAiMotionForAllScenes: !tracks.some(track => typeof track.googleFlowAssetPath === "string"),
         }),
