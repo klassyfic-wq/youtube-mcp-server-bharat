@@ -6,8 +6,6 @@ COPY google-media.mjs ./google-media.mjs
 COPY ai-motion.mjs ./ai-motion.mjs
 COPY video-effects.mjs ./video-effects.mjs
 COPY programmatic-animation.mjs ./programmatic-animation.mjs
-COPY paper-cut-character.mjs ./paper-cut-character.mjs
-COPY paper-cut-render.mjs ./paper-cut-render.mjs
 COPY generic-character.mjs ./generic-character.mjs
 COPY frame-render-utils.mjs ./frame-render-utils.mjs
 COPY story-paper-cut.mjs ./story-paper-cut.mjs
