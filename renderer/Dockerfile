@@ -9,6 +9,7 @@ COPY programmatic-animation.mjs ./programmatic-animation.mjs
 COPY paper-cut-character.mjs ./paper-cut-character.mjs
 COPY paper-cut-render.mjs ./paper-cut-render.mjs
 COPY generic-character.mjs ./generic-character.mjs
+COPY frame-render-utils.mjs ./frame-render-utils.mjs
 COPY story-paper-cut.mjs ./story-paper-cut.mjs
 COPY shorts-preview.mjs ./shorts-preview.mjs
 COPY render-job-manifest.mjs ./render-job-manifest.mjs
