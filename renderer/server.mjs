@@ -4,6 +4,7 @@ import { buildSceneJoinArgs, buildSceneVideoFilter } from "./video-effects.mjs";
 import { buildProgrammaticAudioArgs, buildProgrammaticAudioMixArgs, buildProgrammaticVideoArgs, programmaticFontFamily, resolveCaptionLanguage, resolveProgrammaticTheme } from "./programmatic-animation.mjs";
 import { buildPaperCutVideoArgs, mapWithConcurrency } from "./paper-cut-render.mjs";
 import { buildStoryPaperCutFrames } from "./story-paper-cut.mjs";
+import { buildGenericCharacterFrames, validateCharacterSpec } from "./generic-character.mjs";
 import { createShortsPreview, readShortsPreview } from "./shorts-preview.mjs";
 import { spawn } from "node:child_process";
 import { mkdtemp, mkdir, readFile, rm, writeFile, stat, readdir } from "node:fs/promises";
@@ -332,13 +333,21 @@ function validateManifest(m) {
     const hasFlowAsset = typeof t.googleFlowAssetPath === "string";
     const programmatic = m.renderMode === "programmatic";
     const paperCut = m.renderMode === "paper_cut";
+    const genericCharacter = m.renderMode === "generic_character";
     if ((programmatic || paperCut) && m.language !== undefined) resolveCaptionLanguage(m.language);
     if ((programmatic || paperCut) && m.programmaticAudioMode !== undefined && !["narration_with_music", "music_only"].includes(m.programmaticAudioMode)) throw new Error("Programmatic audio mode must be narration_with_music or music_only.");
     const expectedFlowPath = "google-flow-imports/" + m.jobId + "/scene-" + t.sceneNumber + ".mp4";
     const validProgrammaticScene = programmatic && typeof t.visualTheme === "string" && typeof t.narrationText === "string" && t.narrationText.length <= 1000 && (t.audioUrl === undefined || typeof t.audioUrl === "string");
     const validPaperCutScene = paperCut && typeof t.narrationText === "string" && t.narrationText.length <= 1000 && (t.audioUrl === undefined || typeof t.audioUrl === "string") && (t.onScreenText === undefined || (typeof t.onScreenText === "string" && t.onScreenText.length <= 200)) && (t.characterName === undefined || (typeof t.characterName === "string" && t.characterName.length <= 80)) && (t.paperCutAction === undefined || ["idle","wave","talk","walk","jump"].includes(t.paperCutAction)) && (t.paperCutExpression === undefined || ["happy","surprised","thinking","sad","angry"].includes(t.paperCutExpression));
+    let validGenericCharacterScene = false;
+    if (genericCharacter && typeof t.narrationText === "string" && t.narrationText.length <= 1000 && (t.audioUrl === undefined || typeof t.audioUrl === "string") && (t.onScreenText === undefined || (typeof t.onScreenText === "string" && t.onScreenText.length <= 200)) && t.characterSpec && typeof t.characterSpec === "object" && !Array.isArray(t.characterSpec)) {
+      try {
+        validateCharacterSpec(t.characterSpec);
+        validGenericCharacterScene = (t.characterAction === undefined || ["idle","wave","talk","walk","run","jump","dance","point"].includes(t.characterAction)) && (t.characterExpression === undefined || ["happy","sad","surprised","angry","thinking","neutral"].includes(t.characterExpression));
+      } catch { validGenericCharacterScene = false; }
+    }
     const validProviderScene = typeof t.audioUrl === "string" && (hasFlowAsset ? t.googleFlowAssetPath === expectedFlowPath : typeof t.imageUrl === "string");
-    if (!Number.isInteger(t.sceneNumber) || !Number.isFinite(t.startSeconds) || !Number.isFinite(t.durationSeconds) || t.startSeconds < 0 || t.durationSeconds <= 0 || Math.abs(t.startSeconds-cursor) > 0.05 || (programmatic ? !validProgrammaticScene || hasFlowAsset : paperCut ? !validPaperCutScene || hasFlowAsset || t.durationSeconds > 30 : !validProviderScene)) throw new Error("Each scene needs sequential timing and either programmatic visualTheme/narrationText, paper_cut narrationText, imageUrl/audioUrl, or its exact private Google Flow MP4 path.");
+    if (!Number.isInteger(t.sceneNumber) || !Number.isFinite(t.startSeconds) || !Number.isFinite(t.durationSeconds) || t.startSeconds < 0 || t.durationSeconds <= 0 || Math.abs(t.startSeconds-cursor) > 0.05 || (programmatic ? !validProgrammaticScene || hasFlowAsset : paperCut ? !validPaperCutScene || hasFlowAsset || t.durationSeconds > 30 : genericCharacter ? !validGenericCharacterScene || hasFlowAsset || t.durationSeconds > 30 : !validProviderScene)) throw new Error("Each scene needs sequential timing and either programmatic visualTheme/narrationText, paper_cut narrationText, imageUrl/audioUrl, or its exact private Google Flow MP4 path.");
     cursor += t.durationSeconds;
   }
   if (cursor > 3600) throw new Error("Render duration exceeds the one-hour safety limit.");
@@ -349,7 +358,8 @@ async function render(jobId, manifest, edits = {}) {
   const motionPolicy = resolveAiMotionPolicy({ enabled: AI_MOTION_ENABLED, bucket: AI_MOTION_BUCKET, manifest, sceneCount: tracks.length, maxScenes: AI_MOTION_MAX_SCENES });
   const programmaticMode = manifest.renderMode === "programmatic";
   const paperCutMode = manifest.renderMode === "paper_cut";
-  if ((programmaticMode || paperCutMode) && (manifest.enableAiMotion === true || manifest.requireAiMotionForAllScenes === true)) throw new Error("Provider-free animation modes cannot request paid AI motion.");
+  const genericCharacterMode = manifest.renderMode === "generic_character";
+  if ((programmaticMode || paperCutMode || genericCharacterMode) && (manifest.enableAiMotion === true || manifest.requireAiMotionForAllScenes === true)) throw new Error("Provider-free animation modes cannot request paid AI motion.");
   const work = await mkdtemp(path.join(tmpdir(), "yt-render-"));
   const finalDir = path.resolve(DATA_DIR, jobId);
   try {
@@ -371,7 +381,7 @@ async function render(jobId, manifest, edits = {}) {
       } else if (!programmaticMode && !paperCutMode) {
         await download(track.imageUrl, image, 8*1024*1024);
       }
-      if ((programmaticMode || paperCutMode) && typeof track.audioUrl === "string" && manifest.programmaticAudioMode !== "music_only") {
+      if ((programmaticMode || paperCutMode || genericCharacterMode) && typeof track.audioUrl === "string" && manifest.programmaticAudioMode !== "music_only") {
         await download(track.audioUrl, audio, 20*1024*1024);
         const music = path.join(work, `scene-${index}.music.mp3`);
         const mixed = path.join(work, `scene-${index}.mixed.m4a`);
@@ -379,14 +389,14 @@ async function render(jobId, manifest, edits = {}) {
         await run("ffmpeg", buildProgrammaticAudioMixArgs({ durationSeconds: track.durationSeconds, narrationPath: audio, musicPath: music, outputPath: mixed }));
         await rm(audio, { force: true });
         await writeFile(audio, await readFile(mixed));
-      } else if (programmaticMode || paperCutMode) {
+      } else if (programmaticMode || paperCutMode || genericCharacterMode) {
         await run("ffmpeg", buildProgrammaticAudioArgs({ durationSeconds: track.durationSeconds, outputPath: audio }));
       } else {
         await download(track.audioUrl, audio, 20*1024*1024);
       }
       const audioDuration = await probeDuration(audio);
       const durationForScene = Number(Math.max(track.durationSeconds, audioDuration).toFixed(3));
-      if (paperCutMode && durationForScene > 30) throw new Error("Paper-cut scene audio must be 30 seconds or shorter.");
+      if ((paperCutMode || genericCharacterMode) && durationForScene > 30) throw new Error("Paper-cut scene audio must be 30 seconds or shorter.");
       actualDurations.push(durationForScene);
       // Narration subtitles are burned in once after scene joining. Keep per-scene text opt-in to avoid duplicate Marathi captions by default.
       const overlay = manifest.renderSceneOverlays === true && typeof track.onScreenText === "string" ? track.onScreenText.trim().slice(0, 200) : "";
@@ -442,7 +452,32 @@ async function render(jobId, manifest, edits = {}) {
           aiMotionScenes.push({ sceneNumber: track.sceneNumber, model: motion.model, interactionId: motion.interactionId });
         }
       }
-      if (paperCutMode) {
+      if (genericCharacterMode) {
+        const frames = buildGenericCharacterFrames({
+          character: track.characterSpec,
+          durationSeconds: durationForScene,
+          width: 1920,
+          height: 1080,
+          action: track.characterAction || "idle",
+          expression: track.characterExpression || "happy",
+          title: track.onScreenText || track.characterSpec.name
+        });
+        const frameDir = path.join(work, `generic-character-${index}`);
+        await mkdir(frameDir, { recursive: true });
+        const frameFiles = [];
+        for (const [frameIndex, svg] of frames.entries()) {
+          const frameName = `frame-${String(frameIndex).padStart(5, "0")}`;
+          const svgPath = path.join(frameDir, `${frameName}.svg`);
+          const pngPath = path.join(frameDir, `${frameName}.png`);
+          await writeFile(svgPath, svg, "utf8");
+          frameFiles.push({ svgPath, pngPath });
+        }
+        await mapWithConcurrency(frameFiles, 2, ({ svgPath, pngPath }) =>
+          run("rsvg-convert", ["--format", "png", "--output", pngPath, svgPath])
+        );
+        const framePattern = path.join(frameDir, "frame-%05d.png");
+        await run("ffmpeg", buildPaperCutVideoArgs({ width, height, durationSeconds: durationForScene, framePattern, audioPath: audio, outputPath: clip }));
+      } else if (paperCutMode) {
         const frames = buildStoryPaperCutFrames({
           durationSeconds: durationForScene,
           width: 1920,
