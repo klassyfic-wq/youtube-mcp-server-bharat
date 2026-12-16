@@ -105,7 +105,7 @@ The portal is the product surface and the source of truth for the project, scrip
 - User-supplied script text is checked against the concatenated scene narration. If the planner changes or omits words, the job is rejected rather than silently replacing the script.
 - Reference images are sent to the configured free vision-capable model and retained in the authenticated user's KV namespace with the job's 30-day TTL.
 - Paid fallback is explicitly disabled for this Studio planning call, regardless of whether paid credentials/fallback settings exist. Image generation, AI motion, and TTS are not invoked by this render path.
-- Renderer now accepts `renderMode: "generic_character"`, validates the character specification, and renders 24-fps vector frames with action/expression animation and local instrumental audio.
+- Renderer now accepts `renderMode: "generic_character"`, validates the character specification, and renders 24-fps vector frames with action/expression animation, per-scene procedural environments, and local instrumental audio.
 - Added unit tests for generic character schema/rendering, multimodal free-only provider calls, and script/reference-image orchestration.
 
 ## Explicit remaining product gaps
