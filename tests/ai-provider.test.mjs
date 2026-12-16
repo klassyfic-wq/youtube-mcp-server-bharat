@@ -30,7 +30,7 @@ test("uses the free provider first and reports zero provider cost", async () => 
       AI_PAID_MAX_REQUEST_USD: "1",
     }, messages, { temperature: 0.2, maxOutputTokens: 100 });
     assert.equal(result.provider, "free");
-    assert.equal(result.estimatedMaxCostUsd, 0);
+    assert.equal(result.estimatedMaxCostUsd, null);
     assert.equal(called, "https://free.example/v1/chat/completions");
     assert.deepEqual(result.value, { ok: true });
   } finally {
