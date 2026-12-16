@@ -13,6 +13,7 @@ const jobKey = (u: string, j: string) => `youtube:video-job:${u}:${j}`;
 const scriptKey = (u: string, j: string) => `youtube:video-script:${u}:${j}`;
 const scenesKey = (u: string, j: string) => `youtube:video-scenes:${u}:${j}`;
 const manifestKey = (u: string, j: string) => `youtube:video-media-manifest:${u}:${j}`;
+const referenceKey = (u: string, j: string) => `youtube:video-reference-image:${u}:${j}`;
 const audioKey = (u: string, j: string, n: number) => `youtube:video-audio:${u}:${j}:${n}`;
 const imageKey = (u: string, j: string, n: number) => `youtube:video-image:${u}:${j}:${n}`;
 const audioGrantKey = (t: string) => `youtube:audio-download-grant:${t}`;
@@ -179,10 +180,10 @@ const StudioPlanSchema = z.object({
       if (!input.topic && !input.script) throw new Error("Enter a topic or provide your complete script.");
       if (input.referenceImageDataUrl && input.referenceImageDataUrl.length > 6_800_000) throw new Error("Reference image exceeds the 5 MiB encoded upload limit.");
       const scriptText = input.script?.trim() ?? "";
-      const topic = (input.topic?.trim() || scriptText.slice(0, 300)).replace(/\\s+/g, " ");
+      const topic = (input.topic?.trim() || scriptText.slice(0, 300)).replace(/\s+/g, " ");
       const title = input.title.trim();
       const language = input.language.trim();
-      const research = input.research ? await researchPublicSources(topic) : { sources: [], context: "Research was disabled by the user." };
+      const research = input.research ? await researchPublicSources(input.topic?.trim() || input.characterName || title) : { sources: [], context: "Research was disabled by the user." };
       const userPrompt = {
         topic, title, language, targetSeconds, audience: input.audience, tone: input.tone,
         userScript: scriptText || null,
@@ -211,8 +212,8 @@ const StudioPlanSchema = z.object({
       const total = plan.scenes.reduce((sum, scene) => sum + scene.durationSeconds, 0);
       if (Math.abs(total - targetSeconds) > targetSeconds * 0.1) throw new Error("AI storyboard duration is outside the allowed 10% range. Revise the script or choose a different duration.");
       if (scriptText) {
-        const normalizedScript = scriptText.replace(/\\s+/g, " ").trim();
-        const normalizedNarration = plan.scenes.map(scene => scene.narration).join(" ").replace(/\\s+/g, " ").trim();
+        const normalizedScript = scriptText.replace(/\s+/g, " ").trim();
+        const normalizedNarration = plan.scenes.map(scene => scene.narration).join(" ").replace(/\s+/g, " ").trim();
         if (normalizedScript !== normalizedNarration) throw new Error("Storyboard planner changed or omitted words from your script. Please retry; your original script was not replaced.");
       }
       const characterSpec = {
@@ -226,10 +227,11 @@ const StudioPlanSchema = z.object({
       const now = new Date().toISOString();
       const script = { title, hook: sceneTexts[0], outline: scenes.map(scene => scene.onScreenText), narration: scriptText || sceneTexts.join(" "), description: title + " — code-generated character animation.", tags: ["Klassyfic", "Animation"], factCheckNotes: research.sources.length ? [] : ["No public research sources were found; verify factual claims before publishing."], researchSources: research.sources };
       const scenePlan = { scenes, totalDurationSeconds: total };
-      await env.OAUTH_KV.put(jobKey(userId, jobId), JSON.stringify({ jobId, userId, brief, stage: "render", status: "in_progress", artifacts: { script: `kv://${scriptKey(userId,jobId)}`, scenePlan: `kv://${scenesKey(userId,jobId)}`, videoPreview: `renderer://${jobId}` }, createdAt: now, updatedAt: now }), { expirationTtl: TTL });
+      await env.OAUTH_KV.put(jobKey(userId, jobId), JSON.stringify({ jobId, userId, brief, stage: "render", status: "in_progress", artifacts: { script: `kv://${scriptKey(userId,jobId)}`, scenePlan: `kv://${scenesKey(userId,jobId)}`, ...(input.referenceImageDataUrl ? { referenceImage: `kv://${referenceKey(userId,jobId)}` } : {}), videoPreview: `renderer://${jobId}` }, createdAt: now, updatedAt: now }), { expirationTtl: TTL });
       await Promise.all([
         env.OAUTH_KV.put(scriptKey(userId, jobId), JSON.stringify(script), { expirationTtl: TTL }),
         env.OAUTH_KV.put(scenesKey(userId, jobId), JSON.stringify(scenePlan), { expirationTtl: TTL }),
+        ...(input.referenceImageDataUrl ? [env.OAUTH_KV.put(referenceKey(userId, jobId), input.referenceImageDataUrl, { expirationTtl: TTL })] : []),
       ]);
       if (input.idempotencyKey) await env.OAUTH_KV.put(idempotencyKey(userId, input.idempotencyKey), jobId, { expirationTtl: TTL });
       let cursor = 0;
@@ -254,7 +256,7 @@ const StudioPlanSchema = z.object({
       if (queued.jobId !== jobId || queued.executionMode !== "cloud-run-jobs" || queued.dispatchOutcomeUnknown === true) {
         throw new Error("Renderer returned incomplete or ambiguous dispatch metadata; check job status before retrying.");
       }
-      return response({ jobId, status: "queued", stage: "render", sceneCount: 3, totalDurationSeconds: total, script, scenePlan, visualEngine: "generic-code-character-rig", aiProvider: { tier: planned.provider, model: planned.model, paidFallbackAllowed: false }, researchSources: research.sources, referenceImageUsed: Boolean(input.referenceImageDataUrl), paidMediaProvidersCalled: false, renderer: queued, nextAction: "Call get_video_render_status until preview_ready, then create_video_preview_link. The MP4 remains private; no YouTube upload or publish occurred.", note: "Generic SVG character frames, captions and synthetic instrumental audio are rendered locally. Storyboard planning uses only the configured free AI endpoint; paid fallback, paid image/video generation and TTS are blocked." });
+      return response({ jobId, status: "queued", stage: "render", sceneCount: scenes.length, totalDurationSeconds: total, script, scenePlan, visualEngine: "generic-code-character-rig", aiProvider: { tier: planned.provider, model: planned.model, paidFallbackAllowed: false }, researchSources: research.sources, referenceImageUsed: Boolean(input.referenceImageDataUrl), paidMediaProvidersCalled: false, renderer: queued, nextAction: "Call get_video_render_status until preview_ready, then create_video_preview_link. The MP4 remains private; no YouTube upload or publish occurred.", note: "Generic SVG character frames, captions and synthetic instrumental audio are rendered locally. Storyboard planning uses only the configured free AI endpoint; paid fallback, paid image/video generation and TTS are blocked." });
     } catch (error) { return fail(error); }
   });
 }
