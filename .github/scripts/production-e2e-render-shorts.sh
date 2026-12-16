@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-: "\${PROJECT_ID:?PROJECT_ID is required}"
-: "\${REGION:?REGION is required}"
-: "\${MEDIA_BUCKET:?MEDIA_BUCKET is required}"
-: "\${RENDERER_URL:?RENDERER_URL is required}"
-: "\${SIGNER_SERVICE_ACCOUNT:?SIGNER_SERVICE_ACCOUNT is required}"
+: "${PROJECT_ID:?PROJECT_ID is required}"
+: "${REGION:?REGION is required}"
+: "${MEDIA_BUCKET:?MEDIA_BUCKET is required}"
+: "${RENDERER_URL:?RENDERER_URL is required}"
+: "${SIGNER_SERVICE_ACCOUNT:?SIGNER_SERVICE_ACCOUNT is required}"
 
-OUT_DIR="\${RUNNER_TEMP:-/tmp}/production-e2e"
+OUT_DIR="${RUNNER_TEMP:-/tmp}/production-e2e"
 mkdir -p "$OUT_DIR"
 chmod 700 "$OUT_DIR"
-RUN_PREFIX="e2e-test/\${GITHUB_RUN_ID:-manual}-\${GITHUB_RUN_ATTEMPT:-1}"
+RUN_PREFIX="e2e-test/${GITHUB_RUN_ID:-manual}-${GITHUB_RUN_ATTEMPT:-1}"
 JOB_ID="$(python3 -c 'import uuid; print(uuid.uuid4())')"
 SHORTS_ID=""
 printf 'E2E_PREFIX=%s\nE2E_JOB_ID=%s\n' "$RUN_PREFIX" "$JOB_ID" >> "$GITHUB_ENV"
@@ -101,7 +101,7 @@ for attempt in $(seq 1 960); do
     cat "$TMP_DIR/render-status.json"
     EXECUTION_NAME="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("executionName",""))' "$TMP_DIR/render-status.json")"
     if [[ -n "$EXECUTION_NAME" ]]; then
-      EXECUTION_ID="\${EXECUTION_NAME##*/}"
+      EXECUTION_ID="${EXECUTION_NAME##*/}"
       EXECUTION_FILTER="resource.type=cloud_run_job AND resource.labels.job_name=klassyfic-video-renderer-job AND labels.\"run.googleapis.com/execution_name\"=\"$EXECUTION_ID\""
       for LOG_TYPE in stdout stderr; do
         gcloud logging read "$EXECUTION_FILTER AND logName=\"projects/$PROJECT_ID/logs/run.googleapis.com%2F$LOG_TYPE\"" \
@@ -196,7 +196,7 @@ PY
 cp "$TMP_DIR/render-status.json" "$OUT_DIR/render-status.json"
 cp "$TMP_DIR/shorts-response.json" "$OUT_DIR/shorts-response.json"
 cat > "$OUT_DIR/README.txt" <<EOF
-Production generic-character E2E run: \${GITHUB_RUN_ID:-manual}-\${GITHUB_RUN_ATTEMPT:-1}
+Production generic-character E2E run: ${GITHUB_RUN_ID:-manual}-${GITHUB_RUN_ATTEMPT:-1}
 Render job ID: $JOB_ID
 Shorts preview ID: $SHORTS_ID
 Renderer mode: generic_character
