@@ -26,7 +26,7 @@ test("Studio page serves a no-store HTML brief preview on GET", async () => {
   assert.match(html, /token_endpoint_auth_method/);
   assert.match(html, /Paper Cut/);
   assert.match(html, /configured free AI model/);
-  assert.match(html, /Local instrumental audio · free/);
+  assert.match(html, /Local instrumental audio · no TTS/);
   assert.match(html, /Generate private animated video/);
   assert.doesNotMatch(html, /I approve the configured AI script, image, voice and AI-motion provider charges/);
   assert.match(html, /Refresh render status/);
