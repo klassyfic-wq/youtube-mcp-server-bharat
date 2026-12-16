@@ -39,7 +39,7 @@ test("Studio preserves a supplied script, uses a reference image, and queues gen
       const body = JSON.parse(init.body);
       assert.equal(body.model, "vision-free");
       assert.ok(Array.isArray(body.messages[1].content), "reference image is sent as a multimodal message");
-      assert.match(body.messages[1].content[1].image_url.url, /^data:image\/png;base64,/);
+      assert.ok(String(body.messages[1].content[1].image_url.url).startsWith("data:image/png;base64,"));
       return aiResponse();
     }
     if (url.hostname === "paid.example") { calls.paidAi++; return aiResponse(); }
