@@ -200,6 +200,8 @@ form.addEventListener('submit',event=>{
   Duration:document.getElementById('duration').value,
   Format:document.getElementById('ratio').value,
   Audio:document.getElementById('voice').value,
+  CreativeInstructions:document.getElementById('creative-instructions').value.trim()||'Not specified',
+  ReferenceImage:document.getElementById('reference-image').files?.[0]?.name||'Not provided',
   Character:document.getElementById('character').value.trim()||'Not specified'
  };
  const summary=Object.entries(data).map(([key,value])=>key+': '+value).join('\\n');
