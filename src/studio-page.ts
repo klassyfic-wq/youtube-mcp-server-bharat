@@ -16,12 +16,12 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 <body><main class="wrap">
 <header class="top"><div class="brand"><div class="mark">K</div><span>Klassyfic Studio</span></div><div class="status">Studio beta · Private preview</div></header>
 <h1>Turn your story into an animation.</h1>
-<p class="intro">Describe a story and generate a private animation using code-drawn characters and frame-by-frame movement. No AI image, speech, or video-generation provider is called.</p>
+<p class="intro">Write your script, add optional reference images, and create a private animated video without leaving Klassyfic Studio.</p>
 <section class="panel" style="margin-bottom:20px"><h2>Connect your YouTube account</h2><p class="hint" id="auth-status" role="status">Not connected. Sign in securely with Google to continue.</p><button class="primary" id="connect-google" type="button">Connect Google / YouTube</button><p class="hint">OAuth 2.1 Authorization Code + PKCE. The access token stays in page memory and is not saved to browser storage. Reloading this page requires reconnecting.</p></section>
 <div class="layout">
 <section class="panel"><h2>1. Create your video brief</h2>
 <form id="brief-form">
-<div class="field"><label for="topic">What should the video be about?</label><textarea id="topic" required maxlength="500" placeholder="उदा. बाल हनुमानाची गोष्ट — लहान मुलांसाठी सुंदर, मजेशीर कथा..."></textarea></div>
+<div class="field"><label for="topic">Your complete script / instructions</label><textarea id="topic" required maxlength="20000" style="min-height:220px" placeholder="इथे पूर्ण script लिहा. Characters, dialogue, scenes, actions, setting आणि video बद्दलच्या सूचना द्या..."></textarea><p class="hint">Your script is the source of truth. The storyboard must preserve its narration.</p></div>
 <div class="field"><span class="group-label">Animation style</span><div class="choices">
 <label class="choice"><input type="radio" name="style" value="Paper Cut" checked><span>Paper Cut</span></label>
 </div></div>
@@ -31,10 +31,10 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 <div class="field"><label for="ratio">Video format</label><select id="ratio"><option value="16:9">YouTube · 16:9</option><option value="9:16">Reels / Shorts · 9:16</option><option value="1:1">Square · 1:1</option></select></div>
 <div class="field"><label for="voice">Audio</label><select id="voice"><option value="instrumental">Generated instrumental audio · free</option></select></div>
 </div>
-<div class="field"><label for="character">Main character (optional)</label><input id="character" maxlength="100" placeholder="उदा. बाल हनुमान"></div>
+<div class="field"><label for="character">Character description (optional)</label><input id="character" maxlength="500" placeholder="उदा. लाल कपडे, काळे केस, मोठे डोळे असलेली लहान मुलगी"></div><div class="field"><label for="reference-image">Reference image (optional)</label><input id="reference-image" type="file" accept="image/png,image/jpeg,image/webp"><p class="hint">PNG, JPEG or WebP · maximum 5 MiB. Used as visual guidance by the configured free vision model.</p></div>
 <button class="primary" type="submit">Preview video brief</button>
 </form>
-<div class="notice">Code-based Paper Cut characters, movement, captions and instrumental audio are rendered locally. No paid AI image, voice or video generation. Private preview only.</div>
+<div class="notice">Storyboard and character planning use the configured free AI model. Character frames, movement, captions and instrumental audio are rendered locally. Paid fallback, paid image/video generation and TTS are blocked.</div>
 </section>
 <aside class="panel"><h2>2. Your production brief</h2><div class="preview"><div class="preview-icon">🎬</div><h3 id="preview-title">Your story starts here</h3><p id="preview-copy">Fill in the brief and tap “Preview video brief” to see your selected settings.</p></div><pre class="summary" id="summary" aria-live="polite"></pre>
 <div id="job-controls" style="display:none;margin-top:14px">
@@ -43,7 +43,7 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 <button class="primary" id="refresh-job" type="button" style="display:none">Refresh render status</button>
 <video id="video-preview" controls playsinline style="display:none;width:100%;margin-top:14px;border-radius:12px;background:#000"></video><a id="download-preview" href="#" download style="display:none;color:#ffd39a;margin-top:10px">Download private MP4</a>
 </div>
-<div class="steps"><div class="step"><span class="num">1</span><span>Review your story and creative settings.</span></div><div class="step"><span class="num">2</span><span>Generate three code-animated Paper Cut scenes with captions and free synthetic instrumental audio.</span></div><div class="step"><span class="num">3</span><span>Refresh render status, watch the private MP4, and download it for review.</span></div></div>
+<div class="steps"><div class="step"><span class="num">1</span><span>Review your story and creative settings.</span></div><div class="step"><span class="num">2</span><span>Plan scenes from your script, create a reusable character rig, and render actual frame-by-frame movement with local instrumental audio.</span></div><div class="step"><span class="num">3</span><span>Refresh render status, watch the private MP4, and download it for review.</span></div></div>
 <div class="notice">No public YouTube publishing. The generated MP4 stays a private preview.</div>
 </aside>
 </div><div class="foot">Klassyfic Studio · Early interface preview</div>
@@ -146,20 +146,24 @@ const createJobButton=document.getElementById('create-job');
 const refreshJobButton=document.getElementById('refresh-job');
 createJobButton.addEventListener('click',async()=>{
  if(!studioAccessToken){jobStatus.textContent='Connect Google / YouTube before generating a video.';return;}
- const topic=document.getElementById('topic').value.trim();
- if(topic.length<3||topic.length>500){jobStatus.textContent='Story must be between 3 and 500 characters.';return;}
+ const script=document.getElementById('topic').value.trim();
+ if(script.length<20||script.length>20000){jobStatus.textContent='Script must be between 20 and 20,000 characters.';return;}
+ const topic=script.split(/[.!?\n]/)[0].trim().slice(0,300)||script.slice(0,300);
+ const referenceFile=document.getElementById('reference-image').files?.[0];
+ if(referenceFile&&(referenceFile.size>5*1024*1024||!['image/png','image/jpeg','image/webp'].includes(referenceFile.type))){jobStatus.textContent='Reference image must be PNG, JPEG or WebP and no larger than 5 MiB.';return;}
  const language=document.getElementById('language').value;
  if(language!=='Marathi'){jobStatus.textContent='The configured production narration voice is currently Marathi. Hindi and English voice configuration is not deployed yet.';return;}
- createJobButton.disabled=true;jobStatus.textContent='Building three animated scenes from code and rendering the private MP4. This may take several minutes…';
+ createJobButton.disabled=true;jobStatus.textContent='Researching the subject, planning your script and character, then rendering the private animation. This may take several minutes…';
  try{
   const duration=document.getElementById('duration').value;
   const durationMinutes=({'15 seconds':0.25,'30 seconds':0.5,'1 minute':1,'3 minutes':3})[duration];
-  const title=topic.replace(/\s+/g,' ').slice(0,100);
+  const title=script.split(/[.!?\n]/)[0].replace(/\s+/g,' ').slice(0,100)||'Klassyfic Story';
+  const referenceImageDataUrl=referenceFile?await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Could not read reference image.'));reader.readAsDataURL(referenceFile);}):undefined;
   const created=await callStudioTool('create_topic_video_private_preview',{
-   topic,title,language,durationMinutes,audience:'General audience',
+   topic,script,title,referenceImageDataUrl,research:true,language,durationMinutes,audience:'General audience',
    aspectRatio:document.getElementById('ratio').value,
    tone:form.elements.style.value+' animation. Keep the same character design across all scenes.',
-   characterName:document.getElementById('character').value.trim()||'Story Hero',
+   characterName:document.getElementById('character').value.trim()||'Create a character that fits the supplied script and reference.',
   });
   if(!created.jobId)throw new Error('Animation workflow returned no job ID.');
   activeJobId=created.jobId;
@@ -190,6 +194,7 @@ form.addEventListener('submit',event=>{
  const topic=document.getElementById('topic').value.trim();
  if(!topic)return;
  const data={
+  Script:script,
   Topic:topic,
   Style:form.elements.style.value,
   Language:document.getElementById('language').value,
