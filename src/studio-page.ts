@@ -167,7 +167,7 @@ createJobButton.addEventListener('click',async()=>{
   });
   if(!created.jobId)throw new Error('Animation workflow returned no job ID.');
   activeJobId=created.jobId;
-  jobStatus.textContent='Animation job queued · '+created.jobId+'\nStage: '+created.stage+' · Status: '+created.status+'\nThree code-animated scenes · no external media-generation providers · Private preview only.';
+  jobStatus.textContent='Animation job queued · '+created.jobId+'\nStage: '+created.stage+' · Status: '+created.status+'\nAI-planned scenes · reusable character rig · local frame-by-frame animation · Private preview only.';
   refreshJobButton.style.display='block';
  }catch(error){jobStatus.textContent=error instanceof Error?error.message:'Could not start animation workflow.';}
  finally{createJobButton.disabled=false;}
@@ -194,7 +194,7 @@ form.addEventListener('submit',event=>{
  const topic=document.getElementById('topic').value.trim();
  if(!topic)return;
  const data={
-  Script:script,
+  Script:topic,
   Topic:topic,
   Style:form.elements.style.value,
   Language:document.getElementById('language').value,
