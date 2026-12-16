@@ -152,7 +152,9 @@ const StudioPlanSchema = z.object({
     description: "Create a private animated video from a user-authored script or natural-language brief. Uses the configured free-only multimodal AI endpoint to plan scenes and a reusable generic SVG character rig; optional reference image is sent to that free vision-capable endpoint. Paid AI fallback, paid image/video generation and TTS are blocked. Never uploads or publishes to YouTube.",
     inputSchema: {
       topic: z.string().trim().min(3).max(500).optional(),
-      script: z.string().trim().min(20).max(20000).optional(),\n      referenceImageDataUrl: z.string().max(7_000_000).regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/).optional(),\n      research: z.boolean().default(true),
+      script: z.string().trim().min(20).max(20000).optional(),
+      referenceImageDataUrl: z.string().max(7_000_000).regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/).optional(),
+      research: z.boolean().default(true),
       title: z.string().trim().min(1).max(100),
       language: z.enum(["Marathi", "Hindi", "English"]),
       durationMinutes: z.number().min(0.15).max(1.5),
