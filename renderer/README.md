@@ -60,7 +60,7 @@ A manifest may set `renderMode: "generic_character"` and provide sequential `voi
 - optional `characterAction`: `idle`, `wave`, `talk`, `walk`, `run`, `jump`, `dance`, or `point`
 - optional `characterExpression`: `happy`, `sad`, `surprised`, `angry`, `thinking`, or `neutral`
 
-The renderer creates 24-fps SVG character frames, rasterizes them with `rsvg-convert`, and encodes HD H.264 MP4 with FFmpeg. When no audio URL is supplied it creates a local instrumental bed. This path does not call Vertex image generation, paid image/video generation, Cloud TTS, or AI motion services.
+The renderer creates 24-fps SVG character frames and per-scene procedural environments (meadow, forest, city, space, beach, room, mountain), rasterizes them with `rsvg-convert`, and encodes HD H.264 MP4 with FFmpeg. When no audio URL is supplied it creates a local instrumental bed. This path does not call Vertex image generation, paid image/video generation, Cloud TTS, or AI motion services.
 
 The `characterSpec` is intentionally independent of any named character. A free-only multimodal planning model can produce it from a text description and an optional reference image; the renderer validates and animates the resulting structured rig. The built-in deterministic description helper is only a basic fallback/prototype: it selects a limited set of archetypes and appearance traits. It is not a general-purpose image-to-rig reconstruction system and does not guarantee a faithful reconstruction of arbitrary images. The current rig is a stylized 2D starter, not photorealistic animation.
 
