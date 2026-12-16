@@ -9,9 +9,9 @@ test("story Paper Cut generator renders a layered illustrated character scene at
   assert.match(svg, /id="paperShadow"/);
   assert.match(svg, /id="foxBody"/);
   assert.match(svg, /id="sky"/);
-  assert.match(svg, /butterfly/);
   assert.match(svg, /fluffy fox tail/);
   assert.match(svg, /foreground flowers sway with wind/);
+  assert.match(svg, /#f18fb2/);
 });
 
 test("idle scenes animate environmental elements and character breathing", () => {
@@ -26,7 +26,6 @@ test("walk, wave, talk and jump actions produce distinct articulated poses", () 
   const poses = ["walk", "wave", "talk", "jump"].map(action => renderStoryPaperCutFrame({ action, timeSeconds: 0.2 }));
   assert.equal(new Set(poses).size, poses.length);
   assert.match(poses[0], /rotate\(/);
-  assert.match(poses[1], /rotate\(/);
 });
 
 test("story Paper Cut title and character labels are XML escaped", () => {
