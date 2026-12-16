@@ -14,12 +14,17 @@ test("Studio page serves a no-store HTML brief preview on GET", async () => {
   const html = await response.text();
   assert.match(html, /Klassyfic Studio/);
   assert.match(html, /Preview video brief/);
-  assert.match(html, /No AI image, speech, or video-generation provider is called/);
+  assert.match(html, /Your complete script \/ instructions/);
+  assert.match(html, /reference-image/);
+  assert.match(html, /maximum 5 MiB/);
+  assert.match(html, /research:true/);
+  assert.match(html, /referenceImageDataUrl/);
   assert.match(html, /Connect Google \/ YouTube/);
   assert.match(html, /code_challenge_method/);
   assert.match(html, /studio_oauth_verifier/);
   assert.match(html, /token_endpoint_auth_method/);
   assert.match(html, /Paper Cut/);
+  assert.match(html, /configured free AI model/);
   assert.match(html, /Generated instrumental audio · free/);
   assert.match(html, /Generate private animated video/);
   assert.doesNotMatch(html, /I approve the configured AI script, image, voice and AI-motion provider charges/);
