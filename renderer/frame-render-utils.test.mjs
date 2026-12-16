@@ -15,8 +15,8 @@ test("frame conversion helper rejects invalid concurrency and worker", async () 
 test("generic frame sequence FFmpeg args validate dimensions, fps and duration", () => {
   const args = buildFrameSequenceVideoArgs({ width: 1920, height: 1080, durationSeconds: 2, framePattern: "frame-%05d.png", audioPath: "audio.wav", outputPath: "out.mp4" });
   assert.ok(args.includes("24"));
-  assert.ok(args.includes("1920"));
-  assert.ok(args.includes("1080"));
+  assert.ok(args.some(value => value.includes("scale=1920:1080")));
+  assert.ok(args.some(value => value.includes("crop=1920:1080")));
   assert.throws(() => buildFrameSequenceVideoArgs({ width: 100, height: 100, durationSeconds: 2, framePattern: "f", audioPath: "a", outputPath: "o" }), /dimensions/);
   assert.throws(() => buildFrameSequenceVideoArgs({ width: 1920, height: 1080, durationSeconds: 31, framePattern: "f", audioPath: "a", outputPath: "o" }), /30 seconds/);
 });
