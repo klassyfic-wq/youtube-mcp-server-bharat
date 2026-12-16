@@ -103,12 +103,14 @@ for attempt in $(seq 1 960); do
     if [[ -n "$EXECUTION_NAME" ]]; then
       EXECUTION_ID="${EXECUTION_NAME##*/}"
       EXECUTION_FILTER="resource.type=cloud_run_job AND resource.labels.job_name=klassyfic-video-renderer-job AND labels.\"run.googleapis.com/execution_name\"=\"$EXECUTION_ID\""
-      for LOG_TYPE in stdout stderr; do
-        gcloud logging read "$EXECUTION_FILTER AND logName=\"projects/$PROJECT_ID/logs/run.googleapis.com%2F$LOG_TYPE\"" \
-          --project="$PROJECT_ID" --freshness=2h --order=asc --limit=200 --format='json' || true
-      done
+      gcloud logging read "$EXECUTION_FILTER AND logName=\"projects/$PROJECT_ID/logs/run.googleapis.com%2Fstdout\"" \
+        --project="$PROJECT_ID" --freshness=2h --order=asc --limit=200 --format='json' || true
+      gcloud logging read "$EXECUTION_FILTER AND logName=\"projects/$PROJECT_ID/logs/run.googleapis.com%2Fstderr\"" \
+        --project="$PROJECT_ID" --freshness=2h --order=asc --limit=200 --format='json' || true
       gcloud logging read "$EXECUTION_FILTER AND jsonPayload.event=\"render_pipeline_failed\"" \
         --project="$PROJECT_ID" --freshness=2h --order=asc --limit=20 --format='json' || true
+      gcloud logging read "$EXECUTION_FILTER AND jsonPayload.event=\"render_command_failed\"" \
+        --project="$PROJECT_ID" --freshness=2h --order=asc --limit=50 --format='json' || true
     fi
     echo "::error::Production generic-character render ended with status $STATUS"
     exit 1
