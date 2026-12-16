@@ -147,7 +147,8 @@ const StudioPlanSchema = z.object({
     characterExpression: z.enum(["happy", "sad", "surprised", "angry", "thinking", "neutral"]),
   })).min(1).max(30),
 });
-\nexport function registerTopicVideoOrchestrator(server: McpServer, authProps: Props | undefined, env: OrchestratorEnv) {
+
+export function registerTopicVideoOrchestrator(server: McpServer, authProps: Props | undefined, env: OrchestratorEnv) {
   server.registerTool("create_topic_video_private_preview", {
     description: "Create a private animated video from a user-authored script or natural-language brief. Uses the configured free-only multimodal AI endpoint to plan scenes and a reusable generic SVG character rig; optional reference image is sent to that free vision-capable endpoint. Paid AI fallback, paid image/video generation and TTS are blocked. Never uploads or publishes to YouTube.",
     inputSchema: {
