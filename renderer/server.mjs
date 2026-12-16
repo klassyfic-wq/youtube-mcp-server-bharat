@@ -2,8 +2,7 @@ import http from "node:http";
 import { generateVertexImage, synthesizeCloudSpeech } from "./google-media.mjs";
 import { buildSceneJoinArgs, buildSceneVideoFilter } from "./video-effects.mjs";
 import { buildProgrammaticAudioArgs, buildProgrammaticAudioMixArgs, buildProgrammaticVideoArgs, programmaticFontFamily, resolveCaptionLanguage, resolveProgrammaticTheme } from "./programmatic-animation.mjs";
-import { buildPaperCutVideoArgs, mapWithConcurrency } from "./paper-cut-render.mjs";
-import { buildStoryPaperCutFrames } from "./story-paper-cut.mjs";
+import { buildFrameSequenceVideoArgs, mapWithConcurrency } from "./frame-render-utils.mjs";
 import { buildGenericCharacterFrames, validateCharacterSpec } from "./generic-character.mjs";
 import { createShortsPreview, readShortsPreview } from "./shorts-preview.mjs";
 import { spawn } from "node:child_process";
@@ -476,8 +475,9 @@ async function render(jobId, manifest, edits = {}) {
           run("rsvg-convert", ["--format", "png", "--output", pngPath, svgPath])
         );
         const framePattern = path.join(frameDir, "frame-%05d.png");
-        await run("ffmpeg", buildPaperCutVideoArgs({ width, height, durationSeconds: durationForScene, framePattern, audioPath: audio, outputPath: clip }));
+        await run("ffmpeg", buildFrameSequenceVideoArgs({ width, height, durationSeconds: durationForScene, framePattern, audioPath: audio, outputPath: clip, fps: 24 }));
       } else if (paperCutMode) {
+        const { buildStoryPaperCutFrames } = await import("./story-paper-cut.mjs");
         const frames = buildStoryPaperCutFrames({
           durationSeconds: durationForScene,
           width: 1920,
