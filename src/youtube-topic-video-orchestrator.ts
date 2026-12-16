@@ -222,14 +222,14 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
         const normalizedNarration = plan.scenes.map(scene => scene.narration).join(" ").replace(/\s+/g, " ").trim();
         if (normalizedScript !== normalizedNarration) throw new Error("Storyboard planner changed or omitted words from your script. Please retry; your original script was not replaced.");
       }
+      const jobId = crypto.randomUUID();
       const characterSpec = {
         ...plan.character,
-        source: { kind: input.referenceImageDataUrl ? "reference_image" : input.research ? "mixed" : "text", notes: input.characterName },
+        source: { kind: input.referenceImageDataUrl ? "reference_image" : input.research ? "mixed" : "text", referenceId: input.referenceImageDataUrl ? jobId : undefined, notes: input.characterName },
       };
       const scenes = plan.scenes.map(scene => ({ ...scene, transition: "cut" as const }));
       const sceneTexts = scenes.map(scene => scene.narration);
-      const jobId = crypto.randomUUID();
-      const brief = { topic, title, language, durationMinutes: input.durationMinutes, audience: input.audience, aspectRatio: input.aspectRatio, tone: input.tone, characterName: input.characterName, userScriptProvided: Boolean(scriptText), visualEngine: "generic-code-character-rig", mediaProviderCost: 0, aiProvider: { tier: planned.provider, model: planned.model, estimatedMaxCostUsd: planned.estimatedMaxCostUsd } };
+      const brief = { topic, title, language, durationMinutes: input.durationMinutes, audience: input.audience, aspectRatio: input.aspectRatio, tone: input.tone, characterName: input.characterName, userScriptProvided: Boolean(scriptText), visualEngine: "generic-code-character-rig", mediaProviderCost: null, aiProvider: { tier: planned.provider, model: planned.model, estimatedMaxCostUsd: planned.estimatedMaxCostUsd } };
       const now = new Date().toISOString();
       const script = { title, hook: sceneTexts[0], outline: scenes.map(scene => scene.onScreenText), narration: scriptText || sceneTexts.join(" "), description: title + " — code-generated character animation.", tags: ["Klassyfic", "Animation"], factCheckNotes: research.sources.length ? [] : ["No public research sources were found; verify factual claims before publishing."], researchSources: research.sources };
       const scenePlan = { scenes, totalDurationSeconds: total };
@@ -256,13 +256,13 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
       });
       if (renderResponse.status !== 202) {
         const detail = (await renderResponse.text().catch(()=>"" )).slice(0,500);
-        throw new Error("Renderer did not queue the free code-based preview (HTTP " + renderResponse.status + "): " + detail);
+        throw new Error("Renderer did not queue the code-based preview (HTTP " + renderResponse.status + "): " + detail);
       }
       const queued = await renderResponse.json().catch(()=>({})) as { jobId?: string; executionMode?: string; dispatchOutcomeUnknown?: boolean };
       if (queued.jobId !== jobId || queued.executionMode !== "cloud-run-jobs" || queued.dispatchOutcomeUnknown === true) {
         throw new Error("Renderer returned incomplete or ambiguous dispatch metadata; check job status before retrying.");
       }
-      return response({ jobId, status: "queued", stage: "render", sceneCount: scenes.length, totalDurationSeconds: total, script, scenePlan, visualEngine: "generic-code-character-rig", aiProvider: { tier: planned.provider, model: planned.model, paidFallbackAllowed: false }, researchSources: research.sources, referenceImageUsed: Boolean(input.referenceImageDataUrl), paidMediaProvidersCalled: false, renderer: queued, nextAction: "Call get_video_render_status until preview_ready, then create_video_preview_link. The MP4 remains private; no YouTube upload or publish occurred.", note: "Generic SVG character frames, captions and synthetic instrumental audio are rendered locally. Storyboard planning uses only the configured free AI endpoint; paid fallback, paid image/video generation and TTS are blocked." });
+      return response({ jobId, status: "queued", stage: "render", sceneCount: scenes.length, totalDurationSeconds: total, script, scenePlan, visualEngine: "generic-code-character-rig", aiProvider: { tier: planned.provider, model: planned.model, paidFallbackAllowed: false }, researchSources: research.sources, referenceImageUsed: Boolean(input.referenceImageDataUrl), paidMediaProvidersCalled: false, renderer: queued, nextAction: "Call get_video_render_status until preview_ready, then create_video_preview_link. The MP4 remains private; no YouTube upload or publish occurred.", note: "Generic SVG character frames, captions and instrumental audio are rendered locally. Storyboard planning uses the configured AI endpoint; paid fallback, paid image/video generation and TTS are blocked. Provider pricing depends on the configured endpoint." });
     } catch (error) { return fail(error); }
   });
 }
