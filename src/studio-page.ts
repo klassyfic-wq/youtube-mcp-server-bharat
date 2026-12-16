@@ -26,15 +26,15 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 <label class="choice"><input type="radio" name="style" value="Paper Cut" checked><span>Paper Cut</span></label>
 </div></div>
 <div class="two">
-<div class="field"><label for="language">Language</label><select id="language"><option value="Marathi">मराठी</option><option value="Hindi" disabled>हिन्दी · voice setup pending</option><option value="English" disabled>English · voice setup pending</option></select></div>
+<div class="field"><label for="language">Language</label><select id="language"><option value="Marathi">मराठी</option><option value="Hindi">हिन्दी</option><option value="English">English</option></select></div>
 <div class="field"><label for="duration">Duration</label><select id="duration"><option value="15 seconds">15 seconds</option><option value="30 seconds">30 seconds</option><option value="1 minute">1 minute</option><option value="3 minutes" disabled>3 minutes · coming soon</option></select></div>
 <div class="field"><label for="ratio">Video format</label><select id="ratio"><option value="16:9">YouTube · 16:9</option><option value="9:16">Reels / Shorts · 9:16</option><option value="1:1">Square · 1:1</option></select></div>
-<div class="field"><label for="voice">Audio</label><select id="voice"><option value="instrumental">Generated instrumental audio · free</option></select></div>
+<div class="field"><label for="voice">Audio</label><select id="voice"><option value="instrumental">Local instrumental audio · free</option></select></div>
 </div>
 <div class="field"><label for="character">Character description (optional)</label><input id="character" maxlength="500" placeholder="उदा. लाल कपडे, काळे केस, मोठे डोळे असलेली लहान मुलगी"></div><div class="field"><label for="reference-image">Reference image (optional)</label><input id="reference-image" type="file" accept="image/png,image/jpeg,image/webp"><p class="hint">PNG, JPEG or WebP · maximum 5 MiB. Used as visual guidance by the configured free vision model.</p></div>
 <button class="primary" type="submit">Preview video brief</button>
 </form>
-<div class="notice">Storyboard and character planning use the configured free AI model. Character frames, movement, captions and instrumental audio are rendered locally. Paid fallback, paid image/video generation and TTS are blocked.</div>
+<div class="notice">Storyboard and character planning use the configured free AI model. Character frames and captions are rendered locally with instrumental audio. Spoken narration is not generated in this provider-free path. Paid fallback, paid image/video generation and TTS are blocked.</div>
 </section>
 <aside class="panel"><h2>2. Your production brief</h2><div class="preview"><div class="preview-icon">🎬</div><h3 id="preview-title">Your story starts here</h3><p id="preview-copy">Fill in the brief and tap “Preview video brief” to see your selected settings.</p></div><pre class="summary" id="summary" aria-live="polite"></pre>
 <div id="job-controls" style="display:none;margin-top:14px">
@@ -152,7 +152,6 @@ createJobButton.addEventListener('click',async()=>{
  const referenceFile=document.getElementById('reference-image').files?.[0];
  if(referenceFile&&(referenceFile.size>5*1024*1024||!['image/png','image/jpeg','image/webp'].includes(referenceFile.type))){jobStatus.textContent='Reference image must be PNG, JPEG or WebP and no larger than 5 MiB.';return;}
  const language=document.getElementById('language').value;
- if(language!=='Marathi'){jobStatus.textContent='The configured production narration voice is currently Marathi. Hindi and English voice configuration is not deployed yet.';return;}
  createJobButton.disabled=true;jobStatus.textContent='Researching the subject, planning your script and character, then rendering the private animation. This may take several minutes…';
  try{
   const duration=document.getElementById('duration').value;
