@@ -69,7 +69,7 @@ test("Studio preserves a supplied script, uses a reference image, and queues gen
       research: true, idempotencyKey: "11111111-1111-4111-8111-111111111111",
     };
     const result = await handler(input);
-    assert.equal(result.isError, undefined);
+    assert.equal(result.isError, undefined, result.content?.[0]?.text || "orchestrator returned an error");
     const payload = JSON.parse(result.content[0].text);
     assert.equal(payload.status, "queued");
     assert.equal(payload.sceneCount, 3);
