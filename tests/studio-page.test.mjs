@@ -16,6 +16,7 @@ test("Studio page serves a no-store HTML brief preview on GET", async () => {
   assert.match(html, /Preview video brief/);
   assert.match(html, /Your complete script \/ instructions/);
   assert.match(html, /reference-image/);
+  assert.match(html, /creative-instructions/);
   assert.match(html, /maximum 5 MiB/);
   assert.match(html, /research:true/);
   assert.match(html, /referenceImageDataUrl/);
