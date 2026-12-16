@@ -71,9 +71,9 @@ The portal is the product surface and the source of truth for the project, scrip
 ## Existing-code audit (2026-12-17)
 
 - `src/studio-page.ts` currently presents a topic/brief form, one Paper Cut style, a short list of durations, an optional main-character text field, and private render controls. It is not yet a conversational script workspace and has no reference-image upload or web-research flow.
-- `renderer/story-paper-cut.mjs` contains a specifically drawn Fox scene. This is a prototype and must not remain the production character-generation architecture.
-- `renderer/paper-cut-character.mjs` contains a specifically drawn Bal Hanuman character. This is another prototype and must not remain a required/default production character.
-- `renderer/server.mjs` already has a `paper_cut` render path, but it consumes limited action/expression values and the current code is not a generic image-to-rig or text-to-character engine.
+- The earlier Fox-specific `renderer/story-paper-cut.mjs` prototype has been removed from the codebase and production image.
+- The earlier Bal Hanuman-specific `renderer/paper-cut-character.mjs` prototype has been removed from the codebase and production image.
+- `renderer/server.mjs` now uses the generic character schema for the new character path; the named Fox/Hanuman render paths were removed.
 - The existing renderer and portal should be evolved incrementally behind versioned contracts; do not replace working OAuth, private preview, Cloud Run dispatch, or YouTube rights controls unnecessarily.
 
 ## Delivery workstreams
@@ -105,7 +105,7 @@ The portal is the product surface and the source of truth for the project, scrip
 - User-supplied script text is checked against the concatenated scene narration. If the planner changes or omits words, the job is rejected rather than silently replacing the script.
 - Reference images are sent to the configured free vision-capable model and retained in the authenticated user's KV namespace with the job's 30-day TTL.
 - Paid fallback is explicitly disabled for this Studio planning call, regardless of whether paid credentials/fallback settings exist. Image generation, AI motion, and TTS are not invoked by this render path.
-- Renderer now accepts `renderMode: "generic_character"`, validates the character specification, and renders 24-fps vector frames with action/expression animation, per-scene procedural environments, and local instrumental audio.
+- Renderer now accepts `renderMode: "generic_character"`, validates the character specification, and renders 24-fps vector frames with action/expression animation, per-scene procedural environments, and local instrumental audio. The hard-coded Fox and Bal Hanuman source files and tests were deleted.
 - Added unit tests for generic character schema/rendering, multimodal free-only provider calls, and script/reference-image orchestration.
 
 ## Explicit remaining product gaps
