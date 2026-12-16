@@ -50,6 +50,7 @@ test("Studio preserves a supplied script, uses a reference image, and queues gen
       assert.equal(manifest.programmaticAudioMode, "music_only");
       assert.equal(manifest.voiceoverTracks.length, 3);
       assert.deepEqual(manifest.voiceoverTracks.map(x => x.characterAction), ["wave", "walk", "jump"]);
+      assert.deepEqual(manifest.voiceoverTracks.map(x => x.backgroundSpec.environment), ["meadow", "forest", "beach"]);
       assert.ok(manifest.voiceoverTracks.every(x => x.characterSpec.name === "Mira" && !x.imageUrl && !x.audioUrl));
     assert.equal(manifest.voiceoverTracks[0].characterSpec.source.referenceId, payload.jobId);
       assert.ok(manifest.subtitles.content.includes("The child waves."));
