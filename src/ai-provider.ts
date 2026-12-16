@@ -25,7 +25,7 @@ export type AiCallResult = {
   value: unknown;
   provider: "free" | "paid";
   model: string;
-  estimatedMaxCostUsd: number;
+  estimatedMaxCostUsd: number | null;
 };
 
 function providerUrl(value: string): URL {
@@ -111,7 +111,7 @@ export async function callAiProvider(
         value: await invoke(free, messages, options.temperature, maxOutputTokens),
         provider: "free",
         model: free.model,
-        estimatedMaxCostUsd: 0,
+        estimatedMaxCostUsd: null,
       };
     } catch (error) {
       if (!paid || env.AI_PAID_FALLBACK_ENABLED !== "true") throw error;
