@@ -6,62 +6,65 @@ function fakeServer() {
   const handlers = new Map();
   return { handlers, registerTool(name, _config, handler) { handlers.set(name, handler); } };
 }
+const plan = {
+  character: { name: "Mira", archetype: "human", style: "paper cut", palette: { body: "#d9a06c", clothing: "#d85b48" }, appearance: { hairStyle: "long" } },
+  scenes: [
+    { sceneNumber: 1, durationSeconds: 10, narration: "The child waves.", onScreenText: "A new day", characterAction: "wave", characterExpression: "happy" },
+    { sceneNumber: 2, durationSeconds: 10, narration: "The child walks.", onScreenText: "A new journey", characterAction: "walk", characterExpression: "thinking" },
+    { sceneNumber: 3, durationSeconds: 10, narration: "The child jumps.", onScreenText: "A happy ending", characterAction: "jump", characterExpression: "surprised" },
+  ],
+};
+function aiResponse() {
+  return Response.json({ choices: [{ message: { content: JSON.stringify(plan) } }] });
+}
 
-test("topic orchestration queues free code-based Paper Cut animation without external media providers", async () => {
-  const server = fakeServer();
-  const kv = new Map();
+test("Studio preserves a supplied script, uses a reference image, and queues generic code animation without paid media calls", async () => {
+  const server = fakeServer(), kv = new Map();
   const env = {
-    OAUTH_KV: {
-      async get(key) { return kv.get(key) ?? null; },
-      async put(key, value) { kv.set(key, value); },
-    },
-    RENDERER_API_URL: "https://renderer.example",
-    RENDERER_API_KEY: "renderer-key",
-    MEDIA_BASE_URL: "https://worker.example",
-    // Deliberately configured to prove that the free path never calls these.
-    AI_FREE_API_URL: "https://ai.example/v1/chat/completions",
-    AI_FREE_API_KEY: "unused",
-    IMAGE_API_URL: "https://renderer.example/v1/images/generations",
-    IMAGE_API_KEY: "unused",
-    TTS_API_URL: "https://renderer.example/v1/audio/speech",
-    TTS_API_KEY: "unused",
-    TTS_MODEL: "unused",
+    OAUTH_KV: { async get(key) { return kv.get(key) ?? null; }, async put(key, value) { kv.set(key, value); } },
+    RENDERER_API_URL: "https://renderer.example", RENDERER_API_KEY: "renderer-key", MEDIA_BASE_URL: "https://worker.example",
+    AI_FREE_API_URL: "https://ai.example/v1/chat/completions", AI_FREE_API_KEY: "free-key", AI_FREE_MODEL: "vision-free",
+    AI_PAID_API_URL: "https://paid.example/v1/chat/completions", AI_PAID_API_KEY: "paid-key", AI_PAID_MODEL: "paid-model", AI_PAID_FALLBACK_ENABLED: "true",
+    IMAGE_API_URL: "https://renderer.example/v1/images/generations", IMAGE_API_KEY: "unused",
+    TTS_API_URL: "https://renderer.example/v1/audio/speech", TTS_API_KEY: "unused", TTS_MODEL: "unused",
   };
   registerTopicVideoOrchestrator(server, { userId: "user-1" }, env);
   const originalFetch = globalThis.fetch;
-  const calls = { render: 0, providers: 0, youtube: 0 };
+  const calls = { render: 0, freeAi: 0, paidAi: 0, mediaProviders: 0, research: 0 };
   globalThis.fetch = async (input, init = {}) => {
     const url = new URL(String(input));
+    if (url.hostname === "en.wikipedia.org") { calls.research++; return Response.json({ query: { search: [] } }); }
+    if (url.hostname === "ai.example") {
+      calls.freeAi++;
+      const body = JSON.parse(init.body);
+      assert.equal(body.model, "vision-free");
+      assert.ok(Array.isArray(body.messages[1].content), "reference image is sent as a multimodal message");
+      assert.match(body.messages[1].content[1].image_url.url, /^data:image\\/png;base64,/);
+      return aiResponse();
+    }
+    if (url.hostname === "paid.example") { calls.paidAi++; return aiResponse(); }
     if (url.hostname === "renderer.example" && url.pathname === "/render") {
       calls.render++;
-      const body = JSON.parse(init.body);
-      const manifest = body.manifest;
-      assert.equal(manifest.renderMode, "paper_cut");
+      const body = JSON.parse(init.body), manifest = body.manifest;
+      assert.equal(manifest.renderMode, "generic_character");
       assert.equal(manifest.programmaticAudioMode, "music_only");
-      assert.equal(manifest.enableAiMotion, undefined);
-      assert.equal(manifest.requireAiMotionForAllScenes, undefined);
       assert.equal(manifest.voiceoverTracks.length, 3);
-      assert.deepEqual(manifest.voiceoverTracks.map(x => x.paperCutAction), ["walk", "talk", "jump"]);
-      assert.ok(manifest.voiceoverTracks.every(x => !x.imageUrl && !x.audioUrl));
-      assert.ok(manifest.subtitles.content.includes("चला, आज पाहूया"));
+      assert.deepEqual(manifest.voiceoverTracks.map(x => x.characterAction), ["wave", "walk", "jump"]);
+      assert.ok(manifest.voiceoverTracks.every(x => x.characterSpec.name === "Mira" && !x.imageUrl && !x.audioUrl));
+      assert.ok(manifest.subtitles.content.includes("The child waves."));
       return Response.json({ jobId: body.jobId, executionMode: "cloud-run-jobs" }, { status: 202 });
     }
-    if (url.hostname === "ai.example" || url.pathname.includes("/images/") || url.pathname.includes("/audio/")) calls.providers++;
-    if (url.hostname === "youtube.example") calls.youtube++;
+    if (url.pathname.includes("/images/") || url.pathname.includes("/audio/")) calls.mediaProviders++;
     throw new Error("Unexpected fetch: " + url);
   };
   try {
     const handler = server.handlers.get("create_topic_video_private_preview");
+    const referenceImageDataUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aWQAAAAASUVORK5CYII=";
     const input = {
-      topic: "बाल हनुमानाची छोटी गोष्ट",
-      title: "बाल हनुमान",
-      language: "Marathi",
-      durationMinutes: 0.5,
-      audience: "children",
-      aspectRatio: "16:9",
-      tone: "Paper Cut animation",
-      characterName: "Mira",
-      idempotencyKey: "11111111-1111-4111-8111-111111111111",
+      topic: "A child story", script: "The child waves. The child walks. The child jumps.",
+      title: "A child story", language: "English", durationMinutes: 0.5, audience: "children",
+      aspectRatio: "16:9", tone: "2D illustrated", characterName: "Mira", referenceImageDataUrl,
+      research: true, idempotencyKey: "11111111-1111-4111-8111-111111111111",
     };
     const result = await handler(input);
     assert.equal(result.isError, undefined);
@@ -69,40 +72,38 @@ test("topic orchestration queues free code-based Paper Cut animation without ext
     assert.equal(payload.status, "queued");
     assert.equal(payload.sceneCount, 3);
     assert.equal(payload.totalDurationSeconds, 30);
-    assert.equal(payload.visualEngine, "code-based-paper-cut");
-    assert.equal(payload.externalMediaProvidersCalled, false);
+    assert.equal(payload.visualEngine, "generic-code-character-rig");
+    assert.equal(payload.referenceImageUsed, true);
+    assert.equal(payload.paidMediaProvidersCalled, false);
     assert.equal(calls.render, 1);
-    assert.equal(calls.providers, 0);
-    assert.equal(calls.youtube, 0);
+    assert.equal(calls.freeAi, 1);
+    assert.equal(calls.paidAi, 0);
+    assert.equal(calls.mediaProviders, 0);
+    assert.equal(calls.research, 1);
     const job = JSON.parse(kv.get("youtube:video-job:user-1:" + payload.jobId));
     assert.equal(job.stage, "render");
     assert.ok(job.artifacts.videoPreview);
     const manifest = JSON.parse(kv.get("youtube:video-media-manifest:user-1:" + payload.jobId));
-    assert.equal(manifest.renderMode, "paper_cut");
+    assert.equal(manifest.renderMode, "generic_character");
     assert.equal(manifest.voiceoverTracks.reduce((sum, scene) => sum + scene.durationSeconds, 0), 30);
-
+    assert.equal(kv.get("youtube:video-reference-image:user-1:" + payload.jobId), referenceImageDataUrl);
     const repeated = await handler(input);
     const repeatedPayload = JSON.parse(repeated.content[0].text);
     assert.equal(repeatedPayload.status, "already_started");
     assert.equal(repeatedPayload.jobId, payload.jobId);
     assert.equal(calls.render, 1);
-    assert.equal(calls.providers, 0);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
+    assert.equal(calls.freeAi, 1);
+  } finally { globalThis.fetch = originalFetch; }
 });
 
-test("free Paper Cut mode rejects durations beyond its current 90-second limit", async () => {
+test("provider-free animation rejects durations beyond the 90-second renderer limit before making AI calls", async () => {
   const server = fakeServer();
   registerTopicVideoOrchestrator(server, { userId: "user-1" }, {
     OAUTH_KV: { async get() { return null; }, async put() {} },
-    RENDERER_API_URL: "https://renderer.example",
-    RENDERER_API_KEY: "renderer-key",
-    MEDIA_BASE_URL: "https://worker.example",
+    RENDERER_API_URL: "https://renderer.example", RENDERER_API_KEY: "renderer-key", MEDIA_BASE_URL: "https://worker.example",
   });
   const result = await server.handlers.get("create_topic_video_private_preview")({
-    topic: "A story", title: "A story", language: "Marathi", durationMinutes: 2,
-    audience: "children", aspectRatio: "16:9", tone: "Paper Cut",
+    topic: "A story", title: "A story", language: "Marathi", durationMinutes: 2, audience: "children", aspectRatio: "16:9", tone: "2D",
   });
   assert.equal(result.isError, true);
   assert.match(result.content[0].text, /9 to 90 seconds/);
