@@ -46,12 +46,12 @@ character = {
     "source": {"kind": "text", "notes": "Deterministic generic character renderer E2E fixture."}
 }
 specs = [
-    ("नमस्कार! आपल्या गोष्टीत स्वागत आहे.", "नमस्कार! स्वागत आहे", "wave", "happy"),
-    ("चला, नवीन जग शोधूया आणि पुढे चालूया.", "नवीन जग शोधूया", "walk", "thinking"),
-    ("शेवटी आनंदाने उडी मारूया!", "आनंदी शेवट", "jump", "surprised"),
+    ("नमस्कार! आपल्या गोष्टीत स्वागत आहे.", "नमस्कार! स्वागत आहे", "wave", "happy", "meadow"),
+    ("चला, नवीन जग शोधूया आणि पुढे चालूया.", "नवीन जग शोधूया", "walk", "thinking", "forest"),
+    ("शेवटी आनंदाने उडी मारूया!", "आनंदी शेवट", "jump", "surprised", "beach"),
 ]
 tracks = []
-for index, (narration, overlay, action, expression) in enumerate(specs, start=1):
+for index, (narration, overlay, action, expression, environment) in enumerate(specs, start=1):
     tracks.append({
         "sceneNumber": index,
         "startSeconds": (index - 1) * 5,
@@ -61,6 +61,7 @@ for index, (narration, overlay, action, expression) in enumerate(specs, start=1)
         "characterSpec": character,
         "characterAction": action,
         "characterExpression": expression,
+        "backgroundSpec": {"environment": environment},
         "transition": "cut"
     })
 manifest = {
@@ -202,7 +203,7 @@ Production generic-character E2E run: ${GITHUB_RUN_ID:-manual}-${GITHUB_RUN_ATTE
 Render job ID: $JOB_ID
 Shorts preview ID: $SHORTS_ID
 Renderer mode: generic_character
-Three procedural character scenes with wave, walk and jump actions.
+Three procedural character scenes with meadow, forest and beach environments plus wave, walk and jump actions.
 No paid AI image, AI motion/video, Google TTS or external audio generation was invoked.
 Local instrumental audio and captions are included.
 The Shorts preview was created from the actual rendered character MP4.
