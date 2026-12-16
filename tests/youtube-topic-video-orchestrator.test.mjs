@@ -51,6 +51,7 @@ test("Studio preserves a supplied script, uses a reference image, and queues gen
       assert.equal(manifest.voiceoverTracks.length, 3);
       assert.deepEqual(manifest.voiceoverTracks.map(x => x.characterAction), ["wave", "walk", "jump"]);
       assert.ok(manifest.voiceoverTracks.every(x => x.characterSpec.name === "Mira" && !x.imageUrl && !x.audioUrl));
+    assert.equal(manifest.voiceoverTracks[0].characterSpec.source.referenceId, payload.jobId);
       assert.ok(manifest.subtitles.content.includes("The child waves."));
       return Response.json({ jobId: body.jobId, executionMode: "cloud-run-jobs" }, { status: 202 });
     }
