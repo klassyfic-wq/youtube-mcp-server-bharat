@@ -112,7 +112,7 @@ The portal is the product surface and the source of truth for the project, scrip
 
 This branch is a substantial first integration, not a claim that a complete Claude-equivalent assistant is already production-ready:
 
-- The free AI model endpoint must be configured in Cloudflare Worker secrets/vars. It must support JSON chat completions; reference-image mode additionally requires vision/multimodal support. If unavailable, Studio fails closed and does not use paid fallback.
+- The AI endpoint must be configured in Cloudflare Worker secrets/vars. It must support JSON chat completions; reference-image mode additionally requires vision/multimodal support. Studio fails closed and does not use paid fallback. The application cannot verify vendor pricing: configure an endpoint independently confirmed as free or self-hosted; app-reported provider cost is unknown, not guaranteed zero.
 - Research currently uses Wikipedia search only. It is not broad Internet research, and source material must still be reviewed.
 - The procedural character rig currently supports one primary character per scene and a limited set of stylized 2D traits. It does not yet reconstruct arbitrary image anatomy, detailed costumes, or multiple interacting characters.
 - Reference images guide the free vision model's structured description; they are not converted pixel-perfectly into layered skeletal rigs.
