@@ -145,6 +145,7 @@ const StudioPlanSchema = z.object({
     onScreenText: z.string().trim().max(200).default(""),
     characterAction: z.enum(["idle", "wave", "talk", "walk", "run", "jump", "dance", "point"]).default("talk"),
     characterExpression: z.enum(["happy", "sad", "surprised", "angry", "thinking", "neutral"]).default("happy"),
+    backgroundSpec: z.object({ environment: z.enum(["meadow", "forest", "city", "space", "beach", "room", "mountain"]), skyColor: z.string().optional(), groundColor: z.string().optional(), accentColor: z.string().optional() }).optional(),
   })).min(1).max(30),
 });
 
@@ -203,6 +204,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
           "Keep the character's palette, silhouette and costume consistent in every scene.",
           "Each scene must use a visible character action and expression; vary actions naturally.",
           "Scene durations must sum to targetSeconds within 10 percent; each scene is 3 to 30 seconds.",
+          "Choose a suitable scene background from meadow, forest, city, space, beach, room or mountain; use color values only as #RRGGBB.",
           "Return only JSON matching the required character and scenes schema. Do not add unsupported historical facts."
         ]
       };
@@ -227,7 +229,8 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
         ...plan.character,
         source: { kind: input.referenceImageDataUrl ? "reference_image" : input.research ? "mixed" : "text", referenceId: input.referenceImageDataUrl ? jobId : undefined, notes: input.characterName },
       };
-      const scenes = plan.scenes.map(scene => ({ ...scene, transition: "cut" as const }));
+      const defaultEnvironments = ["meadow", "forest", "beach", "city", "mountain", "room", "space"] as const;
+      const scenes = plan.scenes.map((scene, index) => ({ ...scene, backgroundSpec: scene.backgroundSpec ?? { environment: defaultEnvironments[index % defaultEnvironments.length] }, transition: "cut" as const }));
       const sceneTexts = scenes.map(scene => scene.narration);
       const brief = { topic, title, language, durationMinutes: input.durationMinutes, audience: input.audience, aspectRatio: input.aspectRatio, tone: input.tone, characterName: input.characterName, userScriptProvided: Boolean(scriptText), visualEngine: "generic-code-character-rig", mediaProviderCost: null, aiProvider: { tier: planned.provider, model: planned.model, estimatedMaxCostUsd: planned.estimatedMaxCostUsd } };
       const now = new Date().toISOString();
@@ -245,7 +248,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
       const tracks = scenes.map(scene => {
         const start = cursor; const end = start + scene.durationSeconds; cursor = end;
         cues.push({ start, end, text: scene.narration });
-        return { sceneNumber: scene.sceneNumber, startSeconds: start, durationSeconds: scene.durationSeconds, narrationText: scene.narration, onScreenText: scene.onScreenText, characterSpec, characterAction: scene.characterAction, characterExpression: scene.characterExpression, transition: scene.transition };
+        return { sceneNumber: scene.sceneNumber, startSeconds: start, durationSeconds: scene.durationSeconds, narrationText: scene.narration, onScreenText: scene.onScreenText, characterSpec, characterAction: scene.characterAction, characterExpression: scene.characterExpression, backgroundSpec: scene.backgroundSpec, transition: scene.transition };
       });
       const subtitleSrt = cues.map((cue,index)=>`${index+1}\n${srtTime(cue.start)} --> ${srtTime(cue.end)}\n${cue.text}\n`).join("\n");
       const renderManifest = { schemaVersion: 1, jobId, language, title, targetDurationSeconds: total, aspectRatio: input.aspectRatio, renderMode: "generic_character", programmaticAudioMode: "music_only", voiceoverTracks: tracks, subtitles: { format: "srt", content: subtitleSrt }, renderer: { engine: "ffmpeg-svg-frames", status: "queued" } };
