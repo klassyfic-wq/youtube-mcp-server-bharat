@@ -8,7 +8,7 @@ This document records the code paths added to the instruction-driven Studio bran
 - Topic research now queries Wikipedia, Wikidata entity search, and Wikimedia Commons media metadata in parallel.
 - Results are normalized into source type, title, URL, and excerpt/license summary and passed to the storyboard planner.
 - Commons search results are research leads only. The system does not automatically reuse media assets or treat a search result as cleared for commercial use.
-- Research coverage is still not a general-purpose whole-web search engine. No external paid search API is called.
+- An optional Brave Search API adapter can add broader web results when BRAVE_SEARCH_API_KEY is configured. It is disabled by default; the operator must verify the provider plan/quota before enabling it. Wikimedia APIs remain the free public-source fallback.
 
 ### Reference-guided character specification
 - Reference images are passed to the configured vision-capable planning endpoint.
@@ -32,7 +32,7 @@ This document records the code paths added to the instruction-driven Studio bran
 - Renderer APIs are protected by the shared renderer bearer secret and are intended to be called by the authenticated Worker only.
 
 ### Local voice and lip sync
-- Docker image installs the Piper TTS runtime.
+- Docker image installs Piper TTS 1.9.2 (GPL-3.0-or-later runtime). Include its license notices when distributing the image.
 - synthesize_video_scene_voice writes locally generated audio into the private scene artifact and switches the scene to narration-with-music mode.
 - Voice-model files are not bundled. Configure PIPER_VOICE_MODEL with an absolute model path and review that voice's own MODEL_CARD/license.
 - The model filename is checked against the requested language to avoid silently using a mismatched voice.
@@ -50,6 +50,7 @@ This document records the code paths added to the instruction-driven Studio bran
 
 ## Configuration required before production use
 
+- BRAVE_SEARCH_API_KEY (optional): enables broader web search. Leave unset to avoid external search-provider charges; confirm any plan/quota before enabling.
 - AI_FREE_API_URL, AI_FREE_API_KEY, and AI_FREE_MODEL: OpenAI-compatible planning endpoint. Reference-image mode needs image_url/vision support. Confirm the endpoint's real pricing independently; paid fallback is blocked but an API-compatible URL does not prove free pricing.
 - RENDERER_API_URL and RENDERER_API_KEY: authenticated renderer service.
 - PIPER_VOICE_MODEL: absolute path to an installed Piper ONNX voice model; the paired .onnx.json config must be beside it.
