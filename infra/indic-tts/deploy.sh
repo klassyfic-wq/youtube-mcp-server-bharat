@@ -40,13 +40,13 @@ HF_VERSION=""
 TMP_DIR=""
 cleanup() {
   if [[ -n "${HF_VERSION:-}" ]]; then
-    gcloud secrets versions destroy "$HF_VERSION" --project "$GCP_PROJECT_ID" --quiet >/dev/null 2>&1 || true
+    gcloud secrets versions destroy "$HF_VERSION" --secret="$HF_SECRET" --project "$GCP_PROJECT_ID" --quiet >/dev/null 2>&1 || true
   fi
   gcloud secrets delete "$HF_SECRET" --project "$GCP_PROJECT_ID" --quiet >/dev/null 2>&1 || true
   if [[ -n "${TMP_DIR:-}" ]]; then rm -rf "$TMP_DIR"; fi
 }
 trap cleanup EXIT
-HF_VERSION="$(printf '%s' "$HF_TOKEN" | gcloud secrets versions add "$HF_SECRET" --data-file=- --project "$GCP_PROJECT_ID" --format='value(name)')"
+HF_VERSION="$(printf '%s' "$HF_TOKEN" | gcloud secrets versions add "$HF_SECRET" --data-file=- --project "$GCP_PROJECT_ID" --format='value(name)' | sed 's#.*/##')"
 
 ensure_secret "$API_SECRET"
 if ! gcloud secrets versions list "$API_SECRET" --project "$GCP_PROJECT_ID" --limit=1 --format='value(name)' | grep -q .; then
