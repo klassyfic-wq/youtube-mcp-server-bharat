@@ -32,7 +32,7 @@ async function saveCharacterUnlocked({dataDir,owner,character,metadata={},refere
     const extension=match[1]==="jpeg"?"jpg":match[1];referenceImageFile=id+".reference."+extension;
     const imageTemp=path.join(dir,referenceImageFile+"."+randomUUID()+".tmp");await writeFile(imageTemp,bytes,{mode:0o600});await rename(imageTemp,path.join(dir,referenceImageFile));
   }
-  const record={id,owner,version:Number.isInteger(metadata.version)&&metadata.version>0?metadata.version:(previous?.version??0)+1,character:spec,metadata:{sourceUrls:Array.isArray(metadata.sourceUrls)?metadata.sourceUrls.filter(v=>typeof v==="string").slice(0,30):[],license:typeof metadata.license==="string"?metadata.license.slice(0,300):"unknown",referenceAssetId:typeof metadata.referenceAssetId==="string"?metadata.referenceAssetId.slice(0,128):null,referenceImageFile},updatedAt:new Date().toISOString()};
+  const record={id,owner,version:(previous?.version??0)+1,character:spec,metadata:{sourceUrls:Array.isArray(metadata.sourceUrls)?metadata.sourceUrls.filter(v=>typeof v==="string").slice(0,30):[],license:typeof metadata.license==="string"?metadata.license.slice(0,300):"unknown",referenceAssetId:typeof metadata.referenceAssetId==="string"?metadata.referenceAssetId.slice(0,128):null,referenceImageFile},updatedAt:new Date().toISOString()};
   const target=path.join(dir,id+".json"), temp=target+"."+randomUUID()+".tmp";
   await writeFile(temp,JSON.stringify(record,null,2),{encoding:"utf8",mode:0o600});
   await rename(temp,target);
