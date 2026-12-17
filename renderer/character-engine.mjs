@@ -71,12 +71,12 @@ function motionOffset(channel,t,action) {
   return [0,0];
 }
 
-function renderPart(part, t, action, expression, mouthShape, gazeX=0) {
+function renderPart(part, t, action, expression, mouthShape, gazeX=0, gazeY=0) {
   const x = finite(part.x, finite(part.cx));
   const y = finite(part.y, finite(part.cy));
   const channels=Array.isArray(part.motions)?part.motions:part.motion?[part.motion]:[];
   const [motionX,motionY]=channels.reduce((total,channel)=>{const offset=motionOffset(channel,t,action);return [total[0]+offset[0],total[1]+offset[1]];},[0,0]);
-  const dx=motionX+(part.gaze===true?Math.max(-12,Math.min(12,finite(gazeX))):0),dy=motionY;
+  const dx=motionX+(part.gaze===true?Math.max(-12,Math.min(12,finite(gazeX))):0),dy=motionY+(part.gaze===true?Math.max(-10,Math.min(10,finite(gazeY))):0);
   const rotation=finite(part.rotation)+channels.reduce((total,channel)=>total+(channel==="jump"?0:motionFor(channel,t,action)),0);
   const px = finite(part.pivotX,x), py = finite(part.pivotY,y);
   const transform = `translate(${number(dx)} ${number(dy)}) rotate(${number(rotation)} ${number(px)} ${number(py)})`;
@@ -91,7 +91,7 @@ function renderPart(part, t, action, expression, mouthShape, gazeX=0) {
   return `<g id="part-${part.id}" transform="${transform}" opacity="${number(opacity)}">${shape}</g>`;
 }
 
-export function renderCharacterFrame({spec,width=1920,height=1080,timeSeconds=0,action="idle",expression="neutral",background="#dcecf5",includeBackground=true,positionX=960,positionY=570,scale=1,mouthShape,gazeX=0}={}) {
+export function renderCharacterFrame({spec,width=1920,height=1080,timeSeconds=0,action="idle",expression="neutral",background="#dcecf5",includeBackground=true,positionX=960,positionY=570,scale=1,mouthShape,gazeX=0,gazeY=0}={}) {
   validateCharacterSpec(spec);
   if (!Number.isInteger(width)||!Number.isInteger(height)||width<320||height<180||width>3840||height>2160) throw new Error("Character frame dimensions are invalid.");
   if (!Number.isFinite(timeSeconds)||timeSeconds<0||timeSeconds>3600) throw new Error("Character frame time is invalid.");
@@ -101,7 +101,7 @@ export function renderCharacterFrame({spec,width=1920,height=1080,timeSeconds=0,
   if (!Number.isFinite(positionX)||!Number.isFinite(positionY)||!Number.isFinite(scale)||scale<0.25||scale>2) throw new Error("Character stage transform is invalid.");
   const byId=new Map(spec.parts.map(part=>[part.id,part]));
   const parts=[...spec.parts].sort((a,b)=>finite(a.z,0)-finite(b.z,0)).map(part=>{
-    let rendered=renderPart(part,timeSeconds,action,expression,mouthShape,gazeX),parent=part.parent,depth=0;
+    let rendered=renderPart(part,timeSeconds,action,expression,mouthShape,gazeX,gazeY),parent=part.parent,depth=0;
     while(parent&&depth++<100){
       const ancestor=byId.get(parent);if(!ancestor)break;
       const ax=finite(ancestor.x,finite(ancestor.cx)),ay=finite(ancestor.y,finite(ancestor.cy));
