@@ -441,15 +441,18 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const manifest=JSON.parse(rawManifest) as Manifest;const subtitlesFollowNarration=manifest.subtitles.content===buildNarrationSrt(manifest.voiceoverTracks);const track=manifest.voiceoverTracks.find(t=>t.sceneNumber===sceneNumber);if(!track)throw new Error("Scene not found in video manifest.");
       const pendingMix=manifest.voiceoverTracks.find(item=>item.audioArtifactRef==="pending-dialogue-mix");if(pendingMix)throw new Error("Scene "+pendingMix.sceneNumber+" has speaker audio that has not been mixed. Call mix_video_scene_dialogue for every changed multi-speaker scene before revising.");
       if(patch.narrationText&&patch.narrationText!==track.narrationText&&track.audioArtifactRef)throw new Error("Narration changed but the scene still has an older voice track. Call synthesize_video_scene_voice with the revised text first, then call revise_video_scene again.");
-      if(patch.sceneSpec&&Array.isArray(track.dialogueAudioTracks)&&track.dialogueAudioTracks.length){
+      if(patch.sceneSpec){
         const oldCast=Array.isArray((track.sceneSpec as Record<string,unknown>)?.characters)?(track.sceneSpec as {characters:Array<Record<string,unknown>>}).characters:[];
         const newCast=Array.isArray((patch.sceneSpec as Record<string,unknown>).characters)?(patch.sceneSpec as {characters:Array<Record<string,unknown>>}).characters:oldCast;
         const oldDialogue=new Map<string,string>(oldCast.map(actor=>[String(actor.id??""),String(actor.dialogue??"")] as const));
         const nextDialogue=new Map<string,string>(newCast.map(actor=>[String(actor.id??""),String(actor.dialogue??"")] as const));
-        const savedSpeakers=new Map<string,string>((track.dialogueAudioTracks as Array<Record<string,unknown>>).map(item=>[String(item.characterId??""),String(item.text??"")] as const));
         const changedIds=new Set([...oldDialogue.keys(),...nextDialogue.keys()].filter(id=>oldDialogue.get(id)!==nextDialogue.get(id)));
-        const changedDialogue=[...changedIds].some(id=>{const expected=nextDialogue.get(id)??"";return expected?savedSpeakers.get(id)!==expected:savedSpeakers.has(id);});
-        if(changedDialogue)throw new Error("Character dialogue does not match saved speaker audio. Re-synthesize changed speakers with revised text; call remove_video_scene_speaker_voice for removed speakers; mix remaining dialogue, align lip sync, then call revise_video_scene again.");
+        if(changedIds.size){
+          const savedSpeakers=new Map<string,string>((Array.isArray(track.dialogueAudioTracks)?track.dialogueAudioTracks as Array<Record<string,unknown>>:[]).map(item=>[String(item.characterId??""),String(item.text??"")] as const));
+          const changedDialogue=[...changedIds].some(id=>{const expected=nextDialogue.get(id)??"";return expected?savedSpeakers.get(id)!==expected:savedSpeakers.has(id);});
+          if(changedDialogue&&savedSpeakers.size)throw new Error("Character dialogue does not match saved speaker audio. Re-synthesize changed speakers with revised text; call remove_video_scene_speaker_voice for removed speakers; mix remaining dialogue, align lip sync, then call revise_video_scene again.");
+          if(changedDialogue&&track.audioArtifactRef)throw new Error("Character dialogue changed while this scene has narration-only audio. Re-synthesize the revised scene narration or remove the old audio before applying the cast change.");
+        }
       }
       const {subtitleSrt,sceneSpec:sceneSpecPatch,...scenePatch}=patch;
       Object.assign(track,scenePatch);
