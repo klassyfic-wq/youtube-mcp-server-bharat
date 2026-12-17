@@ -13,6 +13,7 @@ This document records the code paths added to the instruction-driven Studio bran
 ### Reference-guided character specification
 - Reference images are passed to the configured vision-capable planning endpoint.
 - Character appearance schema includes head shape, hair, ears/tail, accessories, eye color, body shape, palette, and proportions.
+- Planner can return editable vector parts (ellipse/circle/rect/safe SVG path), z-order, parent pivots, motion channels and expression-specific visibility. The renderer uses a generic vector rig when parts are supplied and the procedural archetype renderer as a fallback.
 - Reference images are saved privately with the user's character record.
 - This is structured stylized reconstruction into the supported vector rig, not pixel-accurate segmentation, arbitrary pose reconstruction, or automatic 3D mesh generation.
 
