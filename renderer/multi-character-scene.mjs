@@ -20,7 +20,7 @@ export function validateMultiCharacterScene(input) {
     const scale = Number.isFinite(actor.scale) ? clamp(actor.scale,.35,.9) : input.characters.length > 2 ? .62 : .82;
     const action = ACTIONS.has(actor.action) ? actor.action : "idle";
     const expression = EXPRESSIONS.has(actor.expression) ? actor.expression : "happy";
-    return {id,character,positionX:x,positionY:y,scale,action,expression,dialogue:typeof actor.dialogue==="string"?actor.dialogue.slice(0,1000):"",gazeTarget:typeof actor.gazeTarget==="string"?actor.gazeTarget.slice(0,64):undefined};
+    return {id,character,positionX:x,positionY:y,scale,action,expression,dialogue:typeof actor.dialogue==="string"?actor.dialogue.slice(0,1000):"",gazeTarget:typeof actor.gazeTarget==="string"?actor.gazeTarget.slice(0,64):undefined,mouthCues:Array.isArray(actor.mouthCues)?actor.mouthCues.filter(c=>c&&Number.isFinite(c.start)&&Number.isFinite(c.end)&&c.end>c.start&&/^[A-HX]$/.test(c.shape)).slice(0,5000):[]};
   });
   return {characters,backgroundSpec:input.backgroundSpec||{},title:typeof input.title==="string"?input.title.slice(0,160):""};
 }
@@ -32,10 +32,11 @@ export function buildMultiCharacterFrames({scene,durationSeconds,fps=24,width=19
   return Array.from({length:Math.ceil(durationSeconds*fps)},(_,frameIndex)=>{
     const timeSeconds=frameIndex/fps;
     const layers=spec.characters.map((actor,index)=>{
+      const cue=actor.mouthCues.find(c=>timeSeconds>=c.start&&timeSeconds<c.end);
       const svg=renderGenericCharacterFrame({
         character:actor.character,width,height,timeSeconds,action:actor.action,expression:actor.expression,
         backgroundSpec:spec.backgroundSpec,includeBackground:index===0,positionX:actor.positionX,positionY:actor.positionY,
-        actorScale:actor.scale,showTitle:false
+        actorScale:actor.scale,mouthShape:cue?.shape,showTitle:false
       });
       const inner=svg.replace(/^<svg[^>]*>/,"").replace(/<\/svg>\s*$/,"").replace(/<text x="960" y="90"[\s\S]*?<\/text>/g,"");
       return inner;
