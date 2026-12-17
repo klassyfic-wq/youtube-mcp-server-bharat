@@ -15,7 +15,14 @@ export async function saveCharacter({dataDir,owner,character,metadata={},referen
   if(typeof referenceImageDataUrl==="string"){
     const match=referenceImageDataUrl.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/);
     if(!match)throw new Error("Reference image must be a PNG, JPEG or WebP data URL.");
-    const bytes=Buffer.from(match[2],"base64");if(!bytes.length||bytes.length>5*1024*1024)throw new Error("Reference image must be no larger than 5 MiB.");
+    const encoded=match[2];
+    if(encoded.length>Math.ceil(5*1024*1024/3)*4||encoded.length%4!==0||!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded))throw new Error("Reference image contains invalid or oversized Base64 data.");
+    const bytes=Buffer.from(encoded,"base64");
+    if(!bytes.length||bytes.length>5*1024*1024||bytes.toString("base64")!==encoded)throw new Error("Reference image must be no larger than 5 MiB and use canonical Base64.");
+    const isPng=bytes.length>=8&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
+    const isJpeg=bytes.length>=3&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255;
+    const isWebp=bytes.length>=12&&bytes.toString("ascii",0,4)==="RIFF"&&bytes.toString("ascii",8,12)==="WEBP";
+    if((match[1]==="png"&&!isPng)||(match[1]==="jpeg"&&!isJpeg)||(match[1]==="webp"&&!isWebp))throw new Error("Reference image content does not match its declared image type.");
     const extension=match[1]==="jpeg"?"jpg":match[1];referenceImageFile=id+".reference."+extension;
     const imageTemp=path.join(dir,referenceImageFile+"."+randomUUID()+".tmp");await writeFile(imageTemp,bytes,{mode:0o600});await rename(imageTemp,path.join(dir,referenceImageFile));
   }
