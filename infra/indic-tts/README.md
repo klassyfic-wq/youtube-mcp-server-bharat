@@ -27,7 +27,7 @@ The script:
 3. Stores a generated internal API key in Secret Manager.
 4. Builds the upstream CPU Docker image with Cloud Build.
 5. Deploys a single warm, IAM-private Cloud Run service named `klassyfic-indic-tts` with CPU always allocated; this keeps its in-memory batch worker available between submit and poll requests.
-6. Grants only the renderer service identity `roles/run.invoker` and configures the renderer with `INDIC_TTS_API_URL` and `INDIC_TTS_API_KEY`. The renderer obtains a short-lived Google identity token from the Cloud Run metadata server for service calls.
+6. Grants only the renderer service identity `roles/run.invoker` and configures the renderer with `INDIC_TTS_API_URL` and `INDIC_TTS_API_KEY`. The renderer obtains a short-lived Google identity token from the Cloud Run metadata server for service calls. The script also caps the renderer control-plane service at one instance because character-library write locks are currently process-local; rendering itself remains in Cloud Run Jobs.
 
 The VEXYL service requires Cloud Run IAM authentication and a generated X-API-Key for synthesis endpoints. Only the renderer service identity is granted `roles/run.invoker`; requests carry a short-lived Google identity token plus the API key. Do not expose or log the API key.
 
