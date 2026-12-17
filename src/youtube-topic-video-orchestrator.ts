@@ -190,6 +190,7 @@ const StudioPlanSchema = z.object({
       positionY: z.number().min(430).max(760).optional(),
       scale: z.number().min(.35).max(.9).optional(),
       dialogue: z.string().max(1000).optional(),
+      dialogueStartSeconds: z.number().min(0).max(30).optional(),
       gazeTarget: z.string().max(64).optional(),
     })).max(4).optional(),
     interactions: z.array(z.object({
@@ -274,7 +275,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
           "Choose a scene background from meadow, forest, city, space, beach, room or mountain. Use color values only as #RRGGBB.",
           "Scene durations must sum to targetSeconds within 10 percent; each scene is 3 to 30 seconds.",
           "Choose a suitable scene background from meadow, forest, city, space, beach, room or mountain; use color values only as #RRGGBB.",
-          "Return JSON matching {character:{id,name,archetype,style,palette,appearance,proportions},characters:[additional character specs],scenes:[{sceneNumber,durationSeconds,narration,onScreenText,characterAction,characterExpression,cast:[{characterId,action,expression,positionX,positionY,scale,dialogue,gazeTarget}],interactions:[{actorId,targetId,type,startSeconds,endSeconds}],backgroundSpec}],totalDurationSeconds}. Keep character IDs stable across scenes. Do not add unsupported historical facts."
+          "Return JSON matching {character:{id,name,archetype,style,palette,appearance,proportions},characters:[additional character specs],scenes:[{sceneNumber,durationSeconds,narration,onScreenText,characterAction,characterExpression,cast:[{characterId,action,expression,positionX,positionY,scale,dialogue,dialogueStartSeconds,gazeTarget}],interactions:[{actorId,targetId,type,startSeconds,endSeconds}],backgroundSpec}],totalDurationSeconds}. Keep character IDs stable across scenes. Do not add unsupported historical facts."
         ]
       };
       const userContent = input.referenceImageDataUrl
@@ -321,7 +322,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
         const cast = castIds.map(id => characterById.get(id)).filter((character): character is typeof characterSpecs[number] => character !== undefined);
         const sceneCast = cast.length >= 1 ? cast.slice(0,4).map((character, actorIndex) => {
           const actorPlan = mappedCast?.find(actor => actor.characterId === character.id);
-          return { id: character.id, character, action: actorPlan?.action ?? (actorIndex === 0 ? scene.characterAction : "idle"), expression: actorPlan?.expression ?? (actorIndex === 0 ? scene.characterExpression : "happy"), positionX: actorPlan?.positionX, positionY: actorPlan?.positionY, scale: actorPlan?.scale, dialogue: actorPlan?.dialogue, gazeTarget: actorPlan?.gazeTarget };
+          return { id: character.id, character, action: actorPlan?.action ?? (actorIndex === 0 ? scene.characterAction : "idle"), expression: actorPlan?.expression ?? (actorIndex === 0 ? scene.characterExpression : "happy"), positionX: actorPlan?.positionX, positionY: actorPlan?.positionY, scale: actorPlan?.scale, dialogue: actorPlan?.dialogue, dialogueStartSeconds: actorPlan?.dialogueStartSeconds, gazeTarget: actorPlan?.gazeTarget };
         }) : [];
         const interactions = scene.interactions?.map(item => ({ ...item, actorId: remapCharacterId(item.actorId), targetId: remapCharacterId(item.targetId) }));
         return { ...scene, cast: mappedCast, interactions, sceneCast, backgroundSpec: scene.backgroundSpec ?? { environment: defaultEnvironments[index % defaultEnvironments.length] }, transition: "cut" as const };
