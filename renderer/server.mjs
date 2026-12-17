@@ -575,6 +575,23 @@ const app = http.createServer(async (req,res) => {
       res.writeHead(200, { "content-type": "audio/mpeg", "content-length": audio.length, "cache-control": "no-store", "x-content-type-options": "nosniff", "x-request-id": requestId });
       return res.end(audio);
     }
+    if (req.method === "POST" && url.pathname === "/v1/characters") {
+      const payload = await body(req, 256 * 1024);
+      const record = await saveCharacter({ dataDir: DATA_DIR, owner: payload.owner, character: payload.character, metadata: payload.metadata || {} });
+      return send(res, 201, record);
+    }
+    if (req.method === "GET" && url.pathname === "/v1/characters") {
+      const owner = url.searchParams.get("owner");
+      return send(res, 200, { characters: await listCharacters({ dataDir: DATA_DIR, owner }) });
+    }
+    const characterMatch = url.pathname.match(/^\\/v1\\/characters\\/([a-z0-9_-]{1,64})$/i);
+    if (req.method === "GET" && characterMatch) {
+      const record = await getCharacter({ dataDir: DATA_DIR, owner: url.searchParams.get("owner"), id: characterMatch[1] });
+      return record ? send(res, 200, record) : send(res, 404, { error: "Character not found." });
+    }
+    if (req.method === "DELETE" && characterMatch) {
+      return send(res, 200, await deleteCharacter({ dataDir: DATA_DIR, owner: url.searchParams.get("owner"), id: characterMatch[1] }));
+    }
     if (req.method === "POST" && url.pathname === "/v1/shorts/preview") {
       const payload = await body(req, 256 * 1024);
       const preview = await createShortsPreview({ payload, allowedHosts: ALLOWED_HOSTS, dataDir: DATA_DIR });
