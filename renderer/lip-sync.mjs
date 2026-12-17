@@ -10,11 +10,11 @@ export async function createLipSyncCues({audioPath,dialogue="",language="English
  try{
   const wav=path.join(dir,"dialogue.wav");
   await run(ffmpegBin,["-y","-i",audioPath,"-ac","1","-ar","16000",wav]);
-  const output=path.join(dir,"mouth-cues.json"),args=["-r",language==="English"?"pocketSphinx":"phonetic","-f","json","-o",output,wav];
+  const languageMode=language==="English"?"pocketSphinx":"phonetic";\n  const output=path.join(dir,"mouth-cues.json"),args=["-r",languageMode,"-f","json","-o",output,wav];
   if(typeof dialogue==="string"&&dialogue.trim()){const dialogFile=path.join(dir,"dialogue.txt");await writeFile(dialogFile,dialogue.slice(0,10000),"utf8");args.push("--dialogFile",dialogFile);}
   await run(rhubarbBin,args);
   const parsed=JSON.parse(await readFile(output,"utf8"));
   const cues=(Array.isArray(parsed.mouthCues)?parsed.mouthCues:[]).map(c=>({start:Number(c.start),end:Number(c.end),shape:String(c.value||"X")})).filter(c=>Number.isFinite(c.start)&&Number.isFinite(c.end)&&c.start>=0&&c.end>c.start&&/^[A-HX]$/.test(c.shape));
-  return {cues,provider:"rhubarb-local",languageMode:"phonetic",count:cues.length};
+  return {cues,provider:"rhubarb-local",languageMode,count:cues.length};
  }finally{await rm(dir,{recursive:true,force:true});}
 }
