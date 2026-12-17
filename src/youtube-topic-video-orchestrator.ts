@@ -238,7 +238,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
       const targetSeconds = Math.round(input.durationMinutes * 60);
       if (targetSeconds < 9 || targetSeconds > 90) throw new Error("Provider-free character animation currently supports 9 to 90 seconds.");
       if (!input.topic && !input.script) throw new Error("Enter a topic or provide your complete script.");
-      if (input.referenceImageDataUrl && input.referenceImageDataUrl.length > 6_800_000) throw new Error("Reference image exceeds the 5 MiB encoded upload limit.");
+      if (input.referenceImageDataUrl && input.referenceImageDataUrl.length > 7_000_000) throw new Error("Reference image exceeds the 5 MiB encoded upload limit.");
       let savedCharacter: z.infer<typeof CharacterPlanSchema> | undefined;
       let savedCharacterMetadata: { sourceUrls?: string[]; license?: string; referenceAssetId?: string | null } | undefined;
       if (input.savedCharacterId) {
