@@ -24,6 +24,7 @@ const imageGrantKey = (t:string)=>`youtube:image-download-grant:${t}`;
 const shortsPreviewGrantKey = (t:string)=>`youtube:shorts-preview-grant:${t}`;
 const randomToken=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join("");
 function formatSrtTime(seconds:number){const ms=Math.max(0,Math.round(seconds*1000));const h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000),s=Math.floor(ms%60000/1000),milli=ms%1000;return `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")},${String(milli).padStart(3,"0")}`;}
+function buildNarrationSrt(tracks:Track[]){let cursor=0;return [...tracks].sort((a,b)=>a.sceneNumber-b.sceneNumber).map((track,index)=>{const start=cursor,end=start+track.durationSeconds;cursor=end;return `${index+1}\n${formatSrtTime(start)} --> ${formatSrtTime(end)}\n${String(track.narrationText??"").trim()}\n`;}).join("\n");}
 function response(v:unknown){return{content:[{type:"text" as const,text:JSON.stringify(v,null,2)}]};}
 function failure(e:unknown){console.error("Video renderer request failed:",e instanceof Error?e.message:"unknown error");return{content:[{type:"text" as const,text:e instanceof Error?e.message:"Video renderer request failed."}],isError:true};}
 async function rendererFailure(response:Response,context:string):Promise<Error>{
