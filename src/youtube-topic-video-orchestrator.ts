@@ -180,11 +180,11 @@ const StudioPlanSchema = z.object({
     durationSeconds: z.number().int().min(3).max(30),
     narration: z.string().trim().min(1).max(1000),
     onScreenText: z.string().trim().max(200).default(""),
-    characterAction: z.enum(["idle", "wave", "talk", "walk", "run", "jump", "dance", "point"]).default("talk"),
+    characterAction: z.enum(["idle", "wave", "talk", "walk", "run", "jump", "dance", "point", "turn", "sit"]).default("talk"),
     characterExpression: z.enum(["happy", "sad", "surprised", "angry", "thinking", "neutral"]).default("happy"),
     cast: z.array(z.object({
       characterId: z.string().trim().min(1).max(64),
-      action: z.enum(["idle","wave","talk","walk","run","jump","dance","point"]).default("idle"),
+      action: z.enum(["idle","wave","talk","walk","run","jump","dance","point","turn","sit"]).default("idle"),
       expression: z.enum(["happy","sad","surprised","angry","thinking","neutral"]).default("happy"),
       positionX: z.number().min(180).max(1740).optional(),
       positionY: z.number().min(430).max(760).optional(),
