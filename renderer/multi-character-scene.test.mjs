@@ -30,6 +30,14 @@ test("renders a single-character scene centered on stage for narration lip-sync"
  assert.match(frames[0],/viewBox=/);
 });
 
+test("does not animate a dialogue mouth before speaker lip-sync cues are attached",()=>{
+ const base={id:"solo",character:character("solo","Mira"),action:"idle",expression:"happy"};
+ const withDialogue={title:"Solo",characters:[{...base,dialogue:"Hello there."}]};
+ const withoutDialogue={title:"Solo",characters:[base]};
+ const a=buildMultiCharacterFrames({scene:withDialogue,durationSeconds:1,fps:1});
+ const b=buildMultiCharacterFrames({scene:withoutDialogue,durationSeconds:1,fps:1});
+ assert.equal(a[0],b[0]);
+});
 test("composes portrait scenes with a portrait viewport and vertically staged cast",()=>{
  const frames=buildMultiCharacterFrames({scene,durationSeconds:1,fps:1,width:1080,height:1920});
  const viewBox=frames[0].match(/viewBox="([^"]+)"/)?.[1].split(" ").map(Number);
