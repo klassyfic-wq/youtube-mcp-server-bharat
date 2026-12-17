@@ -8,10 +8,14 @@ RENDERER_SERVICE="${RENDERER_SERVICE:-klassyfic-video-renderer}"
 TTS_SERVICE="${TTS_SERVICE:-klassyfic-indic-tts}"
 HF_SECRET="${HF_SECRET:-klassyfic-indic-tts-hf-token}"
 API_SECRET="${API_SECRET:-klassyfic-indic-tts-api-key}"
-IMAGE="gcr.io/${GCP_PROJECT_ID}/${TTS_SERVICE}:indic-parler-tts"
+IMAGE="${REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/klassyfic/${TTS_SERVICE}:indic-parler-tts"
 TTS_SOURCE_COMMIT="a275770a391a87bb6d3a130b0e4b283b5fa42e11"
 
 gcloud config set project "$GCP_PROJECT_ID" >/dev/null
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com --project "$GCP_PROJECT_ID" >/dev/null
+if ! gcloud artifacts repositories describe klassyfic --location "$REGION" --project "$GCP_PROJECT_ID" >/dev/null 2>&1; then
+  gcloud artifacts repositories create klassyfic --repository-format=docker --location "$REGION" --project "$GCP_PROJECT_ID" >/dev/null
+fi
 
 ensure_secret() {
   local name="$1"
@@ -29,13 +33,16 @@ if ! gcloud secrets versions list "$API_SECRET" --project "$GCP_PROJECT_ID" --li
 fi
 
 PROJECT_NUMBER="$(gcloud projects describe "$GCP_PROJECT_ID" --format='value(projectNumber)')"
-BUILD_SA="${PROJECT_NUMBER}@cloudbuild.gserviceaccount.com"
+BUILD_SAS=("${PROJECT_NUMBER}@cloudbuild.gserviceaccount.com" "${PROJECT_NUMBER}-compute@developer.gserviceaccount.com")
 RENDERER_SA="$(gcloud run services describe "$RENDERER_SERVICE" --region "$REGION" --project "$GCP_PROJECT_ID" --format='value(spec.template.spec.serviceAccountName)' 2>/dev/null || true)"
 if [[ -z "$RENDERER_SA" ]]; then
   RENDERER_SA="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
 fi
 
-gcloud secrets add-iam-policy-binding "$HF_SECRET" --member="serviceAccount:$BUILD_SA" --role="roles/secretmanager.secretAccessor" --project "$GCP_PROJECT_ID" >/dev/null
+for BUILD_SA in "${BUILD_SAS[@]}"; do
+  gcloud secrets add-iam-policy-binding "$HF_SECRET" --member="serviceAccount:$BUILD_SA" --role="roles/secretmanager.secretAccessor" --project "$GCP_PROJECT_ID" >/dev/null || true
+  gcloud artifacts repositories add-iam-policy-binding klassyfic --location "$REGION" --member="serviceAccount:$BUILD_SA" --role="roles/artifactregistry.writer" --project "$GCP_PROJECT_ID" >/dev/null || true
+done
 gcloud secrets add-iam-policy-binding "$API_SECRET" --member="serviceAccount:$RENDERER_SA" --role="roles/secretmanager.secretAccessor" --project "$GCP_PROJECT_ID" >/dev/null
 
 TMP_DIR="$(mktemp -d)"
