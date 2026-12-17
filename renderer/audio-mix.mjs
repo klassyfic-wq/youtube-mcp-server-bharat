@@ -15,7 +15,7 @@ export async function mixDialogueTracks({tracks,outputDir=tmpdir(),ffmpegBin=pro
    const extension=track.mimeType==="audio/wav"?"wav":"mp3",file=path.join(dir,"speaker-"+i+"."+extension);
    await writeFile(file,bytes);inputs.push(file);
    const delay=Math.round(Math.max(0,Math.min(30,Number.isFinite(track.startSeconds)?track.startSeconds:0))*1000);
-   filters.push("["+i+":a]adelay="+delay+"|"+delay+",aresample=44100,volume=1[a"+i+"]");
+   filters.push("["+i+":a]adelay="+delay+":all=1,aresample=44100,volume=1[a"+i+"]");
   }
   const output=path.join(dir,"dialogue-mix.mp3");
   const labels=tracks.map((_,i)=>"[a"+i+"]").join("");
