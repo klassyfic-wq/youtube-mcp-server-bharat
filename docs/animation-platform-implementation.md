@@ -38,7 +38,7 @@ This document records the code paths added to the instruction-driven Studio bran
 - The model filename is checked against the requested language to avoid silently using a mismatched voice.
 - Standard Piper voice catalogue currently includes Hindi, Malayalam, Telugu and other languages, but does not list a standard Marathi voice. A compatible, properly licensed Marathi model is required before Marathi local TTS can be enabled.
 - Rhubarb adapter converts MP3 to WAV and supports language-aware recognizer selection: PocketSphinx for English and phonetic recognition for non-English.
-- Rhubarb binary is not bundled in this Dockerfile yet. Set RHUBARB_BIN to an installed compatible binary before calling align_video_scene_lipsync.
+- Docker image now downloads the pinned Rhubarb Lip Sync 1.14.0 Linux release and configures RHUBARB_BIN. The MIT license notice is included in docs/licenses/RHUBARB-LICENSE.md; preserve upstream third-party notices from the release archive.
 - Lip-sync cues can be assigned to a selected character and mapped to mouth shapes A-H/X during multi-character frame rendering. Phonetic recognition is language-independent but less precise than English word recognition.
 
 ### Project revision workflow
@@ -54,13 +54,13 @@ This document records the code paths added to the instruction-driven Studio bran
 - AI_FREE_API_URL, AI_FREE_API_KEY, and AI_FREE_MODEL: OpenAI-compatible planning endpoint. Reference-image mode needs image_url/vision support. Confirm the endpoint's real pricing independently; paid fallback is blocked but an API-compatible URL does not prove free pricing.
 - RENDERER_API_URL and RENDERER_API_KEY: authenticated renderer service.
 - PIPER_VOICE_MODEL: absolute path to an installed Piper ONNX voice model; the paired .onnx.json config must be beside it.
-- RHUBARB_BIN: absolute path or executable name for Rhubarb Lip Sync 1.14+.
+- RHUBARB_BIN: configured in the Docker image as /usr/local/bin/rhubarb (Rhubarb Lip Sync 1.14.0).
 - /data: durable shared storage for renderer jobs, character records, and private reference images.
 - Voice and asset model licenses must be reviewed individually. Piper engine license does not automatically license a voice model.
 
 ## Remaining work before claiming complete production-grade animation
 
-1. Add a verified/pinned Rhubarb Linux binary to the production image and record its checksum/license.
+1. Record and verify the Rhubarb release archive checksum in the supply-chain build; the Dockerfile currently pins the official v1.14.0 release URL but does not yet verify a SHA-256 digest.
 2. Select and provision language-appropriate voice models with commercial-use permissions; Marathi is not covered by the standard Piper catalogue.
 3. Add multi-speaker dialogue mixing and separate per-character voice timelines; current TTS tool creates one voice track per scene.
 4. Improve arbitrary reference-image reconstruction with layered segmentation and multi-view consistency; current output remains stylized vector approximation.
