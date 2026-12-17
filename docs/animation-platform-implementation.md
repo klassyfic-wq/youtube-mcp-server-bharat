@@ -20,6 +20,7 @@ This document records the code paths added to the instruction-driven Studio bran
 ### Multi-character scenes
 - Story planning can return a recurring cast of up to four characters and scene-specific cast actions, expressions, positions, gaze targets, dialogue notes, and interaction choreography.
 - Renderer supports one to four characters in one scene, including a single speaking character with synchronized mouth cues.
+- Square and portrait character compositions use a compact vertical stage layout so the cast remains inside the output frame; landscape keeps the horizontal stage layout.
 - Supported interaction cues: approach, wave-to, point-to, react-to, and handoff-style pointing.
 - Character gaze can target another cast member.
 - Existing procedural SVG rig actions include idle, wave, talk, walk, run, jump, dance, and point.
