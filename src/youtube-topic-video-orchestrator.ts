@@ -276,9 +276,11 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
       const scenes = plan.scenes.map((scene, index) => {
         const castIds = (scene.cast ?? characterSpecs.map(character => ({ characterId: character.id }))).map(actor => actor.characterId);
         const cast = castIds.map(id => characterById.get(id)).filter(Boolean);
-        if (characterSpecs.length > 1 && cast.length === 1) {
-          const secondary = characterSpecs.find(character => character.id !== cast[0].id);
-          if (secondary) cast.push(secondary);
+        if (characterSpecs.length > 1 && cast.length < 2) {
+          for (const candidate of characterSpecs) {
+            if (!cast.some(character => character.id === candidate.id)) cast.push(candidate);
+            if (cast.length >= 2) break;
+          }
         }
         const sceneCast = cast.length >= 2 ? cast.slice(0,4).map((character, actorIndex) => {
           const actorPlan = scene.cast?.find(actor => actor.characterId === character.id);
