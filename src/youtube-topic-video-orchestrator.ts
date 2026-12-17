@@ -286,6 +286,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
         { role: "user", content: userContent },
       ], { temperature: 0.35, maxOutputTokens: 6000, allowPaidFallback: false });
       const plan = StudioPlanSchema.parse(planned.value);
+      if (input.referenceImageDataUrl && (!plan.character.parts || plan.character.parts.length < 12 || plan.character.parts.length > 30)) throw new Error("Reference-image reconstruction requires 12 to 30 editable vector parts for the main character. The planner did not return a sufficiently detailed rig; retry with a clearer reference image or more specific character instructions.");
       if (plan.scenes.some((scene, index) => scene.sceneNumber !== index + 1)) throw new Error("Storyboard scene numbers must be sequential starting at 1.");
       const total = plan.scenes.reduce((sum, scene) => sum + scene.durationSeconds, 0);
       if (Math.abs(total - targetSeconds) > targetSeconds * 0.1) throw new Error("AI storyboard duration is outside the allowed 10% range. Revise the script or choose a different duration.");
