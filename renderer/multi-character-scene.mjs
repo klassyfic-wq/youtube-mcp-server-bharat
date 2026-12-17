@@ -47,17 +47,24 @@ export function buildMultiCharacterFrames({scene,durationSeconds,fps=24,width=19
       const target=targetIndex>=0?stagePositions[targetIndex]:null;
       if(target&&!compactStage)gazeX=target.x<positionX?-7:7;
       for(const interaction of spec.interactions){
-        if(interaction.actorId!==actor.id||timeSeconds<interaction.startSeconds||timeSeconds>interaction.endSeconds)continue;
-        const otherIndex=spec.characters.findIndex(item=>item.id===interaction.targetId);if(otherIndex<0)continue;
+        if(timeSeconds<interaction.startSeconds||timeSeconds>interaction.endSeconds)continue;
+        const isActor=interaction.actorId===actor.id,isTarget=interaction.targetId===actor.id;
+        if(!isActor&&!isTarget)continue;
+        const otherId=isActor?interaction.targetId:interaction.actorId;
+        const otherIndex=spec.characters.findIndex(item=>item.id===otherId);if(otherIndex<0)continue;
         const other=stagePositions[otherIndex];
         const progress=clamp((timeSeconds-interaction.startSeconds)/(interaction.endSeconds-interaction.startSeconds),0,1);
-        if(interaction.type==="approach"){
+        if(isActor&&interaction.type==="approach"){
           if(compactStage)positionY=stagePositions[index].y+(other.y-stagePositions[index].y)*progress*.3;
           else positionX=stagePositions[index].x+(other.x-stagePositions[index].x)*progress*.45;
         }
-        if(interaction.type==="wave_to")action="wave";
-        if(interaction.type==="point_to"||interaction.type==="handoff")action="point";
-        if(interaction.type==="react_to")expression="surprised";
+        if(isActor&&interaction.type==="wave_to")action="wave";
+        if(isActor&&(interaction.type==="point_to"||interaction.type==="handoff"))action="point";
+        if(isActor&&interaction.type==="react_to")expression="surprised";
+        if(isTarget){
+          if(interaction.type==="wave_to"||interaction.type==="handoff")expression="happy";
+          else if(interaction.type==="point_to"||interaction.type==="react_to")expression="surprised";
+        }
         if(!compactStage)gazeX=other.x<stagePositions[index].x?-7:7;
       }
       const svg=renderGenericCharacterFrame({
