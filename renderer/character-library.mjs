@@ -4,10 +4,16 @@ import { randomUUID, createHash } from "node:crypto";
 import { validateCharacterSpec } from "./generic-character.mjs";
 
 const SAFE_ID=/^[a-z0-9_-]{1,64}$/i;
+const writeLocks=new Map();
+async function withWriteLock(key,operation){
+  const previous=writeLocks.get(key)||Promise.resolve();let release;
+  const current=new Promise(resolve=>{release=resolve;});writeLocks.set(key,current);await previous;
+  try{return await operation();}finally{release();if(writeLocks.get(key)===current)writeLocks.delete(key);}
+}
 function safeOwner(owner){if(typeof owner!=="string"||!owner.trim()||owner.length>512)throw new Error("Invalid character-library owner.");return owner;}
 function safeId(id){if(typeof id!=="string"||!SAFE_ID.test(id))throw new Error("Invalid character ID.");return id;}
 function ownerDir(root,owner){const key=createHash("sha256").update(safeOwner(owner)).digest("hex");return path.join(path.resolve(root),"characters",key);}
-export async function saveCharacter({dataDir,owner,character,metadata={},referenceImageDataUrl}){
+async function saveCharacterUnlocked({dataDir,owner,character,metadata={},referenceImageDataUrl}){
   const spec=validateCharacterSpec(character), id=safeId(spec.id), dir=ownerDir(dataDir,owner);
   await mkdir(dir,{recursive:true});
   const previous=await getCharacter({dataDir,owner,id});
@@ -32,6 +38,11 @@ export async function saveCharacter({dataDir,owner,character,metadata={},referen
   await rename(temp,target);
   return record;
 }
+export async function saveCharacter(args){
+  const key=path.join(ownerDir(args.dataDir,args.owner),safeId(args.character?.id));
+  return withWriteLock(key,()=>saveCharacterUnlocked(args));
+}
+
 export async function getCharacter({dataDir,owner,id}){
   const file=path.join(ownerDir(dataDir,owner),safeId(id)+".json");
   try{const record=JSON.parse(await readFile(file,"utf8"));if(record.owner!==owner)throw new Error("Character ownership mismatch.");return record;}
@@ -43,10 +54,11 @@ export async function listCharacters({dataDir,owner}){
   for(const name of names){if(!name.endsWith(".json")||!SAFE_ID.test(name.slice(0,-5)))continue;const record=await getCharacter({dataDir,owner,id:name.slice(0,-5)});if(record)records.push(record);}
   return records.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
 }
-export async function deleteCharacter({dataDir,owner,id}){
+async function deleteCharacterUnlocked({dataDir,owner,id}){
   const record=await getCharacter({dataDir,owner,id});
   const dir=ownerDir(dataDir,owner),file=path.join(dir,safeId(id)+".json");
   const referenceFile=record?.metadata?.referenceImageFile;
   if(referenceFile===id+".reference.png"||referenceFile===id+".reference.jpg"||referenceFile===id+".reference.webp")await rm(path.join(dir,referenceFile),{force:true});
   await rm(file,{force:true});return {id,deleted:true};
 }
+\nexport async function deleteCharacter(args){\n  const key=path.join(ownerDir(args.dataDir,args.owner),safeId(args.id));\n  return withWriteLock(key,()=>deleteCharacterUnlocked(args));\n}\n
