@@ -99,12 +99,12 @@ steps:
       - .
     secretEnv: [HF_TOKEN]
   - name: gcr.io/cloud-builders/docker
-    args: [push, ${_IMAGE}]
+    args: [push, "${_IMAGE}"]
 availableSecrets:
   secretManager:
     - versionName: projects/$PROJECT_ID/secrets/${_HF_SECRET}/versions/latest
       env: HF_TOKEN
-images: [${_IMAGE}]
+images: ["${_IMAGE}"]
 YAML
 
 gcloud builds submit "$TMP_DIR/vexyl-tts" \
