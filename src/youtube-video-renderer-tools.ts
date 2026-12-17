@@ -268,7 +268,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
           if (programmaticMode && typeof track.visualTheme !== "string") throw new Error(`Scene ${track.sceneNumber} is missing its programmatic visual theme.`);
           const genericFields = genericCharacterMode ? { characterSpec: characterSpec ?? track.characterSpec, characterAction: characterAction ?? track.characterAction ?? "idle", characterExpression: characterExpression ?? track.characterExpression ?? "happy", backgroundSpec: backgroundSpec ?? track.backgroundSpec } : multiCharacterMode ? { sceneSpec: sceneSpec ?? track.sceneSpec } : {};
           if (genericCharacterMode && (!genericFields.characterSpec || typeof genericFields.characterSpec !== "object" || Array.isArray(genericFields.characterSpec))) throw new Error(`Scene ${track.sceneNumber} requires a generic character specification.`);
-          if (multiCharacterMode && (!genericFields.sceneSpec || typeof genericFields.sceneSpec !== "object" || Array.isArray(genericFields.sceneSpec))) throw new Error(`Scene ${track.sceneNumber} requires a multi-character sceneSpec with 2 to 4 characters.`);
+          if (multiCharacterMode && (!genericFields.sceneSpec || typeof genericFields.sceneSpec !== "object" || Array.isArray(genericFields.sceneSpec))) throw new Error(`Scene ${track.sceneNumber} requires a character sceneSpec with 1 to 4 characters.`);
           if (track.audioArtifactRef) {
             const akey = audioKey(userId, jobId, track.sceneNumber);
             if (!await env.OAUTH_KV.get(akey)) throw new Error(`Scene ${track.sceneNumber} narration audio artifact is missing.`);
@@ -381,13 +381,25 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const manifest=JSON.parse(rawManifest) as Manifest;const track=manifest.voiceoverTracks.find(t=>t.sceneNumber===sceneNumber);if(!track)throw new Error("Scene not found in video manifest.");
       Object.assign(track,patch);
       let cursor=0;for(const item of [...manifest.voiceoverTracks].sort((a,b)=>a.sceneNumber-b.sceneNumber)){item.startSeconds=cursor;cursor+=item.durationSeconds;}
+      const base=mediaBase(env),now=Date.now();
+      const renderTracks=[];
+      for(const item of manifest.voiceoverTracks){
+        if(item.audioArtifactRef){
+          const akey=audioKey(userId,jobId,item.sceneNumber);
+          if(!await env.OAUTH_KV.get(akey))throw new Error("Scene "+item.sceneNumber+" narration audio artifact is missing.");
+          const token=randomToken();
+          await env.OAUTH_KV.put(audioGrantKey(token),JSON.stringify({audioKey:akey,userId,jobId,sceneNumber:item.sceneNumber,expiresAt:now+3600000}),{expirationTtl:3600});
+          renderTracks.push({...item,audioUrl:new URL("/media/audio/"+token,base).toString()});
+        }else renderTracks.push(item);
+      }
+      const renderManifest={...manifest,voiceoverTracks:renderTracks};
       const endpoint=rendererBase(env);
-      const upstream=await fetch(new URL(`/preview/${jobId}`,endpoint),{method:"POST",headers:{Authorization:`Bearer ${rendererApiKey(env)}`,"Content-Type":"application/json"},body:JSON.stringify({manifest,edits:{}}),signal:AbortSignal.timeout(30000)});
+      const upstream=await fetch(new URL(`/preview/${jobId}`,endpoint),{method:"POST",headers:{Authorization:`Bearer ${rendererApiKey(env)}`,"Content-Type":"application/json"},body:JSON.stringify({manifest:renderManifest,edits:{}}),signal:AbortSignal.timeout(30000)});
       if(upstream.status!==202)throw await rendererFailure(upstream,"Scene revision renderer returned");
       const queued=await upstream.json() as Record<string,unknown>;
       const revision=(job.revision??1)+1;
-      await env.OAUTH_KV.put(revisionKey(userId,jobId,revision),JSON.stringify({revision,parentRevision:revision-1,sceneNumber,patch,manifest,createdAt:new Date().toISOString()}),{expirationTtl:30*24*60*60});
-      await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(manifest),{expirationTtl:30*24*60*60});
+      await env.OAUTH_KV.put(revisionKey(userId,jobId,revision),JSON.stringify({revision,parentRevision:revision-1,sceneNumber,patch,manifest:renderManifest,createdAt:new Date().toISOString()}),{expirationTtl:30*24*60*60});
+      await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(renderManifest),{expirationTtl:30*24*60*60});
       job.stage="render";job.revision=revision;job.updatedAt=new Date().toISOString();
       await env.OAUTH_KV.put(jobKey(userId,jobId),JSON.stringify(job),{expirationTtl:30*24*60*60});
       return response({jobId,revision,sceneNumber,status:"rendering",rendererResult:queued,note:"Targeted scene revision queued. Poll get_video_render_status; previous project revision remains recorded. Private preview only."});
