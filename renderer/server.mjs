@@ -541,6 +541,8 @@ const app = http.createServer(async (req,res) => {
   res.setHeader("x-request-id", requestId);
   const requestUrl = new URL(req.url, `http://${req.headers.host}`);
   try {
+    const url = requestUrl;
+    if (req.method === "GET" && url.pathname === "/health") return send(res, 200, { status: "ok", ffmpeg: "required-at-runtime", executionMode: CLOUD_RUN_JOBS_MODE ? "cloud-run-jobs" : "local" });
     if (!auth(req)) {
       const diagnostics = authDiagnostic(req);
       console.error(JSON.stringify({ ...authDiagnostic(req), requestId }));
@@ -548,8 +550,6 @@ const app = http.createServer(async (req,res) => {
       // diagnosis does not depend on Cloud Run stderr log visibility.
       return send(res, 401, { error: "Unauthorized", requestId, authDiagnostics: diagnostics });
     }
-    const url = requestUrl;
-    if (req.method === "GET" && url.pathname === "/health") return send(res, 200, { status: "ok", ffmpeg: "required-at-runtime", executionMode: CLOUD_RUN_JOBS_MODE ? "cloud-run-jobs" : "local" });
     if (req.method === "POST" && url.pathname === "/v1/images/generations") {
       const payload = await body(req, 64 * 1024);
       const prompt = typeof payload.prompt === "string" ? payload.prompt.trim() : "";
