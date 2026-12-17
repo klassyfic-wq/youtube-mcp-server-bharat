@@ -299,9 +299,11 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
       }));
       const characterSpec = characterSpecs[0];
       const characterById = new Map(characterSpecs.map(character => [character.id, character]));
-      const plannerMainId = typeof plan.character.id === "string" && /^[a-z0-9_-]{1,64}$/i.test(plan.character.id) ? plan.character.id : "main";
-      const selectedMainId = characterSpecs[0].id;
-      const remapCharacterId = (id: string) => savedCharacter && id === plannerMainId ? selectedMainId : id;
+      const plannerIdMap = new Map<string,string>(rawCharacters.map((character,index) => [
+        typeof character.id === "string" && /^[a-z0-9_-]{1,64}$/i.test(character.id) ? character.id : (index === 0 ? "main" : "character-" + (index + 1)),
+        characterSpecs[index].id,
+      ]));
+      const remapCharacterId = (id: string) => plannerIdMap.get(id) ?? id;
       const defaultEnvironments = ["meadow", "forest", "beach", "city", "mountain", "room", "space"] as const;
       const scenes = plan.scenes.map((scene, index) => {
         const mappedCast = scene.cast?.map(actor => ({ ...actor, characterId: remapCharacterId(actor.characterId), gazeTarget: actor.gazeTarget ? remapCharacterId(actor.gazeTarget) : undefined }));
