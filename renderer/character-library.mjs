@@ -61,4 +61,8 @@ async function deleteCharacterUnlocked({dataDir,owner,id}){
   if(referenceFile===id+".reference.png"||referenceFile===id+".reference.jpg"||referenceFile===id+".reference.webp")await rm(path.join(dir,referenceFile),{force:true});
   await rm(file,{force:true});return {id,deleted:true};
 }
-\nexport async function deleteCharacter(args){\n  const key=path.join(ownerDir(args.dataDir,args.owner),safeId(args.id));\n  return withWriteLock(key,()=>deleteCharacterUnlocked(args));\n}\n
+
+export async function deleteCharacter(args){
+  const key=path.join(ownerDir(args.dataDir,args.owner),safeId(args.id));
+  return withWriteLock(key,()=>deleteCharacterUnlocked(args));
+}
