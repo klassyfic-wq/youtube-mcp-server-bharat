@@ -5,25 +5,34 @@ import { tmpdir } from "node:os";
 
 async function synthesizeIndicParler({text,language,style="default",description}){
  const base=process.env.INDIC_TTS_API_URL;
+ const apiKey=process.env.INDIC_TTS_API_KEY;
  if(!base)throw new Error("INDIC_TTS_API_URL is not configured.");
+ if(!apiKey)throw new Error("INDIC_TTS_API_KEY is not configured; refusing unauthenticated TTS requests.");
+ let serviceUrl;
+ try{serviceUrl=new URL(base);}catch{throw new Error("INDIC_TTS_API_URL must be a valid HTTPS URL.");}
+ if(serviceUrl.protocol!=="https:"||serviceUrl.username||serviceUrl.password||serviceUrl.search||serviceUrl.hash)throw new Error("INDIC_TTS_API_URL must be a clean HTTPS URL without credentials, query or fragment.");
  const langMap={Marathi:"mr-IN",Hindi:"hi-IN",English:"en-IN"};
  const lang=langMap[language];if(!lang)throw new Error("Unsupported Indic TTS language: "+language);
- const headers={"Content-Type":"application/json",...(process.env.INDIC_TTS_API_KEY?{"X-API-Key":process.env.INDIC_TTS_API_KEY}:{})};
- const submit=await fetch(new URL("/batch/synthesize",base),{method:"POST",headers,body:JSON.stringify({text,lang,style,...(typeof description==="string"&&description.trim()?{description:description.trim().slice(0,300)}:{})}),signal:AbortSignal.timeout(30000)});
+ if(!["default","warm","formal"].includes(style))throw new Error("Unsupported Indic TTS voice style.");
+ const headers={"Content-Type":"application/json","Accept":"application/json","X-API-Key":apiKey};
+ const submit=await fetch(new URL("/batch/synthesize",serviceUrl),{method:"POST",headers,body:JSON.stringify({text,lang,style,...(typeof description==="string"&&description.trim()?{description:description.trim().slice(0,300)}:{})}),signal:AbortSignal.timeout(30000)});
  if(!submit.ok)throw new Error("Self-hosted Indic TTS submit failed: HTTP "+submit.status);
- const queued=await submit.json();if(typeof queued.job_id!=="string")throw new Error("Indic TTS did not return a batch job ID.");
+ const queued=await submit.json();if(typeof queued.job_id!=="string"||!/^batch_[A-Za-z0-9_-]{1,120}$/.test(queued.job_id))throw new Error("Indic TTS returned an invalid batch job ID.");
  const deadline=Date.now()+240000;let wait=1000;
  while(Date.now()<deadline){
   await new Promise(resolve=>setTimeout(resolve,wait));
-  const status=await fetch(new URL("/batch/status/"+encodeURIComponent(queued.job_id),base),{headers,signal:AbortSignal.timeout(20000)});
+  const status=await fetch(new URL("/batch/status/"+encodeURIComponent(queued.job_id),serviceUrl),{headers,signal:AbortSignal.timeout(20000)});
   if(!status.ok)throw new Error("Self-hosted Indic TTS status failed: HTTP "+status.status);
   const result=await status.json();
   if(result.status==="completed"){
-   if(typeof result.audio_b64!=="string")throw new Error("Indic TTS completed without audio.");
-   const bytes=Buffer.from(result.audio_b64,"base64");if(!bytes.length||bytes.length>15*1024*1024)throw new Error("Indic TTS audio is empty or exceeds the private artifact limit.");
+   if(typeof result.audio_b64!=="string"||result.audio_b64.length>Math.ceil(15*1024*1024/3)*4||result.audio_b64.length%4!==0||!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(result.audio_b64))throw new Error("Indic TTS returned invalid or oversized audio data.");
+   const bytes=Buffer.from(result.audio_b64,"base64");
+   if(!bytes.length||bytes.length>15*1024*1024||bytes.toString("base64")!==result.audio_b64)throw new Error("Indic TTS audio is empty, invalid or exceeds the private artifact limit.");
+   if(bytes.length<12||bytes.toString("ascii",0,4)!=="RIFF"||bytes.toString("ascii",8,12)!=="WAVE")throw new Error("Indic TTS returned audio that is not a valid WAV file.");
    return {bytes,mimeType:"audio/wav",provider:"indic-parler-self-hosted",voiceModel:lang,latencyMs:result.latency_ms};
   }
   if(result.status==="failed")throw new Error("Self-hosted Indic TTS failed: "+String(result.error_message||"unknown error").slice(0,500));
+  if(!["queued","pending","processing","running"].includes(result.status))throw new Error("Self-hosted Indic TTS returned an unknown job state.");
   wait=Math.min(wait*1.5,8000);
  }
  throw new Error("Self-hosted Indic TTS timed out after 4 minutes.");
