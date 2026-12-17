@@ -46,12 +46,12 @@ test("Studio preserves a supplied script, uses a reference image, and queues gen
     if (url.hostname === "renderer.example" && url.pathname === "/render") {
       calls.render++;
       const body = JSON.parse(init.body), manifest = body.manifest;
-      assert.equal(manifest.renderMode, "generic_character");
+      assert.equal(manifest.renderMode, "multi_character");
       assert.equal(manifest.programmaticAudioMode, "music_only");
       assert.equal(manifest.voiceoverTracks.length, 3);
       assert.deepEqual(manifest.voiceoverTracks.map(x => x.characterAction), ["wave", "walk", "jump"]);
       assert.deepEqual(manifest.voiceoverTracks.map(x => x.backgroundSpec.environment), ["meadow", "forest", "beach"]);
-      assert.ok(manifest.voiceoverTracks.every(x => x.characterSpec.name === "Mira" && !x.imageUrl && !x.audioUrl));
+      assert.ok(manifest.voiceoverTracks.every(x => x.characterSpec.name === "Mira" && x.sceneSpec.characters.length === 1 && x.sceneSpec.characters[0].id === x.characterSpec.id && !x.imageUrl && !x.audioUrl));
     assert.equal(manifest.voiceoverTracks[0].characterSpec.source.referenceId, body.jobId);
       assert.ok(manifest.subtitles.content.includes("The child waves."));
       return Response.json({ jobId: body.jobId, executionMode: "cloud-run-jobs" }, { status: 202 });
@@ -86,7 +86,7 @@ test("Studio preserves a supplied script, uses a reference image, and queues gen
     assert.equal(job.stage, "render");
     assert.ok(job.artifacts.videoPreview);
     const manifest = JSON.parse(kv.get("youtube:video-media-manifest:user-1:" + payload.jobId));
-    assert.equal(manifest.renderMode, "generic_character");
+    assert.equal(manifest.renderMode, "multi_character");
     assert.equal(manifest.voiceoverTracks.reduce((sum, scene) => sum + scene.durationSeconds, 0), 30);
     assert.equal(kv.get("youtube:video-reference-image:user-1:" + payload.jobId), referenceImageDataUrl);
     const repeated = await handler(input);
