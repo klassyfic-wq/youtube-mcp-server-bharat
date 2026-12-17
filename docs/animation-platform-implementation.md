@@ -66,7 +66,7 @@ This document records the code paths added to the instruction-driven Studio bran
 
 ## Remaining work before claiming complete production-grade animation
 
-1. Record and verify the Rhubarb release archive checksum in the supply-chain build; the Dockerfile currently pins the official v1.14.0 release URL but does not yet verify a SHA-256 digest.
+1. Keep the Rhubarb v1.14.0 Linux release URL and SHA-256 pin synchronized if the upstream release asset changes; the Docker build now verifies the archive before extraction.
 2. Provision the self-hosted Indic Parler/VEXYL TTS service, accept the model access conditions, configure its API key on both services, and validate CPU/RAM/cold-start budgets. Piper remains the lightweight fallback for languages with compatible voice models.
 3. Add distinct per-character voice identities/voice profiles and richer prosody; the current mixer supports separate timed speaker tracks but voice selection is currently style-based per TTS call.
 4. Improve arbitrary reference-image reconstruction with layered segmentation and multi-view consistency; current output remains stylized vector approximation.
