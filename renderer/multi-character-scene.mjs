@@ -42,7 +42,7 @@ export function buildMultiCharacterFrames({scene,durationSeconds,fps=24,width=19
     const timeSeconds=frameIndex/fps;
     const layers=spec.characters.map((actor,index)=>{
       const cue=actor.mouthCues.find(c=>timeSeconds>=c.start&&timeSeconds<c.end);
-      let positionX=stagePositions[index].x,positionY=stagePositions[index].y, action=(cue||actor.dialogue)? "talk":actor.action, expression=actor.expression, gazeX=0;
+      let positionX=stagePositions[index].x,positionY=stagePositions[index].y, action=(cue||actor.dialogue)? "talk":actor.action, expression=actor.expression, gazeX=0,gazeY=0;
       const targetIndex=spec.characters.findIndex(item=>item.id===actor.gazeTarget);
       const target=targetIndex>=0?stagePositions[targetIndex]:null;
       if(target&&!compactStage)gazeX=target.x<positionX?-7:7;
@@ -65,12 +65,12 @@ export function buildMultiCharacterFrames({scene,durationSeconds,fps=24,width=19
           if(interaction.type==="wave_to"||interaction.type==="handoff")expression="happy";
           else if(interaction.type==="point_to"||interaction.type==="react_to")expression="surprised";
         }
-        if(!compactStage)gazeX=other.x<stagePositions[index].x?-7:7;
+        if(compactStage)gazeY=other.y<stagePositions[index].y?-6:6;\n        else gazeX=other.x<stagePositions[index].x?-7:7;
       }
       const svg=renderGenericCharacterFrame({
         character:actor.character,width,height,timeSeconds,action,expression,
         backgroundSpec:spec.backgroundSpec,includeBackground:index===0,positionX,positionY,
-        actorScale:stagePositions[index].scale,mouthShape:cue?.shape,gazeX,showTitle:false
+        actorScale:stagePositions[index].scale,mouthShape:cue?.shape,gazeX,gazeY,showTitle:false
       });
       const inner=svg.replace(/^<svg[^>]*>/,"").replace(/<\/svg>\s*$/,"").replace(/<text x="960" y="90"[\s\S]*?<\/text>/g,"");
       return '<g aria-label="'+escapeXml(actor.character.name)+'" data-character-id="'+actor.id+'">'+inner+'</g>';
