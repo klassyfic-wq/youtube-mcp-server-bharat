@@ -1,0 +1,74 @@
+# Animation Platform Implementation Notes
+
+This document records the code paths added to the instruction-driven Studio branch and the remaining integration requirements. It deliberately distinguishes code implementation from production validation.
+
+## Implemented in this branch
+
+### Research
+- Topic research now queries Wikipedia, Wikidata entity search, and Wikimedia Commons media metadata in parallel.
+- Results are normalized into source type, title, URL, and excerpt/license summary and passed to the storyboard planner.
+- Commons search results are research leads only. The system does not automatically reuse media assets or treat a search result as cleared for commercial use.
+- Research coverage is still not a general-purpose whole-web search engine. No external paid search API is called.
+
+### Reference-guided character specification
+- Reference images are passed to the configured vision-capable planning endpoint.
+- Character appearance schema includes head shape, hair, ears/tail, accessories, eye color, body shape, palette, and proportions.
+- Reference images are saved privately with the user's character record.
+- This is structured stylized reconstruction into the supported vector rig, not pixel-accurate segmentation, arbitrary pose reconstruction, or automatic 3D mesh generation.
+
+### Multi-character scenes
+- Story planning can return a recurring cast of up to four characters and scene-specific cast actions, expressions, positions, gaze targets, dialogue notes, and interaction choreography.
+- Renderer supports two to four characters in one scene.
+- Supported interaction cues: approach, wave-to, point-to, react-to, and handoff-style pointing.
+- Character gaze can target another cast member.
+- Existing procedural SVG rig actions include idle, wave, talk, walk, run, jump, dance, and point.
+- Scene duration remains limited to 30 seconds for procedural character scenes.
+
+### Character library
+- Generated characters are saved automatically to a private owner-scoped library.
+- MCP tools: save, list, get, delete animation character.
+- Character records are versioned and include source URLs, license notes, source metadata, and optional private reference-image file.
+- Files are stored below the renderer's persistent data directory under a SHA-256 owner directory. Production persistence depends on the configured shared durable /data volume.
+- Renderer APIs are protected by the shared renderer bearer secret and are intended to be called by the authenticated Worker only.
+
+### Local voice and lip sync
+- Docker image installs the Piper TTS runtime.
+- synthesize_video_scene_voice writes locally generated audio into the private scene artifact and switches the scene to narration-with-music mode.
+- Voice-model files are not bundled. Configure PIPER_VOICE_MODEL with an absolute model path and review that voice's own MODEL_CARD/license.
+- The model filename is checked against the requested language to avoid silently using a mismatched voice.
+- Standard Piper voice catalogue currently includes Hindi, Malayalam, Telugu and other languages, but does not list a standard Marathi voice. A compatible, properly licensed Marathi model is required before Marathi local TTS can be enabled.
+- Rhubarb adapter converts MP3 to WAV and supports language-aware recognizer selection: PocketSphinx for English and phonetic recognition for non-English.
+- Rhubarb binary is not bundled in this Dockerfile yet. Set RHUBARB_BIN to an installed compatible binary before calling align_video_scene_lipsync.
+- Lip-sync cues can be assigned to a selected character and mapped to mouth shapes A-H/X during multi-character frame rendering. Phonetic recognition is language-independent but less precise than English word recognition.
+
+### Project revision workflow
+- revise_video_scene applies a targeted scene patch and queues a private re-render.
+- list_video_revisions and get_video_revision expose immutable revision records.
+- Revision manifests are kept in user-scoped KV with the current 30-day project TTL.
+- Revisions preserve the current character and scene specs unless explicitly changed.
+- Publishing remains separate and is not invoked by the animation workflow.
+
+## Configuration required before production use
+
+- AI_FREE_API_URL, AI_FREE_API_KEY, and AI_FREE_MODEL: OpenAI-compatible planning endpoint. Reference-image mode needs image_url/vision support. Confirm the endpoint's real pricing independently; paid fallback is blocked but an API-compatible URL does not prove free pricing.
+- RENDERER_API_URL and RENDERER_API_KEY: authenticated renderer service.
+- PIPER_VOICE_MODEL: absolute path to an installed Piper ONNX voice model; the paired .onnx.json config must be beside it.
+- RHUBARB_BIN: absolute path or executable name for Rhubarb Lip Sync 1.14+.
+- /data: durable shared storage for renderer jobs, character records, and private reference images.
+- Voice and asset model licenses must be reviewed individually. Piper engine license does not automatically license a voice model.
+
+## Remaining work before claiming complete production-grade animation
+
+1. Add a verified/pinned Rhubarb Linux binary to the production image and record its checksum/license.
+2. Select and provision language-appropriate voice models with commercial-use permissions; Marathi is not covered by the standard Piper catalogue.
+3. Add multi-speaker dialogue mixing and separate per-character voice timelines; current TTS tool creates one voice track per scene.
+4. Improve arbitrary reference-image reconstruction with layered segmentation and multi-view consistency; current output remains stylized vector approximation.
+5. Add richer character-specific rig profiles, hand/finger poses, contact-aware prop interaction, and advanced facial acting.
+6. Add a true Blender 3D rig/render path. Current production renderer remains 2D SVG frame generation plus FFmpeg.
+7. Add a general web-search provider adapter for broader source coverage beyond Wikipedia/Wikidata/Commons.
+8. Verify persistent /data mount permissions and capacity in the deployed Cloud Run configuration.
+9. Run the single consolidated CI and private production E2E only after the implementation/configuration work is finished. Do not publish to YouTube.
+
+## Validation policy
+
+No staged tests are required while these implementation changes are being assembled. The final acceptance pass should validate the full Claude -> MCP -> research -> character library -> multi-character scene -> local voice -> lip sync -> private MP4 -> targeted revision loop in one controlled run. It must not call paid image/video/TTS providers or publish to YouTube.
