@@ -1,0 +1,46 @@
+import { renderGenericCharacterFrame, validateCharacterSpec } from "./generic-character.mjs";
+
+const ACTIONS = new Set(["idle","wave","talk","walk","run","jump","dance","point"]);
+const EXPRESSIONS = new Set(["happy","sad","surprised","angry","thinking","neutral"]);
+const clamp = (n,a,b)=>Math.min(b,Math.max(a,n));
+
+export function validateMultiCharacterScene(input) {
+  if (!input || typeof input !== "object" || !Array.isArray(input.characters) || input.characters.length < 2 || input.characters.length > 4) {
+    throw new Error("Multi-character scenes require between 2 and 4 characters.");
+  }
+  const ids = new Set();
+  const characters = input.characters.map((actor,index)=>{
+    if (!actor || typeof actor !== "object") throw new Error("Every cast member must be an object.");
+    const character = validateCharacterSpec(actor.character);
+    const id = typeof actor.id === "string" && /^[a-z0-9_-]{1,64}$/i.test(actor.id) ? actor.id : character.id;
+    if (ids.has(id)) throw new Error("Character IDs must be unique within a scene.");
+    ids.add(id);
+    const x = Number.isFinite(actor.positionX) ? clamp(actor.positionX,180,1740) : [610,1310,850,1070][index];
+    const y = Number.isFinite(actor.positionY) ? clamp(actor.positionY,430,760) : 570;
+    const scale = Number.isFinite(actor.scale) ? clamp(actor.scale,.35,.9) : input.characters.length > 2 ? .62 : .82;
+    const action = ACTIONS.has(actor.action) ? actor.action : "idle";
+    const expression = EXPRESSIONS.has(actor.expression) ? actor.expression : "happy";
+    return {id,character,positionX:x,positionY:y,scale,action,expression,dialogue:typeof actor.dialogue==="string"?actor.dialogue.slice(0,1000):"",gazeTarget:typeof actor.gazeTarget==="string"?actor.gazeTarget.slice(0,64):undefined};
+  });
+  return {characters,backgroundSpec:input.backgroundSpec||{},title:typeof input.title==="string"?input.title.slice(0,160):""};
+}
+
+export function buildMultiCharacterFrames({scene,durationSeconds,fps=24,width=1920,height=1080}={}) {
+  if (!Number.isFinite(durationSeconds) || durationSeconds <= 0 || durationSeconds > 30) throw new Error("Multi-character scene duration must be greater than 0 and no more than 30 seconds.");
+  if (!Number.isInteger(fps) || fps < 1 || fps > 30) throw new Error("Multi-character frame rate must be between 1 and 30 fps.");
+  const spec=validateMultiCharacterScene(scene);
+  return Array.from({length:Math.ceil(durationSeconds*fps)},(_,frameIndex)=>{
+    const timeSeconds=frameIndex/fps;
+    const layers=spec.characters.map((actor,index)=>{
+      const svg=renderGenericCharacterFrame({
+        character:actor.character,width,height,timeSeconds,action:actor.action,expression:actor.expression,
+        backgroundSpec:spec.backgroundSpec,includeBackground:index===0,positionX:actor.positionX,positionY:actor.positionY,
+        actorScale:actor.scale,showTitle:false
+      });
+      const inner=svg.replace(/^<svg[^>]*>/,"").replace(/<\/svg>\s*$/,"").replace(/<text x="960" y="90"[\s\S]*?<\/text>/g,"");
+      return inner;
+    });
+    const heading=spec.title?'<text x="960" y="78" text-anchor="middle" font-family="sans-serif" font-size="36" font-weight="700" fill="#fff">'+spec.title.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]))+'</text>':"";
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 1920 1080">'+layers.join("")+heading+'</svg>';
+  });
+}
