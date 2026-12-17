@@ -1,0 +1,72 @@
+const ACTIONS = new Set(["idle","wave","talk","walk","run","jump","point","dance","turn","sit"]);
+const EXPRESSIONS = new Set(["neutral","happy","surprised","thinking","sad","angry"]);
+const SHAPES = new Set(["ellipse","circle","rect","path"]);
+const COLOR = /^#[0-9a-f]{6}$/i;
+const PATH = /^[MmLlHhVvCcSsQqTtAaZz0-9eE+.,\s-]+$/;
+
+function finite(v, fallback=0) { return Number.isFinite(v) ? v : fallback; }
+function escapeXml(v) { return String(v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c])); }
+function number(v) { return Number(finite(v)).toFixed(3); }
+
+export function validateCharacterSpec(spec) {
+  if (!spec || typeof spec !== "object" || Array.isArray(spec)) throw new Error("CharacterSpec must be an object.");
+  if (typeof spec.name !== "string" || !spec.name.trim() || spec.name.length > 100) throw new Error("CharacterSpec.name is required (max 100 characters).");
+  if (!Array.isArray(spec.parts) || spec.parts.length < 1 || spec.parts.length > 100) throw new Error("CharacterSpec.parts must contain 1 to 100 vector parts.");
+  const ids = new Set();
+  for (const part of spec.parts) {
+    if (!part || typeof part !== "object" || typeof part.id !== "string" || !/^[a-zA-Z0-9_-]{1,64}$/.test(part.id) || ids.has(part.id)) throw new Error("Each character part needs a unique safe id.");
+    ids.add(part.id);
+    if (!SHAPES.has(part.shape)) throw new Error(`Unsupported vector shape for part ${part.id}.`);
+    if (part.fill !== undefined && !COLOR.test(part.fill)) throw new Error(`Invalid fill color for part ${part.id}.`);
+    if (part.stroke !== undefined && !COLOR.test(part.stroke)) throw new Error(`Invalid stroke color for part ${part.id}.`);
+    if (part.shape === "path" && (typeof part.d !== "string" || part.d.length > 12000 || !PATH.test(part.d))) throw new Error(`Invalid SVG path for part ${part.id}.`);
+    for (const key of ["x","y","cx","cy","rx","ry","r","width","height","rotation","pivotX","pivotY"]) {
+      if (part[key] !== undefined && (!Number.isFinite(part[key]) || Math.abs(part[key]) > 10000)) throw new Error(`Invalid ${key} for part ${part.id}.`);
+    }
+    if (part.parent !== undefined && typeof part.parent !== "string") throw new Error(`Invalid parent for part ${part.id}.`);
+    if (part.motion !== undefined && !["bob","sway","wave","walk","blink","talk","tail"].includes(part.motion)) throw new Error(`Unsupported motion channel for part ${part.id}.`);
+  }
+  for (const part of spec.parts) if (part.parent && !ids.has(part.parent)) throw new Error(`Unknown parent part ${part.parent}.`);
+  return spec;
+}
+
+function motionFor(channel, t, action) {
+  const phase = t * Math.PI * 2;
+  if (channel === "bob") return Math.sin(phase * 1.1) * 3;
+  if (channel === "sway") return Math.sin(phase * 0.8) * 7;
+  if (channel === "wave") return action === "wave" ? Math.sin(phase * 2.2) * 28 : 0;
+  if (channel === "walk") return action === "walk" || action === "run" ? Math.sin(phase * (action === "run" ? 3.2 : 1.8)) * 24 : 0;
+  if (channel === "blink") return Math.pow(Math.max(0, Math.sin(phase * 0.37)), 24);
+  if (channel === "talk") return action === "talk" ? Math.abs(Math.sin(phase * 3.6)) * 12 : 0;
+  if (channel === "tail") return Math.sin(phase * 1.3) * 18;
+  return 0;
+}
+
+function renderPart(part, t, action) {
+  const x = finite(part.x, finite(part.cx));
+  const y = finite(part.y, finite(part.cy));
+  const dx = part.motion === "walk" ? motionFor("walk",t,action) : 0;
+  const dy = part.motion === "bob" ? motionFor("bob",t,action) : 0;
+  const rotation = finite(part.rotation) + motionFor(part.motion,t,action);
+  const px = finite(part.pivotX,x), py = finite(part.pivotY,y);
+  const transform = `translate(${number(dx)} ${number(dy)}) rotate(${number(rotation)} ${number(px)} ${number(py)})`;
+  const fill = part.fill || "none", stroke = part.stroke || "none", sw = number(finite(part.strokeWidth,0));
+  let shape = "";
+  if (part.shape === "ellipse") shape = `<ellipse cx="${number(x)}" cy="${number(y)}" rx="${number(part.rx)}" ry="${number(part.ry)}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+  if (part.shape === "circle") shape = `<circle cx="${number(x)}" cy="${number(y)}" r="${number(part.r)}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+  if (part.shape === "rect") shape = `<rect x="${number(x)}" y="${number(y)}" width="${number(part.width)}" height="${number(part.height)}" rx="${number(finite(part.rx,0))}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
+  if (part.shape === "path") shape = `<path d="${escapeXml(part.d)}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const opacity = part.motion === "blink" ? Math.max(0.05,1-motionFor("blink",t,action)) : 1;
+  return `<g id="part-${part.id}" transform="${transform}" opacity="${number(opacity)}">${shape}</g>`;
+}
+
+export function renderCharacterFrame({spec,width=1920,height=1080,timeSeconds=0,action="idle",expression="neutral",background="#dcecf5"}={}) {
+  validateCharacterSpec(spec);
+  if (!Number.isInteger(width)||!Number.isInteger(height)||width<320||height<180||width>3840||height>2160) throw new Error("Character frame dimensions are invalid.");
+  if (!Number.isFinite(timeSeconds)||timeSeconds<0||timeSeconds>3600) throw new Error("Character frame time is invalid.");
+  if (!ACTIONS.has(action)) action="idle";
+  if (!EXPRESSIONS.has(expression)) expression="neutral";
+  if (!COLOR.test(background)) throw new Error("Character frame background must be a hex color.");
+  const parts=[...spec.parts].sort((a,b)=>finite(a.z,0)-finite(b.z,0)).map(part=>renderPart(part,timeSeconds,action)).join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 1920 1080" role="img" aria-label="${escapeXml(spec.name)} character animation"><rect width="1920" height="1080" fill="${background}"/><g id="character" data-expression="${expression}">${parts}</g></svg>`;
+}
