@@ -28,6 +28,7 @@ export function validateCharacterSpec(spec) {
     if (part.parent !== undefined && typeof part.parent !== "string") throw new Error(`Invalid parent for part ${part.id}.`);
     if (part.z !== undefined && (!Number.isFinite(part.z)||Math.abs(part.z)>1000)) throw new Error(`Invalid z-order for part ${part.id}.`);
     if (part.expressions !== undefined && (!Array.isArray(part.expressions)||part.expressions.some(value=>!EXPRESSIONS.has(value)))) throw new Error(`Invalid expression visibility for part ${part.id}.`);
+    if (part.viseme !== undefined && !["A","B","C","D","E","F","G","H","X"].includes(part.viseme)) throw new Error(`Invalid viseme for part ${part.id}.`);
     if (part.motion !== undefined && !["bob","sway","wave","walk","blink","talk","tail","jump","dance","turn","point","sit"].includes(part.motion)) throw new Error(`Unsupported motion channel for part ${part.id}.`);
   }
   const byId=new Map(spec.parts.map(part=>[part.id,part]));
