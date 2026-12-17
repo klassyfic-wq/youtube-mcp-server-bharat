@@ -32,6 +32,8 @@ jobs:
       - run: npx wrangler types
       - run: npm run type-check
       - run: npm test
+      - name: Build renderer image with pinned Piper and Rhubarb runtimes
+        run: docker build -t klassyfic-renderer:ci renderer
       - uses: hashicorp/setup-terraform@v3
       - run: terraform -chdir=infra/gcp init -backend=false -input=false
       - run: terraform -chdir=infra/gcp fmt -check -recursive
