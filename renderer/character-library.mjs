@@ -1,12 +1,12 @@
 import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHash } from "node:crypto";
 import { validateCharacterSpec } from "./generic-character.mjs";
 
 const SAFE_ID=/^[a-z0-9_-]{1,64}$/i;
-function safeOwner(owner){if(typeof owner!=="string"||!/^[a-zA-Z0-9_-]{1,128}$/.test(owner))throw new Error("Invalid character-library owner.");return owner;}
+function safeOwner(owner){if(typeof owner!=="string"||!owner.trim()||owner.length>512)throw new Error("Invalid character-library owner.");return owner;}
 function safeId(id){if(typeof id!=="string"||!SAFE_ID.test(id))throw new Error("Invalid character ID.");return id;}
-function ownerDir(root,owner){return path.join(path.resolve(root),"characters",safeOwner(owner));}
+function ownerDir(root,owner){const key=createHash("sha256").update(safeOwner(owner)).digest("hex");return path.join(path.resolve(root),"characters",key);}
 export async function saveCharacter({dataDir,owner,character,metadata={}}){
   const spec=validateCharacterSpec(character), id=safeId(spec.id), dir=ownerDir(dataDir,owner);
   await mkdir(dir,{recursive:true});
