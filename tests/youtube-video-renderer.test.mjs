@@ -255,3 +255,31 @@ test("generic character mode supports local music without an existing narration 
     assert.equal(sent.manifest.voiceoverTracks[0].audioUrl, undefined);
   } finally { globalThis.fetch = originalFetch; }
 });
+
+test("scene revisions retain locally synthesized audio through a short-lived worker grant",async()=>{
+ const kv=fakeKv();seed(kv);
+ const jobKey=`youtube:video-job:${userId}:${jobId}`;
+ kv.values.set(jobKey,JSON.stringify({jobId,userId,stage:"review",revision:1,artifacts:{}}));
+ const manifestKey=`youtube:video-media-manifest:${userId}:${jobId}`;
+ const manifest=JSON.parse(kv.values.get(manifestKey));
+ manifest.renderMode="multi_character";
+ manifest.voiceoverTracks[0].sceneSpec={characters:[{id:"hero",character:{id:"hero",name:"Mira",archetype:"human"},action:"talk"}]};
+ kv.values.set(manifestKey,JSON.stringify(manifest));
+ const server=fakeServer();registerVideoRendererTools(server,auth,{...env,OAUTH_KV:kv});
+ const originalFetch=globalThis.fetch;let sent;
+ globalThis.fetch=async(url,init)=>{
+  const target=new URL(url);
+  if(target.pathname===`/preview/${jobId}`&&init.method==="POST"){
+   sent=JSON.parse(init.body);
+   return new Response(JSON.stringify({jobId,status:"rendering"}),{status:202});
+  }
+  throw new Error("Unexpected path: "+target.pathname);
+ };
+ try{
+  const result=parse(await server.handlers.get("revise_video_scene")({jobId,sceneNumber:1,patch:{}}));
+  assert.equal(result.status,"rendering");
+  assert.match(sent.manifest.voiceoverTracks[0].audioUrl,/^https:\/\/worker\.example\.test\/media\/audio\//);
+  assert.ok([...kv.values.keys()].some(key=>key.startsWith("youtube:video-audio-grant:")));
+  assert.equal(JSON.parse(kv.values.get(manifestKey)).voiceoverTracks[0].audioUrl,sent.manifest.voiceoverTracks[0].audioUrl);
+ }finally{globalThis.fetch=originalFetch;}
+});
