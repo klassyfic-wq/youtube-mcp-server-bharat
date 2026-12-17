@@ -29,3 +29,9 @@ test("renders a single-character scene centered on stage for narration lip-sync"
  assert.match(frames[0],/Mira/);
  assert.match(frames[0],/viewBox=/);
 });
+
+test("composes portrait scenes with a portrait viewport and vertically staged cast",()=>{
+ const frames=buildMultiCharacterFrames({scene,durationSeconds:1,fps:1,width:1080,height:1920});
+ assert.match(frames[0],/viewBox="656\.25 0 607\.5 1080"/);
+ assert.match(frames[0],/width="1080" height="1920"/);
+});
