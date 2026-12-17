@@ -118,6 +118,42 @@ test("provider-free animation rejects durations beyond the 90-second renderer li
   assert.match(result.content[0].text, /9 to 90 seconds/);
 });
 
+test("a new reference image reconstructs a saved character while preserving its library ID",async()=>{
+ const server=fakeServer(),kv=new Map();
+ const env={
+  OAUTH_KV:{async get(key){return kv.get(key)??null;},async put(key,value){kv.set(key,value);}},
+  RENDERER_API_URL:"https://renderer.example",RENDERER_API_KEY:"renderer-key",
+  AI_FREE_API_URL:"https://ai.example/v1/chat/completions",AI_FREE_API_KEY:"free-key",AI_FREE_MODEL:"vision-free",
+ };
+ registerTopicVideoOrchestrator(server,{userId:"user-1"},env);
+ const originalFetch=globalThis.fetch;let savedPayload,renderManifest;
+ const referenceImageDataUrl="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aWQAAAAASUVORK5CYII=";
+ globalThis.fetch=async(input,init={})=>{
+  const url=new URL(String(input));
+  if(url.hostname==="renderer.example"&&url.pathname==="/v1/characters/saved-hero")return Response.json({character:{id:"saved-hero",name:"Saved Mira",archetype:"human",palette:{body:"#d9a06c",clothing:"#4e79a7"},appearance:{hairStyle:"long"}}});
+  if(url.hostname==="ai.example"){
+   const body=JSON.parse(init.body),prompt=JSON.parse(body.messages[1].content[0].text);
+   assert.equal(prompt.existingCharacter.id,"saved-hero");
+   assert.ok(body.messages[1].content.some(part=>part.image_url?.url===referenceImageDataUrl));
+   const generated=structuredClone(plan);generated.character.id="new-plan-main";
+   generated.scenes=generated.scenes.map(scene=>({...scene,cast:[{characterId:"new-plan-main"}]}));
+   return Response.json({choices:[{message:{content:JSON.stringify(generated)}}]});
+  }
+  if(url.hostname==="renderer.example"&&url.pathname==="/v1/characters"&&init.method==="POST"){savedPayload=JSON.parse(init.body);return Response.json({id:"saved-hero"},{status:201});}
+  if(url.hostname==="renderer.example"&&url.pathname==="/render"){renderManifest=JSON.parse(init.body).manifest;return Response.json({jobId:renderManifest.jobId,executionMode:"cloud-run-jobs"},{status:202});}
+  throw new Error("Unexpected fetch: "+url);
+ };
+ try{
+  const result=await server.handlers.get("create_topic_video_private_preview")({topic:"A child story",title:"A child story",language:"English",durationMinutes:.5,audience:"children",aspectRatio:"16:9",tone:"2D illustrated",savedCharacterId:"saved-hero",referenceImageDataUrl,research:false});
+  assert.equal(result.isError,undefined,result.content?.[0]?.text||"orchestrator returned an error");
+  assert.equal(savedPayload.character.id,"saved-hero");
+  assert.equal(savedPayload.character.parts.length,12);
+  assert.equal(savedPayload.referenceImageDataUrl,referenceImageDataUrl);
+  assert.ok(savedPayload.metadata.referenceAssetId);
+  assert.ok(renderManifest.voiceoverTracks.every(track=>track.sceneSpec.characters[0].id==="saved-hero"));
+ }finally{globalThis.fetch=originalFetch;}
+});
+
 test("Studio reuses a saved character ID and its existing vector appearance",async()=>{
  const server=fakeServer(),kv=new Map();
  const env={
