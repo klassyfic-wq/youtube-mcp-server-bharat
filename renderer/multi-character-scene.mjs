@@ -42,7 +42,7 @@ export function buildMultiCharacterFrames({scene,durationSeconds,fps=24,width=19
     const timeSeconds=frameIndex/fps;
     const layers=spec.characters.map((actor,index)=>{
       const cue=actor.mouthCues.find(c=>timeSeconds>=c.start&&timeSeconds<c.end);
-      let positionX=stagePositions[index].x,positionY=stagePositions[index].y, action=(cue||actor.dialogue)? "talk":actor.action, expression=actor.expression, gazeX=0,gazeY=0;
+      let positionX=stagePositions[index].x,positionY=stagePositions[index].y, action=cue?"talk":actor.action, expression=actor.expression, gazeX=0,gazeY=0;
       const targetIndex=spec.characters.findIndex(item=>item.id===actor.gazeTarget);
       const target=targetIndex>=0?stagePositions[targetIndex]:null;
       if(target&&!compactStage)gazeX=target.x<positionX?-7:7;
