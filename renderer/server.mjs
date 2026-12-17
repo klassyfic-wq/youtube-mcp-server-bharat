@@ -100,7 +100,9 @@ async function queueRenderUnlocked(jobId, manifest, edits = {}, revision = 0, is
   if (isEdit) {
     if (!existing?.manifest) throw new Error("Original render manifest is unavailable.");
     if (["queued", "rendering"].includes(existing.status)) throw new Error("This render job is already active; wait for it to finish before editing.");
-    manifest = existing.manifest;
+    manifest = manifest || existing.manifest;
+    if (manifest.jobId !== jobId) throw new Error("Revision manifest jobId must match the original render job.");
+    validateManifest(manifest);
     revision = (existing.revision || 0) + 1;
   } else if (existing) {
     throw new Error("A render job with this jobId already exists; use the preview edit endpoint to create a new revision.");
@@ -653,7 +655,8 @@ const app = http.createServer(async (req,res) => {
       const payload = await body(req);
       const record = await loadJob(match[1]);
       if (!record?.manifest) return send(res,404,{error:"Original render manifest is unavailable"});
-      const queued = await queueRender(match[1], record.manifest, payload.edits || {}, 0, true);
+      const nextManifest = payload.manifest && typeof payload.manifest === "object" ? payload.manifest : record.manifest;
+      const queued = await queueRender(match[1], nextManifest, payload.edits || {}, 0, true);
       return send(res,202,{jobId:match[1],status:queued?.status || "queued",dispatchOutcomeUnknown:queued?.dispatchOutcomeUnknown || false,executionMode:CLOUD_RUN_JOBS_MODE ? "cloud-run-jobs" : "local"});
     }
     return send(res,404,{error:"Not found"});
