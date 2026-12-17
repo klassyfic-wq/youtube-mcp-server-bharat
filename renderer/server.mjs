@@ -590,7 +590,7 @@ const app = http.createServer(async (req,res) => {
       if (!bytes.length || bytes.length > 15 * 1024 * 1024) return send(res, 400, { error: "Lip-sync audio is empty or too large." });
       const dir = await mkdtemp(path.join(tmpdir(), "klassyfic-lipsync-input-"));
       try {
-        const audioPath = path.join(dir, "dialogue.wav");
+        const audioPath = path.join(dir, "dialogue.mp3");
         await writeFile(audioPath, bytes);
         const result = await createLipSyncCues({ audioPath, dialogue: typeof payload.dialogue === "string" ? payload.dialogue : "", outputDir: dir });
         return send(res, 200, result);
