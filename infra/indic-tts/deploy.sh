@@ -86,7 +86,7 @@ text = text.replace("ARG HF_TOKEN\nRUN HF_TOKEN=${HF_TOKEN} python -c", 'RUN --m
 needle = "RUN pip install --no-cache-dir -r requirements.txt"
 if needle not in text:
     raise SystemExit("Pinned upstream Dockerfile requirements install line was not found; refusing an unsafe patch.")
-text = text.replace(needle, needle + '\\n\\n# Keep sentencepiece generated-code runtime compatible.\\nRUN pip install --no-cache-dir "protobuf==5.29.5"', 1)
+text = text.replace(needle, needle + '\n\n# Keep sentencepiece generated-code runtime compatible.\nRUN pip install --no-cache-dir "protobuf==5.29.5"', 1)
 # Pin a known-compatible CPU PyTorch pair; floating latest torch removed APIs used by the upstream DAC dependency.
 import re
 text, replacements = re.subn(
