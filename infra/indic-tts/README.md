@@ -29,7 +29,7 @@ The script:
 4. Deploys a single warm Cloud Run service named klassyfic-indic-tts with CPU always allocated; this avoids background batch jobs being paused or lost immediately after the submit request returns.
 5. Configures the existing klassyfic-video-renderer service with INDIC_TTS_API_URL and INDIC_TTS_API_KEY.
 
-The VEXYL service is public at the Cloud Run ingress layer but requires its generated X-API-Key secret for all synthesis endpoints. Do not expose or log that key. The renderer receives the same secret through Secret Manager.
+The VEXYL service requires Cloud Run IAM authentication and a generated X-API-Key for synthesis endpoints. Only the renderer service identity is granted `roles/run.invoker`; requests carry a short-lived Google identity token plus the API key. Do not expose or log the API key.
 
 ## Runtime behavior
 
