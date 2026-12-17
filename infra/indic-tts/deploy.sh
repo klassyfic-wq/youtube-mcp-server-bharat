@@ -33,7 +33,7 @@ if ! gcloud secrets versions list "$API_SECRET" --project "$GCP_PROJECT_ID" --li
 fi
 
 PROJECT_NUMBER="$(gcloud projects describe "$GCP_PROJECT_ID" --format='value(projectNumber)')"
-BUILD_SAS=("${PROJECT_NUMBER}@cloudbuild.gserviceaccount.com" "${PROJECT_NUMBER}-compute@developer.gserviceaccount.com")
+BUILD_SAS=("${PROJECT_NUMBER}@cloudbuild.gserviceaccount.com" "${PROJECT_NUMBER}-compute@developer.gserviceaccount.com" "service-${PROJECT_NUMBER}@gcp-sa-cloudbuild.iam.gserviceaccount.com")
 RENDERER_SA="$(gcloud run services describe "$RENDERER_SERVICE" --region "$REGION" --project "$GCP_PROJECT_ID" --format='value(spec.template.spec.serviceAccountName)' 2>/dev/null || true)"
 if [[ -z "$RENDERER_SA" ]]; then
   RENDERER_SA="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
