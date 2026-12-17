@@ -22,7 +22,7 @@ bash infra/indic-tts/deploy.sh
 ```
 
 The script:
-1. Temporarily stores the Hugging Face build token as a new Secret Manager version and destroys only that version after the model image is built successfully. The secret resource and any pre-existing versions are preserved. The token is not injected into the running service. The Cloud Build step mounts it as a BuildKit secret during model download; it is not passed as a Docker build argument.
+1. Creates a uniquely named temporary Secret Manager resource for this deployment and deletes it (including its build-token version and temporary IAM bindings) after the image build succeeds or fails. Existing user secrets are not modified. The token is not injected into the running service. The Cloud Build step mounts it as a BuildKit secret during model download; it is not passed as a Docker build argument.
 2. Pins VEXYL-TTS source to commit `a275770a391a87bb6d3a130b0e4b283b5fa42e11`.
 3. Stores a generated internal API key in Secret Manager.
 4. Builds the upstream CPU Docker image with Cloud Build.
