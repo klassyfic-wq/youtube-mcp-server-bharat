@@ -58,14 +58,14 @@ steps:
     args: [push, ${_IMAGE}]
 availableSecrets:
   secretManager:
-    - versionName: projects/$PROJECT_ID/secrets/klassyfic-indic-tts-hf-token/versions/latest
+    - versionName: projects/$PROJECT_ID/secrets/${_HF_SECRET}/versions/latest
       env: HF_TOKEN
 images: [${_IMAGE}]
 YAML
 
 gcloud builds submit "$TMP_DIR/vexyl-tts" \
   --config "$TMP_DIR/vexyl-tts/cloudbuild-klassyfic.yaml" \
-  --substitutions="_IMAGE=$IMAGE" \
+  --substitutions="_IMAGE=$IMAGE,_HF_SECRET=$HF_SECRET" \
   --timeout=2h \
   --project "$GCP_PROJECT_ID"
 
