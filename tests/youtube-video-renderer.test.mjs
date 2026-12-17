@@ -338,7 +338,7 @@ test("single-character local TTS is attached as the scene audio artifact",async(
   throw new Error("Unexpected path: "+target.pathname);
  };
  try{
-  const result=parse(await server.handlers.get("synthesize_video_scene_voice")({jobId,sceneNumber:1,characterId:"hero",language:"Marathi"}));
+  const result=parse(await server.handlers.get("synthesize_video_scene_voice")({jobId,sceneNumber:1,characterId:"hero",language:"Marathi",startSeconds:0}));
   assert.equal(result.characterId,"hero");
   assert.equal(ttsBody.text,"नमस्कार");
   const updated=JSON.parse(kv.values.get(manifestKey));
