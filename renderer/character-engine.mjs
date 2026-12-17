@@ -17,10 +17,12 @@ export function validateCharacterSpec(spec) {
     if (!part || typeof part !== "object" || typeof part.id !== "string" || !/^[a-zA-Z0-9_-]{1,64}$/.test(part.id) || ids.has(part.id)) throw new Error("Each character part needs a unique safe id.");
     ids.add(part.id);
     if (!SHAPES.has(part.shape)) throw new Error(`Unsupported vector shape for part ${part.id}.`);
+    const required=part.shape==="ellipse"?["cx","cy","rx","ry"]:part.shape==="circle"?["cx","cy","r"]:part.shape==="rect"?["x","y","width","height"]:["d"];
+    for(const key of required)if(part[key]===undefined)throw new Error(`Missing ${key} for character part ${part.id}.`);
     if (part.fill !== undefined && !COLOR.test(part.fill)) throw new Error(`Invalid fill color for part ${part.id}.`);
     if (part.stroke !== undefined && !COLOR.test(part.stroke)) throw new Error(`Invalid stroke color for part ${part.id}.`);
     if (part.shape === "path" && (typeof part.d !== "string" || part.d.length > 12000 || !PATH.test(part.d))) throw new Error(`Invalid SVG path for part ${part.id}.`);
-    for (const key of ["x","y","cx","cy","rx","ry","r","width","height","rotation","pivotX","pivotY"]) {
+    for (const key of ["x","y","cx","cy","rx","ry","r","width","height","rotation","pivotX","pivotY","strokeWidth","z"]) {
       if (part[key] !== undefined && (!Number.isFinite(part[key]) || Math.abs(part[key]) > 10000)) throw new Error(`Invalid ${key} for part ${part.id}.`);
     }
     if (part.parent !== undefined && typeof part.parent !== "string") throw new Error(`Invalid parent for part ${part.id}.`);
