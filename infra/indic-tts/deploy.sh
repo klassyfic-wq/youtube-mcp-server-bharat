@@ -6,7 +6,7 @@ set -euo pipefail
 REGION="${GCP_REGION:-asia-south1}"
 RENDERER_SERVICE="${RENDERER_SERVICE:-klassyfic-video-renderer}"
 TTS_SERVICE="${TTS_SERVICE:-klassyfic-indic-tts}"
-HF_SECRET="${HF_SECRET:-klassyfic-indic-tts-hf-token}"
+HF_SECRET="klassyfic-indic-tts-hf-token-$(date +%s)-$"
 API_SECRET="${API_SECRET:-klassyfic-indic-tts-api-key}"
 IMAGE="${REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/klassyfic/${TTS_SERVICE}:indic-parler-tts"
 TTS_SOURCE_COMMIT="a275770a391a87bb6d3a130b0e4b283b5fa42e11"
@@ -35,16 +35,18 @@ if [[ -z "$RENDERER_SA" ]]; then
   RENDERER_SA="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
 fi
 
-ensure_secret "$HF_SECRET"
-HF_VERSION="$(printf '%s' "$HF_TOKEN" | gcloud secrets versions add "$HF_SECRET" --data-file=- --project "$GCP_PROJECT_ID" --format='value(name)')"
+gcloud secrets create "$HF_SECRET" --replication-policy=automatic --project "$GCP_PROJECT_ID" >/dev/null
+HF_VERSION=""
 TMP_DIR=""
 cleanup() {
   if [[ -n "${HF_VERSION:-}" ]]; then
     gcloud secrets versions destroy "$HF_VERSION" --project "$GCP_PROJECT_ID" --quiet >/dev/null 2>&1 || true
   fi
+  gcloud secrets delete "$HF_SECRET" --project "$GCP_PROJECT_ID" --quiet >/dev/null 2>&1 || true
   if [[ -n "${TMP_DIR:-}" ]]; then rm -rf "$TMP_DIR"; fi
 }
 trap cleanup EXIT
+HF_VERSION="$(printf '%s' "$HF_TOKEN" | gcloud secrets versions add "$HF_SECRET" --data-file=- --project "$GCP_PROJECT_ID" --format='value(name)')"
 
 ensure_secret "$API_SECRET"
 if ! gcloud secrets versions list "$API_SECRET" --project "$GCP_PROJECT_ID" --limit=1 --format='value(name)' | grep -q .; then
