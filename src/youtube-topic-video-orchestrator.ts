@@ -306,12 +306,12 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
       }));
       const characterSpec = characterSpecs[0];
       const characterById = new Map(characterSpecs.map(character => [character.id, character]));
-      const plannerIdMap = new Map<string,string>([[plannerIds[0], characterSpecs[0].id]]);
+      const plannerIdMap = new Map<string,string>([[plannerIds[0], characterSpecs[0].id!]]);
       let savedSpecIndex = 1;
       for (let index = 1; index < plannerCharacters.length; index++) {
         const plannedCharacter = plannerCharacters[index];
         if (savedCharacter && plannedCharacter.id === savedCharacter.id) continue;
-        plannerIdMap.set(plannerIds[index], characterSpecs[savedSpecIndex].id);
+        plannerIdMap.set(plannerIds[index], characterSpecs[savedSpecIndex].id!);
         savedSpecIndex++;
       }
       const remapCharacterId = (id: string) => plannerIdMap.get(id) ?? id;
