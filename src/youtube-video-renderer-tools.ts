@@ -402,6 +402,14 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const job=JSON.parse(rawJob) as Job;if(job.userId!==userId||job.stage!=="review")throw new Error("A completed private preview for this account is required before revising.");
       const rawManifest=await env.OAUTH_KV.get(manifestKey(userId,jobId));if(!rawManifest)throw new Error("Video manifest not found.");
       const manifest=JSON.parse(rawManifest) as Manifest;const track=manifest.voiceoverTracks.find(t=>t.sceneNumber===sceneNumber);if(!track)throw new Error("Scene not found in video manifest.");
+      if(patch.narrationText&&patch.narrationText!==track.narrationText&&track.audioArtifactRef)throw new Error("Narration changed but the scene still has an older voice track. Call synthesize_video_scene_voice with the revised text first, then call revise_video_scene again.");
+      if(patch.sceneSpec&&Array.isArray(track.dialogueAudioTracks)&&track.dialogueAudioTracks.length){
+        const oldCast=Array.isArray((track.sceneSpec as Record<string,unknown>)?.characters)?(track.sceneSpec as {characters:Array<Record<string,unknown>>}).characters:[];
+        const newCast=Array.isArray((patch.sceneSpec as Record<string,unknown>).characters)?(patch.sceneSpec as {characters:Array<Record<string,unknown>>}).characters:[];
+        const oldDialogue=new Map(oldCast.map(actor=>[String(actor.id??""),String(actor.dialogue??"")]));
+        const changedDialogue=newCast.some(actor=>oldDialogue.get(String(actor.id??""))!==String(actor.dialogue??""))||oldDialogue.size!==newCast.length;
+        if(changedDialogue)throw new Error("Character dialogue changed but saved speaker audio is now stale. Re-synthesize each changed speaker, mix the dialogue tracks, align lip sync, then call revise_video_scene again.");
+      }
       Object.assign(track,patch);
       let cursor=0;for(const item of [...manifest.voiceoverTracks].sort((a,b)=>a.sceneNumber-b.sceneNumber)){item.startSeconds=cursor;cursor+=item.durationSeconds;}
       const base=mediaBase(env),now=Date.now();
