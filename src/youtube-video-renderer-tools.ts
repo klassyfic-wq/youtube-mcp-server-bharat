@@ -159,6 +159,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
         if(!track.sceneSpec||!Array.isArray((track.sceneSpec as Record<string,unknown>).characters))throw new Error("Speaker-specific TTS requires a multi-character scene.");
         const cast=(track.sceneSpec as {characters:Array<Record<string,unknown>>}).characters;const actor=cast.find(item=>item.id===characterId||item.character&&typeof item.character==="object"&&(item.character as Record<string,unknown>).id===characterId);if(!actor)throw new Error("The selected character is not in this scene cast.");
         await env.OAUTH_KV.put(speakerAudioKey(userId,jobId,sceneNumber,characterId),encodedAudio,{expirationTtl:30*24*60*60});
+        if(cast.length===1){await env.OAUTH_KV.put(audioKey(userId,jobId,sceneNumber),encodedAudio,{expirationTtl:30*24*60*60});track.audioArtifactRef="local-tts-speaker";track.audioMimeType=audioMimeType;track.narrationText=speechText;}
         const dialogueTracks=Array.isArray(track.dialogueAudioTracks)?track.dialogueAudioTracks as Array<Record<string,unknown>>:[];
         const next={characterId,audioMimeType,startSeconds,text:speechText,voiceDescription,provider:upstream.headers.get("x-audio-provider")||"local-tts"};
         const prior=dialogueTracks.findIndex(item=>item.characterId===characterId);if(prior>=0)dialogueTracks[prior]=next;else dialogueTracks.push(next);
