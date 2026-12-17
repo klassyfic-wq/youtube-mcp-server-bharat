@@ -7,6 +7,8 @@ COPY ai-motion.mjs ./ai-motion.mjs
 COPY video-effects.mjs ./video-effects.mjs
 COPY programmatic-animation.mjs ./programmatic-animation.mjs
 COPY generic-character.mjs ./generic-character.mjs
+COPY multi-character-scene.mjs ./multi-character-scene.mjs
+COPY character-library.mjs ./character-library.mjs
 COPY frame-render-utils.mjs ./frame-render-utils.mjs
 COPY shorts-preview.mjs ./shorts-preview.mjs
 COPY render-job-manifest.mjs ./render-job-manifest.mjs
