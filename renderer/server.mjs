@@ -591,12 +591,15 @@ const app = http.createServer(async (req,res) => {
     }
     if (req.method === "POST" && url.pathname === "/v1/audio/lip-sync") {
       const payload = await body(req, 24 * 1024 * 1024);
-      if (typeof payload.audioBase64 !== "string" || payload.audioBase64.length > 20 * 1024 * 1024) return send(res, 400, { error: "audioBase64 is required and must be at most 15 MiB decoded." });
+      if (typeof payload.audioBase64 !== "string" || payload.audioBase64.length > Math.ceil(15 * 1024 * 1024 / 3) * 4 || payload.audioBase64.length % 4 !== 0 || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(payload.audioBase64)) return send(res, 400, { error: "audioBase64 must be canonical Base64 within the 15 MiB limit." });
       const bytes = Buffer.from(payload.audioBase64, "base64");
-      if (!bytes.length || bytes.length > 15 * 1024 * 1024) return send(res, 400, { error: "Lip-sync audio is empty or too large." });
+      if (!bytes.length || bytes.length > 15 * 1024 * 1024 || bytes.toString("base64") !== payload.audioBase64) return send(res, 400, { error: "Lip-sync audio is empty, invalid or too large." });
+      const isWav = payload.mimeType === "audio/wav" && bytes.length >= 12 && bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WAVE";
+      const isMp3 = payload.mimeType === "audio/mpeg" && bytes.length >= 3 && (bytes.toString("ascii", 0, 3) === "ID3" || (bytes[0] === 255 && (bytes[1] & 224) === 224));
+      if (!isWav && !isMp3) return send(res, 400, { error: "Lip-sync audio MIME type must match a valid WAV or MP3 file." });
       const dir = await mkdtemp(path.join(tmpdir(), "klassyfic-lipsync-input-"));
       try {
-        const audioPath = path.join(dir, payload.mimeType === "audio/wav" ? "dialogue.wav" : "dialogue.mp3");
+        const audioPath = path.join(dir, isWav ? "dialogue.wav" : "dialogue.mp3");
         await writeFile(audioPath, bytes);
         const result = await createLipSyncCues({ audioPath, dialogue: typeof payload.dialogue === "string" ? payload.dialogue : "", language: payload.language === "English" ? "English" : "non-English", outputDir: dir });
         return send(res, 200, result);
