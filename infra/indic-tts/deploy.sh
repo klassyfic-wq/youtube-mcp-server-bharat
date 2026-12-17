@@ -135,9 +135,11 @@ gcloud run services add-iam-policy-binding "$TTS_SERVICE" \
   --project "$GCP_PROJECT_ID" \
   --member="serviceAccount:$RENDERER_SA" \
   --role="roles/run.invoker" >/dev/null
+# Character-library write locks are process-local; cap the control-plane renderer at one instance until distributed locking is deployed.
 gcloud run services update "$RENDERER_SERVICE" \
   --region "$REGION" \
   --project "$GCP_PROJECT_ID" \
+  --max 1 \
   --update-env-vars="INDIC_TTS_API_URL=$TTS_URL" \
   --update-secrets="INDIC_TTS_API_KEY=$API_SECRET:latest"
 
