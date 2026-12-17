@@ -28,6 +28,7 @@ This document records the code paths added to the instruction-driven Studio bran
 
 ### Character library
 - Generated characters are saved automatically to a private owner-scoped library.
+- New projects can pass a savedCharacterId returned by list_animation_characters; the orchestrator reloads the saved specification and preserves its ID, palette, appearance and editable vector parts across scenes.
 - MCP tools: save, list, get, delete animation character.
 - Character records are versioned and include source URLs, license notes, source metadata, and optional private reference-image file.
 - Files are stored below the renderer's persistent data directory under a SHA-256 owner directory. Production persistence depends on the configured shared durable /data volume.
