@@ -22,7 +22,9 @@ export function validateMultiCharacterScene(input) {
     const expression = EXPRESSIONS.has(actor.expression) ? actor.expression : "happy";
     return {id,character,positionX:x,positionY:y,scale,action,expression,dialogue:typeof actor.dialogue==="string"?actor.dialogue.slice(0,1000):"",gazeTarget:typeof actor.gazeTarget==="string"?actor.gazeTarget.slice(0,64):undefined,mouthCues:Array.isArray(actor.mouthCues)?actor.mouthCues.filter(c=>c&&Number.isFinite(c.start)&&Number.isFinite(c.end)&&c.end>c.start&&/^[A-HX]$/.test(c.shape)).slice(0,5000):[]};
   });
-  return {characters,backgroundSpec:input.backgroundSpec||{},title:typeof input.title==="string"?input.title.slice(0,160):""};
+  const interactions=Array.isArray(input.interactions)?input.interactions.slice(0,12).map(item=>({actorId:String(item.actorId||""),targetId:String(item.targetId||""),type:["approach","wave_to","point_to","react_to","handoff"].includes(item.type)?item.type:"react_to",startSeconds:Number.isFinite(item.startSeconds)?clamp(item.startSeconds,0,30):0,endSeconds:Number.isFinite(item.endSeconds)?clamp(item.endSeconds,0,30):30})):[];
+  for(const interaction of interactions){if(!ids.has(interaction.actorId)||!ids.has(interaction.targetId)||interaction.actorId===interaction.targetId||interaction.endSeconds<=interaction.startSeconds)throw new Error("Character interaction references must identify two different cast members and a valid time range.");}
+  return {characters,interactions,backgroundSpec:input.backgroundSpec||{},title:typeof input.title==="string"?input.title.slice(0,160):""};
 }
 
 export function buildMultiCharacterFrames({scene,durationSeconds,fps=24,width=1920,height=1080}={}) {
