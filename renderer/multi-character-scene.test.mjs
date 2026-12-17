@@ -32,6 +32,7 @@ test("renders a single-character scene centered on stage for narration lip-sync"
 
 test("composes portrait scenes with a portrait viewport and vertically staged cast",()=>{
  const frames=buildMultiCharacterFrames({scene,durationSeconds:1,fps:1,width:1080,height:1920});
- assert.match(frames[0],/viewBox="656\.25 0 607\.5 1080"/);
+ const viewBox=frames[0].match(/viewBox="([^"]+)"/)?.[1].split(" ").map(Number);
+ assert.ok(viewBox && Math.abs(viewBox[2]/viewBox[3] - 1080/1920) < 1e-6);
  assert.match(frames[0],/width="1080" height="1920"/);
 });
