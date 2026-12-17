@@ -7,8 +7,8 @@ Klassyfic can call a self-hosted VEXYL-TTS service backed by AI4Bharat Indic Par
 - GCP project with Cloud Run, Cloud Build, Artifact Registry and Secret Manager enabled.
 - Hugging Face account; accept the model access conditions for ai4bharat/indic-parler-tts before creating a token.
 - A Hugging Face token supplied only as the HF_TOKEN environment variable when running the deployment script.
-- The TTS model needs roughly 6 GB of disk and 4–6 GB RAM for CPU inference. The deployment script uses 4 vCPU, 8 GiB memory, concurrency 1, and min instances 0.
-- CPU inference can be slow and cold starts can be long. This service may incur Cloud Run/Cloud Build/storage costs even though it has no per-request TTS API fee.
+- The TTS model needs roughly 6 GB of disk and 4–6 GB RAM for CPU inference. The deployment script uses 4 vCPU, 8 GiB memory, concurrency 1, and one warm instance with CPU always allocated so the upstream in-memory batch worker can finish after the submit request returns. This creates ongoing Cloud Run compute charges while provisioned; it is not scale-to-zero.
+- CPU inference can be slow. Keeping one warm instance avoids repeated model cold starts and makes the in-memory batch queue viable, but incurs ongoing Cloud Run compute costs even when idle, in addition to Cloud Build/storage costs. The service has no per-request TTS API fee.
 
 ## Deploy
 
@@ -25,7 +25,7 @@ The script:
 1. Pins VEXYL-TTS source to commit a275770a391a87bb6d3a130b0e4b283b5fa42e11.
 2. Stores the Hugging Face token and a generated internal API key in Secret Manager.
 3. Builds the upstream CPU Docker image with Cloud Build.
-4. Deploys a scale-to-zero Cloud Run service named klassyfic-indic-tts.
+4. Deploys a single warm Cloud Run service named klassyfic-indic-tts with CPU always allocated; this avoids background batch jobs being paused or lost immediately after the submit request returns.
 5. Configures the existing klassyfic-video-renderer service with INDIC_TTS_API_URL and INDIC_TTS_API_KEY.
 
 The VEXYL service is public at the Cloud Run ingress layer but requires its generated X-API-Key secret for all synthesis endpoints. Do not expose or log that key. The renderer receives the same secret through Secret Manager.
