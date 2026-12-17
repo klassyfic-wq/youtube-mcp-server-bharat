@@ -23,7 +23,7 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 <form id="brief-form">
 <div class="field"><label for="topic">Your complete script / instructions</label><textarea id="topic" required maxlength="20000" style="min-height:220px" placeholder="इथे पूर्ण script लिहा. Characters, dialogue, scenes, actions, setting आणि video बद्दलच्या सूचना द्या..."></textarea><p class="hint">Your script is the source of truth. The storyboard must preserve its narration.</p></div>
 <div class="field"><span class="group-label">Animation style</span><div class="choices">
-<label class="choice"><input type="radio" name="style" value="Paper Cut" checked><span>Paper Cut</span></label>
+<label class="choice"><input type="radio" name="style" value="2D Illustrated" checked><span>2D Illustrated</span></label>
 </div></div>
 <div class="two">
 <div class="field"><label for="language">Language</label><select id="language"><option value="Marathi">मराठी</option><option value="Hindi">हिन्दी</option><option value="English">English</option></select></div>
