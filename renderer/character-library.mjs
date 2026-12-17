@@ -10,15 +10,15 @@ function ownerDir(root,owner){const key=createHash("sha256").update(safeOwner(ow
 export async function saveCharacter({dataDir,owner,character,metadata={},referenceImageDataUrl}){
   const spec=validateCharacterSpec(character), id=safeId(spec.id), dir=ownerDir(dataDir,owner);
   await mkdir(dir,{recursive:true});
-  const record={id,owner,version:Number.isInteger(metadata.version)&&metadata.version>0?metadata.version:1,character:spec,metadata:{sourceUrls:Array.isArray(metadata.sourceUrls)?metadata.sourceUrls.filter(v=>typeof v==="string").slice(0,30):[],license:typeof metadata.license==="string"?metadata.license.slice(0,300):"unknown",referenceAssetId:typeof metadata.referenceAssetId==="string"?metadata.referenceAssetId.slice(0,128):null,referenceImageFile},updatedAt:new Date().toISOString()};
   let referenceImageFile=null;
   if(typeof referenceImageDataUrl==="string"){
-    const match=referenceImageDataUrl.match(/^data:image\\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/);
+    const match=referenceImageDataUrl.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/);
     if(!match)throw new Error("Reference image must be a PNG, JPEG or WebP data URL.");
     const bytes=Buffer.from(match[2],"base64");if(!bytes.length||bytes.length>5*1024*1024)throw new Error("Reference image must be no larger than 5 MiB.");
     const extension=match[1]==="jpeg"?"jpg":match[1];referenceImageFile=id+".reference."+extension;
     const imageTemp=path.join(dir,referenceImageFile+"."+randomUUID()+".tmp");await writeFile(imageTemp,bytes,{mode:0o600});await rename(imageTemp,path.join(dir,referenceImageFile));
   }
+  const record={id,owner,version:Number.isInteger(metadata.version)&&metadata.version>0?metadata.version:1,character:spec,metadata:{sourceUrls:Array.isArray(metadata.sourceUrls)?metadata.sourceUrls.filter(v=>typeof v==="string").slice(0,30):[],license:typeof metadata.license==="string"?metadata.license.slice(0,300):"unknown",referenceAssetId:typeof metadata.referenceAssetId==="string"?metadata.referenceAssetId.slice(0,128):null,referenceImageFile},updatedAt:new Date().toISOString()};
   const target=path.join(dir,id+".json"), temp=target+"."+randomUUID()+".tmp";
   await writeFile(temp,JSON.stringify(record,null,2),{encoding:"utf8",mode:0o600});
   await rename(temp,target);
