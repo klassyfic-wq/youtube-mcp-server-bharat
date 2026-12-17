@@ -204,7 +204,7 @@ test("authorized Shorts preview sends only reviewed source and returns private p
 });
 
 
-test("renderer tool exposes provider-free Paper-Cut mode without requiring scene images", async () => {
+test("renderer tool exposes generic character mode without requiring scene images", async () => {
   const kv = fakeKv(); seed(kv);
   const server = fakeServer(); registerVideoRendererTools(server, auth, { ...env, OAUTH_KV: kv });
   const originalFetch = globalThis.fetch; let sent;
@@ -217,20 +217,21 @@ test("renderer tool exposes provider-free Paper-Cut mode without requiring scene
   };
   try {
     const queued = parse(await server.handlers.get("render_video_preview")({
-      jobId, renderMode: "paper_cut", paperCutAction: "talk", paperCutExpression: "happy"
+      jobId, renderMode: "generic_character", characterSpec: { name: "Test Character", archetype: "human" }, characterAction: "talk", characterExpression: "happy"
     }));
     assert.equal(queued.status, "queued");
-    assert.equal(sent.manifest.renderMode, "paper_cut");
+    assert.equal(sent.manifest.renderMode, "generic_character");
     assert.equal(sent.manifest.enableAiMotion, false);
     assert.equal(sent.manifest.requireAiMotionForAllScenes, false);
-    assert.equal(sent.manifest.voiceoverTracks[0].paperCutAction, "talk");
-    assert.equal(sent.manifest.voiceoverTracks[0].paperCutExpression, "happy");
+    assert.equal(sent.manifest.voiceoverTracks[0].characterAction, "talk");
+    assert.equal(sent.manifest.voiceoverTracks[0].characterExpression, "happy");
+    assert.equal(sent.manifest.voiceoverTracks[0].characterSpec.name, "Test Character");
     assert.match(sent.manifest.voiceoverTracks[0].audioUrl, /\/media\/audio\//);
     assert.equal(sent.manifest.voiceoverTracks[0].imageUrl, undefined);
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test("Paper-Cut mode supports local music without an existing narration artifact", async () => {
+test("generic character mode supports local music without an existing narration artifact", async () => {
   const kv = fakeKv(); seed(kv);
   const key = `youtube:video-media-manifest:${userId}:${jobId}`;
   const manifest = JSON.parse(kv.values.get(key));
@@ -247,10 +248,120 @@ test("Paper-Cut mode supports local music without an existing narration artifact
     throw new Error("Unexpected renderer path");
   };
   try {
-    const queued = parse(await server.handlers.get("render_video_preview")({ jobId, renderMode: "paper_cut" }));
+    const queued = parse(await server.handlers.get("render_video_preview")({ jobId, renderMode: "generic_character", characterSpec: { name: "Test Character", archetype: "human" } }));
     assert.equal(queued.status, "queued");
-    assert.equal(sent.manifest.renderMode, "paper_cut");
+    assert.equal(sent.manifest.renderMode, "generic_character");
     assert.equal(sent.manifest.enableAiMotion, false);
     assert.equal(sent.manifest.voiceoverTracks[0].audioUrl, undefined);
   } finally { globalThis.fetch = originalFetch; }
+});
+
+test("scene revisions retain locally synthesized audio through a short-lived worker grant",async()=>{
+ const kv=fakeKv();seed(kv);
+ const jobKey=`youtube:video-job:${userId}:${jobId}`;
+ kv.values.set(jobKey,JSON.stringify({jobId,userId,stage:"review",revision:1,artifacts:{}}));
+ const manifestKey=`youtube:video-media-manifest:${userId}:${jobId}`;
+ const manifest=JSON.parse(kv.values.get(manifestKey));
+ manifest.renderMode="multi_character";
+ manifest.voiceoverTracks[0].sceneSpec={characters:[{id:"hero",character:{id:"hero",name:"Mira",archetype:"human"},action:"talk"}]};
+ kv.values.set(manifestKey,JSON.stringify(manifest));
+ const server=fakeServer();registerVideoRendererTools(server,auth,{...env,OAUTH_KV:kv});
+ const originalFetch=globalThis.fetch;let sent;
+ globalThis.fetch=async(url,init)=>{
+  const target=new URL(url);
+  if(target.pathname===`/preview/${jobId}`&&init.method==="POST"){
+   sent=JSON.parse(init.body);
+   return new Response(JSON.stringify({jobId,status:"rendering"}),{status:202});
+  }
+  throw new Error("Unexpected path: "+target.pathname);
+ };
+ try{
+  const result=parse(await server.handlers.get("revise_video_scene")({jobId,sceneNumber:1,patch:{}}));
+  assert.equal(result.status,"rendering");
+  assert.match(sent.manifest.voiceoverTracks[0].audioUrl,/^https:\/\/worker\.example\.test\/media\/audio\//);
+  assert.ok([...kv.values.keys()].some(key=>key.startsWith("youtube:audio-download-grant:")));
+  assert.equal(JSON.parse(kv.values.get(manifestKey)).voiceoverTracks[0].audioUrl,undefined);
+ }finally{globalThis.fetch=originalFetch;}
+});
+
+test("scene revisions propagate action, expression, character and background patches into the multi-character scene",async()=>{
+ const kv=fakeKv();seed(kv);
+ kv.values.set(`youtube:video-job:${userId}:${jobId}`,JSON.stringify({jobId,userId,stage:"review",revision:1,artifacts:{}}));
+ const key=`youtube:video-media-manifest:${userId}:${jobId}`,manifest=JSON.parse(kv.values.get(key));
+ manifest.renderMode="multi_character";
+ manifest.voiceoverTracks[0].sceneSpec={characters:[{id:"hero",character:{id:"hero",name:"Mira",archetype:"human"},action:"idle",expression:"neutral"}],backgroundSpec:{environment:"meadow"}};
+ kv.values.set(key,JSON.stringify(manifest));
+ const server=fakeServer();registerVideoRendererTools(server,auth,{...env,OAUTH_KV:kv});
+ const originalFetch=globalThis.fetch;let sent;
+ globalThis.fetch=async(url,init)=>{if(new URL(url).pathname===`/preview/${jobId}`&&init.method==="POST"){sent=JSON.parse(init.body);return new Response(JSON.stringify({jobId,status:"rendering"}),{status:202});}throw new Error("Unexpected renderer path");};
+ try{
+  const characterSpec={id:"hero",name:"Mira revised",archetype:"human"};
+  await server.handlers.get("revise_video_scene")({jobId,sceneNumber:1,patch:{characterAction:"wave",characterExpression:"happy",characterSpec,backgroundSpec:{environment:"forest"},sceneSpec:{cameraSpec:{zoom:1.2}}}});
+  const revised=sent.manifest.voiceoverTracks[0].sceneSpec;
+  assert.equal(revised.characters[0].action,"wave");
+  assert.equal(revised.characters[0].expression,"happy");
+  assert.equal(revised.characters[0].character.name,"Mira revised");
+  assert.equal(revised.backgroundSpec.environment,"forest");
+  assert.equal(revised.cameraSpec.zoom,1.2);
+  assert.equal(revised.characters[0].id,"hero");
+ }finally{globalThis.fetch=originalFetch;}
+});
+
+test("narration revisions update generated subtitles when no custom SRT was supplied",async()=>{
+ const kv=fakeKv();seed(kv);
+ kv.values.set(`youtube:video-job:${userId}:${jobId}`,JSON.stringify({jobId,userId,stage:"review",revision:1,artifacts:{}}));
+ const key=`youtube:video-media-manifest:${userId}:${jobId}`,manifest=JSON.parse(kv.values.get(key));
+ delete manifest.voiceoverTracks[0].audioArtifactRef;
+ kv.values.set(key,JSON.stringify(manifest));
+ const server=fakeServer();registerVideoRendererTools(server,auth,{...env,OAUTH_KV:kv});
+ const originalFetch=globalThis.fetch;
+ globalThis.fetch=async(url,init)=>new URL(url).pathname===`/preview/${jobId}`&&init.method==="POST"?new Response(JSON.stringify({jobId,status:"rendering"}),{status:202}):new Response("unexpected",{status:500});
+ try{
+  await server.handlers.get("revise_video_scene")({jobId,sceneNumber:1,patch:{narrationText:"नवीन मजकूर"}});
+  const updated=JSON.parse(kv.values.get(key));
+  assert.match(updated.subtitles.content,/नवीन मजकूर/);
+  assert.doesNotMatch(updated.subtitles.content,/नमस्कार/);
+ }finally{globalThis.fetch=originalFetch;}
+});
+
+test("single-character local TTS is attached as the scene audio artifact",async()=>{
+ const kv=fakeKv();seed(kv);
+ kv.values.set(`youtube:video-job:${userId}:${jobId}`,JSON.stringify({jobId,userId,stage:"review",artifacts:{}}));
+ const manifestKey=`youtube:video-media-manifest:${userId}:${jobId}`,manifest=JSON.parse(kv.values.get(manifestKey));
+ manifest.voiceoverTracks[0].sceneSpec={characters:[{id:"hero",character:{id:"hero",name:"Mira",archetype:"human"},dialogue:"नमस्कार"}]};
+ kv.values.set(manifestKey,JSON.stringify(manifest));
+ const server=fakeServer();registerVideoRendererTools(server,auth,{...env,OAUTH_KV:kv});
+ const originalFetch=globalThis.fetch;let ttsBody;
+ globalThis.fetch=async(url,init)=>{
+  const target=new URL(url);
+  if(target.pathname==="/v1/audio/local-speech"){ttsBody=JSON.parse(init.body);return new Response(new Uint8Array([0x49,0x44,0x33,1,2,3]),{status:200,headers:{"content-type":"audio/mpeg","x-audio-mime-type":"audio/mpeg","x-audio-provider":"local-tts"}});}
+  throw new Error("Unexpected path: "+target.pathname);
+ };
+ try{
+  const result=parse(await server.handlers.get("synthesize_video_scene_voice")({jobId,sceneNumber:1,characterId:"hero",language:"Marathi",startSeconds:0}));
+  assert.equal(result.characterId,"hero");
+  assert.equal(ttsBody.text,"नमस्कार");
+  const updated=JSON.parse(kv.values.get(manifestKey));
+  assert.equal(updated.voiceoverTracks[0].audioArtifactRef,"local-tts-speaker");
+  assert.equal(updated.voiceoverTracks[0].audioMimeType,"audio/mpeg");
+  assert.ok(kv.values.get(`youtube:video-audio:${userId}:${jobId}:1`));
+  assert.ok(kv.values.get(`youtube:video-speaker-audio:${userId}:${jobId}:1:hero`));
+ }finally{globalThis.fetch=originalFetch;}
+});
+
+test("speaker-specific TTS refuses to reuse scene narration for a silent cast member",async()=>{
+ const kv=fakeKv();seed(kv);kv.values.set(`youtube:video-job:${userId}:${jobId}`,JSON.stringify({jobId,userId,stage:"review",artifacts:{}}));
+ const manifestKey=`youtube:video-media-manifest:${userId}:${jobId}`;
+ const manifest=JSON.parse(kv.values.get(manifestKey));
+ manifest.voiceoverTracks[0].sceneSpec={characters:[{id:"hero",character:{id:"hero",name:"Mira",archetype:"human"}}]};
+ kv.values.set(manifestKey,JSON.stringify(manifest));
+ const server=fakeServer();registerVideoRendererTools(server,auth,{...env,OAUTH_KV:kv});
+ const originalFetch=globalThis.fetch;let called=false;
+ globalThis.fetch=async()=>{called=true;throw new Error("TTS must not be called without character dialogue");};
+ try{
+  const result=await server.handlers.get("synthesize_video_scene_voice")({jobId,sceneNumber:1,characterId:"hero"});
+  assert.equal(result.isError,true);
+  assert.match(result.content[0].text,/has no dialogue in this scene/);
+  assert.equal(called,false);
+ }finally{globalThis.fetch=originalFetch;}
 });

@@ -1,19 +1,38 @@
 FROM node:22-bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg ca-certificates fontconfig fonts-noto-core librsvg2-bin && fc-cache -f && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg ca-certificates curl unzip fontconfig fonts-noto-core librsvg2-bin python3 python3-venv libglib2.0-0 libgomp1 libx11-6 libxext6 libxrender1 libsm6 libfontconfig1 libfreetype6 libasound2 && fc-cache -f && rm -rf /var/lib/apt/lists/*
+RUN curl -fsSL -o /tmp/rhubarb.zip https://github.com/DanielSWolf/rhubarb-lip-sync/releases/download/v1.14.0/Rhubarb-Lip-Sync-1.14.0-Linux.zip \
+ && echo "a9a9074862cff47b2d59b8bf399a678a3b0b74f9452ad6ad94cb292913dd8667  /tmp/rhubarb.zip" | sha256sum -c - \
+ && mkdir -p /opt/rhubarb \
+ && unzip -q /tmp/rhubarb.zip -d /opt/rhubarb \
+ && RHUBARB_PATH="$(find /opt/rhubarb -type f -name rhubarb -print -quit)" \
+ && test -n "$RHUBARB_PATH" \
+ && chmod +x "$RHUBARB_PATH" \
+ && ldd "$RHUBARB_PATH" | tee /tmp/rhubarb-deps.txt \
+ && ! grep -q "not found" /tmp/rhubarb-deps.txt \
+ && "$RHUBARB_PATH" --version >/dev/null \
+ && printf '#!/bin/sh\nRHUBARB_PATH="$(find /opt/rhubarb -type f -name rhubarb -print -quit)"\ncd "$(dirname "$RHUBARB_PATH")"\nexec "$RHUBARB_PATH" "$@"\n' > /usr/local/bin/rhubarb \
+ && chmod +x /usr/local/bin/rhubarb \
+ && rm -f /tmp/rhubarb.zip
+RUN python3 -m venv /opt/piper && /opt/piper/bin/pip install --no-cache-dir --upgrade pip && /opt/piper/bin/pip install --no-cache-dir piper-tts==1.9.2 && ln -s /opt/piper/bin/piper /usr/local/bin/piper && /usr/local/bin/piper --help >/dev/null
 WORKDIR /app
 COPY server.mjs ./server.mjs
 COPY google-media.mjs ./google-media.mjs
 COPY ai-motion.mjs ./ai-motion.mjs
 COPY video-effects.mjs ./video-effects.mjs
 COPY programmatic-animation.mjs ./programmatic-animation.mjs
-COPY paper-cut-character.mjs ./paper-cut-character.mjs
-COPY paper-cut-render.mjs ./paper-cut-render.mjs
-COPY story-paper-cut.mjs ./story-paper-cut.mjs
+COPY character-engine.mjs ./character-engine.mjs
+COPY generic-character.mjs ./generic-character.mjs
+COPY multi-character-scene.mjs ./multi-character-scene.mjs
+COPY character-library.mjs ./character-library.mjs
+COPY local-tts.mjs ./local-tts.mjs
+COPY lip-sync.mjs ./lip-sync.mjs
+COPY audio-mix.mjs ./audio-mix.mjs
+COPY frame-render-utils.mjs ./frame-render-utils.mjs
 COPY shorts-preview.mjs ./shorts-preview.mjs
 COPY render-job-manifest.mjs ./render-job-manifest.mjs
 COPY cloud-run-reconcile.mjs ./cloud-run-reconcile.mjs
 COPY google-flow-assets.mjs ./google-flow-assets.mjs
-ENV PORT=8787 RENDERER_DATA_DIR=/data
+ENV PORT=8787 RENDERER_DATA_DIR=/data PIPER_BIN=/usr/local/bin/piper RHUBARB_BIN=/usr/local/bin/rhubarb
 VOLUME ["/data"]
 EXPOSE 8787
 CMD ["node", "server.mjs"]

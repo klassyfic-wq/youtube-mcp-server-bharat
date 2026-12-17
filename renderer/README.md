@@ -22,9 +22,9 @@ All endpoints require `Authorization: Bearer <RENDERER_SHARED_SECRET>`.
 - `POST /render` with `{ "jobId": "...", "manifest": { ... } }` returns HTTP 202 immediately.
 - `GET /jobs/:jobId` polls queued/rendering/preview_ready/failed status.
 - `GET /preview/:jobId` returns the MP4 once ready.
-- `POST /preview/:jobId` accepts `{ "edits": { "subtitleSrt": "..." } }` and queues a revision from the original manifest.
+- `POST /preview/:jobId` accepts a validated replacement manifest plus optional edits and queues a private revision; the legacy subtitle SRT edit shape remains supported.
 
-Each manifest scene must include sequential `startSeconds`/`durationSeconds`, `imageUrl`, and `audioUrl`. The URLs must be HTTPS and their hostname must be explicitly listed in `ASSET_HOST_ALLOWLIST`; redirects are rejected. FFprobe measures each generated voiceover. Each scene lasts at least its planned duration and is extended if speech is longer; audio is padded to that scene duration, visuals remain on screen for the same interval, and captions are re-timed proportionally to narration word count. Scene clips are concatenated and SRT subtitles are burned into the preview. This is scene-level synchronization, not phoneme-level forced alignment.
+Manifest scenes require sequential `startSeconds`/`durationSeconds`. Provider-backed scenes use HTTPS `imageUrl`/`audioUrl` assets from hosts in `ASSET_HOST_ALLOWLIST`; provider-free programmatic and character scenes use validated visual specifications and optional audio URLs. Redirects are rejected. FFprobe measures audio; scene visuals and audio are padded or extended to remain aligned. Captions are re-timed proportionally to narration word count. Scene clips are concatenated and SRT subtitles are burned into the preview. Character mouth cues are separately aligned per speaker with local Rhubarb Lip Sync.
 
 ## Google Cloud media generation
 
@@ -42,12 +42,49 @@ For Cloud Run, set `RENDER_EXECUTION_MODE=cloud-run-jobs` and configure `CLOUD_R
 - Worker termination before writing a terminal status can leave a record in `rendering`; Cloud Run execution reconciliation marks terminal executions without a persisted preview as failed when status is polled.
 - Submissions, edits, and worker execution are serialized with an in-process per-job mutex. This is not a distributed lock: it does not coordinate separate dispatcher instances or separate Cloud Run Job executions. Use a single dispatcher instance and prevent duplicate Job dispatches operationally until a storage-backed lease/atomic conditional-write coordinator is implemented and integration-tested.
 - Scene transitions currently render as hard cuts; transition-specific xfade support remains future work.
-- Only subtitle SRT edits are accepted in this initial preview revision. Scene transitions currently render as hard cuts. Do not expose the renderer publicly without TLS, rate limiting, a strong secret, and a persistent volume.
+- Scene transitions currently render as hard cuts. Scene revisions are submitted by authenticated MCP tools as validated manifest snapshots. Do not expose the renderer publicly without TLS, rate limiting, a strong secret, and a persistent volume.
 
 
 ## Programmatic animation mode (no AI media provider)
 A manifest may set `renderMode: "programmatic"` and provide each scene with a `visualTheme` from `baby-sunrise`, `mother-baby`, `flower-garden`, `moon-clouds`, `sleeping-baby-rainbow`, or `generic`, plus bounded `narrationText` and optional `onScreenText`. The renderer draws animated geometric motion graphics with FFmpeg and synthesizes a soft instrumental audio bed locally; it does not call Vertex AI, Cloud TTS, or an image-to-video provider. This mode is suitable for stylized motion graphics, not photorealistic AI footage or natural spoken narration. Marathi subtitles are generated from the scene narration text. AI-motion flags are rejected in this mode to prevent accidental paid generation.
 
 
-## Paper-cut character animation (provider-free)
-A manifest may set `renderMode: "paper_cut"` and provide sequential `voiceoverTracks` with `narrationText`, optional allowlisted `audioUrl`, optional `onScreenText`, and optional `paperCutAction` (`idle`, `wave`, `talk`, `walk`, `jump`) / `paperCutExpression` (`happy`, `surprised`, `thinking`, `sad`, `angry`). The renderer creates 24-fps 1080p SVG character frames, rasterizes them with `rsvg-convert`, and encodes H.264 MP4 at CRF 18. Each scene is limited to 30 seconds. If an audio URL is supplied it is mixed with locally synthesized quiet music; otherwise a local instrumental bed is generated. This mode does not call Vertex AI, Cloud TTS, or image-to-video providers. It is the first integrated procedural character rig, not yet a polished illustrated production character; visual review and further rig refinement are still required.
+## Generic character animation mode (provider-free media rendering)
+
+A manifest may set `renderMode: "generic_character"` and provide sequential `voiceoverTracks` with:
+- `narrationText` and optional `onScreenText`
+- a validated, data-driven `characterSpec` (name, archetype, palette, appearance, proportions, and optional source provenance)
+- optional `characterAction`: `idle`, `wave`, `talk`, `walk`, `run`, `jump`, `dance`, or `point`
+- optional `characterExpression`: `happy`, `sad`, `surprised`, `angry`, `thinking`, or `neutral`
+
+The renderer creates 24-fps SVG character frames and per-scene procedural environments (meadow, forest, city, space, beach, room, mountain), rasterizes them with `rsvg-convert`, and encodes HD H.264 MP4 with FFmpeg. When no audio URL is supplied it creates a local instrumental bed. This path does not call Vertex image generation, paid image/video generation, Cloud TTS, or AI motion services.
+
+The `characterSpec` is intentionally independent of any named character. A free-only multimodal planning model can produce it from a text description and an optional reference image; the renderer validates and animates the resulting structured rig. The built-in deterministic description helper is only a basic fallback/prototype: it selects a limited set of archetypes and appearance traits. It is not a general-purpose image-to-rig reconstruction system and does not guarantee a faithful reconstruction of arbitrary images. The current rig is a stylized 2D starter, not photorealistic animation.
+
+## Persistent character library and version history
+
+The private character library is stored below `/data/characters/<owner-hash>/`. Each save creates an immutable JSON snapshot under `versions/<character-id>/<8-digit-version>.json`; the latest record is also available as `<character-id>.json`. Reference images are stored as version-specific PNG/JPEG/WebP assets so a later reference upload does not overwrite an earlier version. Deleting a character removes its snapshots and associated reference-image files. Writes are serialized within each renderer process; until a storage-backed distributed lock is deployed, run the character-library API through a single renderer service instance to prevent cross-instance version races.
+
+Authenticated MCP operations are exposed as `save_animation_character`, `list_animation_characters`, `get_animation_character`, `list_animation_character_versions`, `get_animation_character_version`, and `delete_animation_character`. The renderer API also exposes owner-scoped GET routes for character version lists and individual versions. Storage durability and access permissions still depend on the deployed shared `/data` volume.
+
+## Self-hosted local speech and lip sync
+
+The renderer image includes local Piper support, FFmpeg mixing, and Rhubarb Lip Sync. The private Indic Parler service supports Marathi (`mr-IN`), Hindi (`hi-IN`) and Indian English (`en-IN`) through the Cloud Run deployment script in `infra/indic-tts`. MCP voice tools include speaker-track synthesis, dialogue mixing, per-character lip-sync alignment and speaker-track removal for ongoing revisions. The Studio portal can optionally run a self-hosted voice pass after the initial silent preview; it creates per-character tracks and Rhubarb mouth cues when the planned speaker dialogue exactly covers the scene narration, otherwise it synthesizes a narration voice-over. The TTS service is IAM-protected and also checks its API key; the renderer obtains a short-lived Cloud Run identity token for each request. Multi-speaker scenes store individual voice tracks, mix them locally, and attach per-speaker mouth cues before the private re-render. A single-character dialogue track is attached directly to the scene audio artifact. English alignment uses Rhubarb's PocketSphinx recognizer; Marathi and Hindi use its phonetic mode and should be reviewed for timing and mouth-shape accuracy.
+
+Changing narration or speaker dialogue after speech has been generated requires regenerating the affected voice track(s), mixing multi-speaker dialogue again, and re-aligning lip sync before queuing the revised render. This prevents an edited script from silently retaining stale speech audio.
+
+## Portal AI configuration and limitations
+
+The Studio orchestration flow requires `AI_FREE_API_URL`, `AI_FREE_API_KEY`, and `AI_FREE_MODEL` to point to an OpenAI-compatible chat-completions endpoint whose selected model supports JSON output. If a reference image is uploaded, that model must also support OpenAI-compatible `image_url` multimodal input. The Studio call explicitly disables paid fallback even if paid credentials are configured. If the configured endpoint is missing or fails, the job fails closed and no paid model is called. The application cannot verify the vendor's pricing or quota terms: configure an endpoint you have independently confirmed is free or self-hosted. The app reports unknown provider cost rather than falsely asserting that every endpoint named AI_FREE costs zero.
+
+The current research adapter performs a small public Wikipedia search and returns source URLs/snippets for context. It is a starting point, not comprehensive web research or a guarantee of factual correctness. Spoken narration is not generated in this provider-free path: the MP4 uses local instrumental audio and script captions. Do not imply that a narrated voice track exists unless a separately approved speech engine is integrated.
+
+## Editable rig motion, multi-character interaction and framing
+
+Custom vector parts may define one `motion` channel or up to six unique `motions` channels. Supported channels include bob, sway, wave, walk, blink, talk, tail, jump, dance, turn, point and sit. Motion channels are blended for the current scene action; parent pivots let child parts inherit torso, shoulder, elbow, hip or neck transforms. Pupil parts can set `gaze: true` and follow horizontal or vertical gaze offsets. Expression visibility and A-H/X viseme layers remain independently addressable.
+
+Multi-character scenes support up to four cast members. Interaction cues affect both participants: the actor performs the requested approach/wave/point/reaction and the target receives a corresponding expression and gaze response. Portrait and square layouts use cropped aspect-aware viewports rather than stretching the character artwork. Handoff currently represents a directed pointing/reaction beat; it is not yet a physics-based prop transfer.
+
+## Private Indic TTS service authentication
+
+The optional self-hosted Indic TTS Cloud Run service is deployed without unauthenticated access. The renderer invokes it using a short-lived identity token from the Cloud Run metadata server and a separate API key stored in Secret Manager. The deployment script grants `roles/run.invoker` only to the renderer service identity. The service uses one warm CPU instance because its upstream batch queue is in-memory; idle compute charges continue while that instance is provisioned.

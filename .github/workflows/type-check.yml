@@ -24,12 +24,16 @@ jobs:
           ffmpeg -version | head -n 1
           ffprobe -version | head -n 1
           test -f /usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf
-      - name: Validate production E2E shell script syntax
-        run: bash -n .github/scripts/production-e2e-render-shorts.sh
+      - name: Validate production E2E and self-hosted TTS shell script syntax
+        run: |
+          bash -n .github/scripts/production-e2e-render-shorts.sh
+          bash -n infra/indic-tts/deploy.sh
       - run: npm install --no-audit --no-fund
       - run: npx wrangler types
       - run: npm run type-check
       - run: npm test
+      - name: Build renderer image with pinned Piper and Rhubarb runtimes
+        run: docker build -t klassyfic-renderer:ci renderer
       - uses: hashicorp/setup-terraform@v3
       - run: terraform -chdir=infra/gcp init -backend=false -input=false
       - run: terraform -chdir=infra/gcp fmt -check -recursive

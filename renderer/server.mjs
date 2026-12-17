@@ -2,8 +2,9 @@ import http from "node:http";
 import { generateVertexImage, synthesizeCloudSpeech } from "./google-media.mjs";
 import { buildSceneJoinArgs, buildSceneVideoFilter } from "./video-effects.mjs";
 import { buildProgrammaticAudioArgs, buildProgrammaticAudioMixArgs, buildProgrammaticVideoArgs, programmaticFontFamily, resolveCaptionLanguage, resolveProgrammaticTheme } from "./programmatic-animation.mjs";
-import { buildPaperCutVideoArgs, mapWithConcurrency } from "./paper-cut-render.mjs";
-import { buildStoryPaperCutFrames } from "./story-paper-cut.mjs";
+import { buildFrameSequenceVideoArgs, mapWithConcurrency } from "./frame-render-utils.mjs";
+import { buildGenericCharacterFrames, validateCharacterSpec } from "./generic-character.mjs";
+import { buildMultiCharacterFrames, validateMultiCharacterScene } from "./multi-character-scene.mjs";
 import { createShortsPreview, readShortsPreview } from "./shorts-preview.mjs";
 import { spawn } from "node:child_process";
 import { mkdtemp, mkdir, readFile, rm, writeFile, stat, readdir } from "node:fs/promises";
@@ -14,6 +15,10 @@ import { encodeRenderManifest, decodeRenderManifest } from "./render-job-manifes
 import { reconcileCloudRunResult } from "./cloud-run-reconcile.mjs";
 import { generateImageToVideo, imageToVideoPrompt, isAiMotionProviderUnavailable, resolveAiMotionPolicy } from "./ai-motion.mjs";
 import { resolveGoogleFlowAssetPath } from "./google-flow-assets.mjs";
+import { saveCharacter, listCharacters, getCharacter, deleteCharacter, listCharacterVersions, getCharacterVersion } from "./character-library.mjs";
+import { synthesizeLocalSpeech } from "./local-tts.mjs";
+import { mixDialogueTracks } from "./audio-mix.mjs";
+import { createLipSyncCues } from "./lip-sync.mjs";
 
 const PORT = Number(process.env.PORT || 8787);
 const SECRET = process.env.RENDERER_SHARED_SECRET;
@@ -99,7 +104,9 @@ async function queueRenderUnlocked(jobId, manifest, edits = {}, revision = 0, is
   if (isEdit) {
     if (!existing?.manifest) throw new Error("Original render manifest is unavailable.");
     if (["queued", "rendering"].includes(existing.status)) throw new Error("This render job is already active; wait for it to finish before editing.");
-    manifest = existing.manifest;
+    manifest = manifest || existing.manifest;
+    if (manifest.jobId !== jobId) throw new Error("Revision manifest jobId must match the original render job.");
+    validateManifest(manifest);
     revision = (existing.revision || 0) + 1;
   } else if (existing) {
     throw new Error("A render job with this jobId already exists; use the preview edit endpoint to create a new revision.");
@@ -331,14 +338,25 @@ function validateManifest(m) {
   for (const t of tracks) {
     const hasFlowAsset = typeof t.googleFlowAssetPath === "string";
     const programmatic = m.renderMode === "programmatic";
-    const paperCut = m.renderMode === "paper_cut";
-    if ((programmatic || paperCut) && m.language !== undefined) resolveCaptionLanguage(m.language);
-    if ((programmatic || paperCut) && m.programmaticAudioMode !== undefined && !["narration_with_music", "music_only"].includes(m.programmaticAudioMode)) throw new Error("Programmatic audio mode must be narration_with_music or music_only.");
+    const genericCharacter = m.renderMode === "generic_character";
+    const multiCharacter = m.renderMode === "multi_character";
+    if ((programmatic || genericCharacter || multiCharacter) && m.language !== undefined) resolveCaptionLanguage(m.language);
+    if ((programmatic || genericCharacter || multiCharacter) && m.programmaticAudioMode !== undefined && !["narration_with_music", "music_only"].includes(m.programmaticAudioMode)) throw new Error("Programmatic audio mode must be narration_with_music or music_only.");
     const expectedFlowPath = "google-flow-imports/" + m.jobId + "/scene-" + t.sceneNumber + ".mp4";
     const validProgrammaticScene = programmatic && typeof t.visualTheme === "string" && typeof t.narrationText === "string" && t.narrationText.length <= 1000 && (t.audioUrl === undefined || typeof t.audioUrl === "string");
-    const validPaperCutScene = paperCut && typeof t.narrationText === "string" && t.narrationText.length <= 1000 && (t.audioUrl === undefined || typeof t.audioUrl === "string") && (t.onScreenText === undefined || (typeof t.onScreenText === "string" && t.onScreenText.length <= 200)) && (t.characterName === undefined || (typeof t.characterName === "string" && t.characterName.length <= 80)) && (t.paperCutAction === undefined || ["idle","wave","talk","walk","jump"].includes(t.paperCutAction)) && (t.paperCutExpression === undefined || ["happy","surprised","thinking","sad","angry"].includes(t.paperCutExpression));
+    let validGenericCharacterScene = false;
+    if (genericCharacter && typeof t.narrationText === "string" && t.narrationText.length <= 1000 && (t.audioUrl === undefined || typeof t.audioUrl === "string") && (t.onScreenText === undefined || (typeof t.onScreenText === "string" && t.onScreenText.length <= 200)) && t.characterSpec && typeof t.characterSpec === "object" && !Array.isArray(t.characterSpec)) {
+      try {
+        validateCharacterSpec(t.characterSpec);
+        validGenericCharacterScene = (t.characterAction === undefined || ["idle","wave","talk","walk","run","jump","dance","point","turn","sit"].includes(t.characterAction)) && (t.characterExpression === undefined || ["happy","sad","surprised","angry","thinking","neutral"].includes(t.characterExpression));
+      } catch { validGenericCharacterScene = false; }
+    }
+    let validMultiCharacterScene = false;
+    if (multiCharacter && typeof t.narrationText === "string" && t.narrationText.length <= 1000 && (t.audioUrl === undefined || typeof t.audioUrl === "string") && t.sceneSpec && typeof t.sceneSpec === "object" && !Array.isArray(t.sceneSpec)) {
+      try { validateMultiCharacterScene(t.sceneSpec); validMultiCharacterScene = true; } catch { validMultiCharacterScene = false; }
+    }
     const validProviderScene = typeof t.audioUrl === "string" && (hasFlowAsset ? t.googleFlowAssetPath === expectedFlowPath : typeof t.imageUrl === "string");
-    if (!Number.isInteger(t.sceneNumber) || !Number.isFinite(t.startSeconds) || !Number.isFinite(t.durationSeconds) || t.startSeconds < 0 || t.durationSeconds <= 0 || Math.abs(t.startSeconds-cursor) > 0.05 || (programmatic ? !validProgrammaticScene || hasFlowAsset : paperCut ? !validPaperCutScene || hasFlowAsset || t.durationSeconds > 30 : !validProviderScene)) throw new Error("Each scene needs sequential timing and either programmatic visualTheme/narrationText, paper_cut narrationText, imageUrl/audioUrl, or its exact private Google Flow MP4 path.");
+    if (!Number.isInteger(t.sceneNumber) || !Number.isFinite(t.startSeconds) || !Number.isFinite(t.durationSeconds) || t.startSeconds < 0 || t.durationSeconds <= 0 || Math.abs(t.startSeconds-cursor) > 0.05 || (programmatic ? !validProgrammaticScene || hasFlowAsset : genericCharacter ? !validGenericCharacterScene || hasFlowAsset || t.durationSeconds > 30 : multiCharacter ? !validMultiCharacterScene || hasFlowAsset || t.durationSeconds > 30 : !validProviderScene)) throw new Error("Each scene needs sequential timing and either programmatic visualTheme/narrationText, a validated generic character specification, imageUrl/audioUrl, or its exact private Google Flow MP4 path.");
     cursor += t.durationSeconds;
   }
   if (cursor > 3600) throw new Error("Render duration exceeds the one-hour safety limit.");
@@ -348,8 +366,9 @@ async function render(jobId, manifest, edits = {}) {
   const { tracks, duration } = validateManifest(manifest);
   const motionPolicy = resolveAiMotionPolicy({ enabled: AI_MOTION_ENABLED, bucket: AI_MOTION_BUCKET, manifest, sceneCount: tracks.length, maxScenes: AI_MOTION_MAX_SCENES });
   const programmaticMode = manifest.renderMode === "programmatic";
-  const paperCutMode = manifest.renderMode === "paper_cut";
-  if ((programmaticMode || paperCutMode) && (manifest.enableAiMotion === true || manifest.requireAiMotionForAllScenes === true)) throw new Error("Provider-free animation modes cannot request paid AI motion.");
+  const genericCharacterMode = manifest.renderMode === "generic_character";
+  const multiCharacterMode = manifest.renderMode === "multi_character";
+  if ((programmaticMode || genericCharacterMode || multiCharacterMode) && (manifest.enableAiMotion === true || manifest.requireAiMotionForAllScenes === true)) throw new Error("Provider-free animation modes cannot request paid AI motion.");
   const work = await mkdtemp(path.join(tmpdir(), "yt-render-"));
   const finalDir = path.resolve(DATA_DIR, jobId);
   try {
@@ -368,10 +387,10 @@ async function render(jobId, manifest, edits = {}) {
         await stat(generatedVideoPath).catch(() => { throw new Error(`Google Flow MP4 is missing for scene ${track.sceneNumber}; upload it to the private media bucket at ${track.googleFlowAssetPath}.`); });
         const videoStream = await capture("ffprobe", ["-v","error","-select_streams","v:0","-show_entries","stream=codec_type","-of","csv=p=0",generatedVideoPath]);
         if (videoStream !== "video") throw new Error(`Google Flow asset for scene ${track.sceneNumber} is not a valid video file.`);
-      } else if (!programmaticMode && !paperCutMode) {
+      } else if (!programmaticMode && !genericCharacterMode) {
         await download(track.imageUrl, image, 8*1024*1024);
       }
-      if ((programmaticMode || paperCutMode) && typeof track.audioUrl === "string" && manifest.programmaticAudioMode !== "music_only") {
+      if ((programmaticMode || genericCharacterMode || multiCharacterMode) && typeof track.audioUrl === "string" && manifest.programmaticAudioMode !== "music_only") {
         await download(track.audioUrl, audio, 20*1024*1024);
         const music = path.join(work, `scene-${index}.music.mp3`);
         const mixed = path.join(work, `scene-${index}.mixed.m4a`);
@@ -379,14 +398,14 @@ async function render(jobId, manifest, edits = {}) {
         await run("ffmpeg", buildProgrammaticAudioMixArgs({ durationSeconds: track.durationSeconds, narrationPath: audio, musicPath: music, outputPath: mixed }));
         await rm(audio, { force: true });
         await writeFile(audio, await readFile(mixed));
-      } else if (programmaticMode || paperCutMode) {
+      } else if (programmaticMode || genericCharacterMode || multiCharacterMode) {
         await run("ffmpeg", buildProgrammaticAudioArgs({ durationSeconds: track.durationSeconds, outputPath: audio }));
       } else {
         await download(track.audioUrl, audio, 20*1024*1024);
       }
       const audioDuration = await probeDuration(audio);
       const durationForScene = Number(Math.max(track.durationSeconds, audioDuration).toFixed(3));
-      if (paperCutMode && durationForScene > 30) throw new Error("Paper-cut scene audio must be 30 seconds or shorter.");
+      if ((genericCharacterMode || multiCharacterMode) && durationForScene > 30) throw new Error("Procedural character scene audio must be 30 seconds or shorter.");
       actualDurations.push(durationForScene);
       // Narration subtitles are burned in once after scene joining. Keep per-scene text opt-in to avoid duplicate Marathi captions by default.
       const overlay = manifest.renderSceneOverlays === true && typeof track.onScreenText === "string" ? track.onScreenText.trim().slice(0, 200) : "";
@@ -399,7 +418,7 @@ async function render(jobId, manifest, edits = {}) {
 // Existing provider-mode overlay font: drawtext=fontfile=/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf.
       // AI motion is opt-in per manifest and runtime; strict mode requires every scene, with a configurable scene cap.
       // All narration remains the authoritative audio track; generated video audio is discarded.
-      const canGenerateAiMotion = !programmaticMode && !paperCutMode && !hasFlowAsset && motionPolicy.enabled && index < motionPolicy.maxScenes;
+      const canGenerateAiMotion = !programmaticMode && !genericCharacterMode && !multiCharacterMode && !hasFlowAsset && motionPolicy.enabled && index < motionPolicy.maxScenes;
       if (canGenerateAiMotion) {
         const imageBytes = await readFile(image);
         const isPng = imageBytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
@@ -442,17 +461,9 @@ async function render(jobId, manifest, edits = {}) {
           aiMotionScenes.push({ sceneNumber: track.sceneNumber, model: motion.model, interactionId: motion.interactionId });
         }
       }
-      if (paperCutMode) {
-        const frames = buildStoryPaperCutFrames({
-          durationSeconds: durationForScene,
-          width: 1920,
-          height: 1080,
-          action: track.paperCutAction,
-          expression: track.paperCutExpression,
-          title: track.onScreenText || "A little story",
-          characterName: track.characterName || "Story Hero"
-        });
-        const frameDir = path.join(work, `paper-cut-${index}`);
+      if (multiCharacterMode) {
+        const frames = buildMultiCharacterFrames({ scene: track.sceneSpec, durationSeconds: durationForScene, width, height, fps: 24 });
+        const frameDir = path.join(work, `multi-character-${index}`);
         await mkdir(frameDir, { recursive: true });
         const frameFiles = [];
         for (const [frameIndex, svg] of frames.entries()) {
@@ -462,30 +473,35 @@ async function render(jobId, manifest, edits = {}) {
           await writeFile(svgPath, svg, "utf8");
           frameFiles.push({ svgPath, pngPath });
         }
-        const conversionConcurrency = 2;
-        const conversionStartedAt = Date.now();
-        console.info(JSON.stringify({
-          event: "paper_cut_frame_conversion_started",
-          jobId,
-          sceneNumber: track.sceneNumber,
-          frameCount: frameFiles.length,
-          concurrency: conversionConcurrency,
-          width,
-          height
-        }));
-        await mapWithConcurrency(frameFiles, conversionConcurrency, ({ svgPath, pngPath }) =>
+        await mapWithConcurrency(frameFiles, 2, ({ svgPath, pngPath }) => run("rsvg-convert", ["--format", "png", "--output", pngPath, svgPath]));
+        const framePattern = path.join(frameDir, "frame-%05d.png");
+        await run("ffmpeg", buildFrameSequenceVideoArgs({ width, height, durationSeconds: durationForScene, framePattern, audioPath: audio, outputPath: clip, fps: 24 }));
+      } else if (genericCharacterMode) {
+        const frames = buildGenericCharacterFrames({
+          character: track.characterSpec,
+          durationSeconds: durationForScene,
+          width: 1920,
+          height: 1080,
+          action: track.characterAction || "idle",
+          expression: track.characterExpression || "happy",
+          title: track.onScreenText || track.characterSpec.name,
+          backgroundSpec: track.backgroundSpec
+        });
+        const frameDir = path.join(work, `generic-character-${index}`);
+        await mkdir(frameDir, { recursive: true });
+        const frameFiles = [];
+        for (const [frameIndex, svg] of frames.entries()) {
+          const frameName = `frame-${String(frameIndex).padStart(5, "0")}`;
+          const svgPath = path.join(frameDir, `${frameName}.svg`);
+          const pngPath = path.join(frameDir, `${frameName}.png`);
+          await writeFile(svgPath, svg, "utf8");
+          frameFiles.push({ svgPath, pngPath });
+        }
+        await mapWithConcurrency(frameFiles, 2, ({ svgPath, pngPath }) =>
           run("rsvg-convert", ["--format", "png", "--output", pngPath, svgPath])
         );
-        console.info(JSON.stringify({
-          event: "paper_cut_frame_conversion_completed",
-          jobId,
-          sceneNumber: track.sceneNumber,
-          frameCount: frameFiles.length,
-          concurrency: conversionConcurrency,
-          durationMs: Date.now() - conversionStartedAt
-        }));
         const framePattern = path.join(frameDir, "frame-%05d.png");
-        await run("ffmpeg", buildPaperCutVideoArgs({ width, height, durationSeconds: durationForScene, framePattern, audioPath: audio, outputPath: clip }));
+        await run("ffmpeg", buildFrameSequenceVideoArgs({ width, height, durationSeconds: durationForScene, framePattern, audioPath: audio, outputPath: clip, fps: 24 }));
       } else if (programmaticMode) {
         const titleFile = path.join(work, `scene-${index}.title.txt`);
         await writeFile(titleFile, track.onScreenText || track.narrationText, "utf8");
@@ -529,6 +545,8 @@ const app = http.createServer(async (req,res) => {
   res.setHeader("x-request-id", requestId);
   const requestUrl = new URL(req.url, `http://${req.headers.host}`);
   try {
+    const url = requestUrl;
+    if (req.method === "GET" && url.pathname === "/health") return send(res, 200, { status: "ok", ffmpeg: "required-at-runtime", executionMode: CLOUD_RUN_JOBS_MODE ? "cloud-run-jobs" : "local" });
     if (!auth(req)) {
       const diagnostics = authDiagnostic(req);
       console.error(JSON.stringify({ ...authDiagnostic(req), requestId }));
@@ -536,9 +554,8 @@ const app = http.createServer(async (req,res) => {
       // diagnosis does not depend on Cloud Run stderr log visibility.
       return send(res, 401, { error: "Unauthorized", requestId, authDiagnostics: diagnostics });
     }
-    const url = requestUrl;
-    if (req.method === "GET" && url.pathname === "/health") return send(res, 200, { status: "ok", ffmpeg: "required-at-runtime", executionMode: CLOUD_RUN_JOBS_MODE ? "cloud-run-jobs" : "local" });
     if (req.method === "POST" && url.pathname === "/v1/images/generations") {
+      if (process.env.RENDER_LEGACY_PAID_MEDIA_ENABLED !== "true") return send(res, 403, { error: "Legacy paid image generation is disabled. Klassyfic Studio uses code-generated character artwork." });
       const payload = await body(req, 64 * 1024);
       const prompt = typeof payload.prompt === "string" ? payload.prompt.trim() : "";
       if (!prompt || prompt.length > 4000 || payload.n !== 1 || payload.response_format !== "b64_json") return send(res, 400, { error: "Expected one bounded prompt and response_format=b64_json." });
@@ -552,6 +569,7 @@ const app = http.createServer(async (req,res) => {
       return send(res, 200, { data: [{ b64_json: generated.base64, mime_type: generated.mimeType }] });
     }
     if (req.method === "POST" && url.pathname === "/v1/audio/speech") {
+      if (process.env.RENDER_LEGACY_PAID_MEDIA_ENABLED !== "true") return send(res, 403, { error: "Legacy cloud TTS is disabled. Use the self-hosted local speech endpoint." });
       const payload = await body(req, 64 * 1024);
       console.info(JSON.stringify({ event: "tts_request_received", requestId, method: req.method, path: url.pathname, inputLength: typeof payload.input === "string" ? payload.input.length : 0, voice: typeof payload.voice === "string" ? payload.voice : process.env.GOOGLE_TTS_VOICE || "mr-IN-Chirp3-HD-Achird" }));
       const input = typeof payload.input === "string" ? payload.input.trim() : "";
@@ -564,6 +582,61 @@ const app = http.createServer(async (req,res) => {
       console.info(JSON.stringify({ event: "tts_request_succeeded", requestId, audioBytes: audio.length }));
       res.writeHead(200, { "content-type": "audio/mpeg", "content-length": audio.length, "cache-control": "no-store", "x-content-type-options": "nosniff", "x-request-id": requestId });
       return res.end(audio);
+    }
+    if (req.method === "POST" && url.pathname === "/v1/audio/mix") {
+      const payload = await body(req, 24 * 1024 * 1024);
+      const mixed = await mixDialogueTracks({ tracks: payload.tracks });
+      res.writeHead(200, { "content-type": mixed.mimeType, "content-length": mixed.bytes.length, "cache-control": "private, no-store", "x-content-type-options": "nosniff", "x-audio-provider": mixed.provider, "x-audio-mime-type": mixed.mimeType });
+      return res.end(mixed.bytes);
+    }
+    if (req.method === "POST" && url.pathname === "/v1/audio/local-speech") {
+      const payload = await body(req, 64 * 1024);
+      const audio = await synthesizeLocalSpeech({ text: payload.text, voiceModel: process.env.PIPER_VOICE_MODEL, language: payload.language, style: payload.style, description: payload.voiceDescription });
+      res.writeHead(200, { "content-type": audio.mimeType, "content-length": audio.bytes.length, "cache-control": "private, no-store", "x-content-type-options": "nosniff", "x-audio-provider": audio.provider, "x-audio-mime-type": audio.mimeType });
+      return res.end(audio.bytes);
+    }
+    if (req.method === "POST" && url.pathname === "/v1/audio/lip-sync") {
+      const payload = await body(req, 24 * 1024 * 1024);
+      if (typeof payload.audioBase64 !== "string" || payload.audioBase64.length > Math.ceil(15 * 1024 * 1024 / 3) * 4 || payload.audioBase64.length % 4 !== 0 || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(payload.audioBase64)) return send(res, 400, { error: "audioBase64 must be canonical Base64 within the 15 MiB limit." });
+      const bytes = Buffer.from(payload.audioBase64, "base64");
+      if (!bytes.length || bytes.length > 15 * 1024 * 1024 || bytes.toString("base64") !== payload.audioBase64) return send(res, 400, { error: "Lip-sync audio is empty, invalid or too large." });
+      const isWav = payload.mimeType === "audio/wav" && bytes.length >= 12 && bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WAVE";
+      const isMp3 = payload.mimeType === "audio/mpeg" && bytes.length >= 3 && (bytes.toString("ascii", 0, 3) === "ID3" || (bytes[0] === 255 && (bytes[1] & 224) === 224));
+      if (!isWav && !isMp3) return send(res, 400, { error: "Lip-sync audio MIME type must match a valid WAV or MP3 file." });
+      const dir = await mkdtemp(path.join(tmpdir(), "klassyfic-lipsync-input-"));
+      try {
+        const audioPath = path.join(dir, isWav ? "dialogue.wav" : "dialogue.mp3");
+        await writeFile(audioPath, bytes);
+        const result = await createLipSyncCues({ audioPath, dialogue: typeof payload.dialogue === "string" ? payload.dialogue : "", language: payload.language === "English" ? "English" : "non-English", outputDir: dir });
+        return send(res, 200, result);
+      } finally { await rm(dir, { recursive: true, force: true }); }
+    }
+    if (req.method === "POST" && url.pathname === "/v1/characters") {
+      const payload = await body(req, 8 * 1024 * 1024);
+      const record = await saveCharacter({ dataDir: DATA_DIR, owner: payload.owner, character: payload.character, metadata: payload.metadata || {}, referenceImageDataUrl: payload.referenceImageDataUrl });
+      return send(res, 201, record);
+    }
+    if (req.method === "GET" && url.pathname === "/v1/characters") {
+      const owner = url.searchParams.get("owner");
+      return send(res, 200, { characters: await listCharacters({ dataDir: DATA_DIR, owner }) });
+    }
+    const characterMatch = url.pathname.match(/^\/v1\/characters\/([a-z0-9_-]{1,64})$/i);
+    if (req.method === "GET" && characterMatch) {
+      const record = await getCharacter({ dataDir: DATA_DIR, owner: url.searchParams.get("owner"), id: characterMatch[1] });
+      return record ? send(res, 200, record) : send(res, 404, { error: "Character not found." });
+    }
+    const characterVersionMatch = url.pathname.match(/^\/v1\/characters\/([a-z0-9_-]{1,64})\/versions\/(\d+)$/i);
+    if (req.method === "GET" && characterVersionMatch) {
+      const record = await getCharacterVersion({ dataDir: DATA_DIR, owner: url.searchParams.get("owner"), id: characterVersionMatch[1], version: Number(characterVersionMatch[2]) });
+      return record ? send(res, 200, record) : send(res, 404, { error: "Character version not found." });
+    }
+    const characterVersionsMatch = url.pathname.match(/^\/v1\/characters\/([a-z0-9_-]{1,64})\/versions$/i);
+    if (req.method === "GET" && characterVersionsMatch) {
+      const versions = await listCharacterVersions({ dataDir: DATA_DIR, owner: url.searchParams.get("owner"), id: characterVersionsMatch[1] });
+      return send(res, 200, { characterId: characterVersionsMatch[1], versions });
+    }
+    if (req.method === "DELETE" && characterMatch) {
+      return send(res, 200, await deleteCharacter({ dataDir: DATA_DIR, owner: url.searchParams.get("owner"), id: characterMatch[1] }));
     }
     if (req.method === "POST" && url.pathname === "/v1/shorts/preview") {
       const payload = await body(req, 256 * 1024);
@@ -607,7 +680,8 @@ const app = http.createServer(async (req,res) => {
       const payload = await body(req);
       const record = await loadJob(match[1]);
       if (!record?.manifest) return send(res,404,{error:"Original render manifest is unavailable"});
-      const queued = await queueRender(match[1], record.manifest, payload.edits || {}, 0, true);
+      const nextManifest = payload.manifest && typeof payload.manifest === "object" ? payload.manifest : record.manifest;
+      const queued = await queueRender(match[1], nextManifest, payload.edits || {}, 0, true);
       return send(res,202,{jobId:match[1],status:queued?.status || "queued",dispatchOutcomeUnknown:queued?.dispatchOutcomeUnknown || false,executionMode:CLOUD_RUN_JOBS_MODE ? "cloud-run-jobs" : "local"});
     }
     return send(res,404,{error:"Not found"});

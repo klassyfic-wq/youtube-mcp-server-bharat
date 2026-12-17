@@ -76,8 +76,9 @@ test("render submission and revision edits are serialized per job in one rendere
 
 test("edit requests derive their manifest and revision from the latest persisted job", async () => {
   const source = await readFile("renderer/server.mjs", "utf8");
-  assert.match(source, /if \(isEdit\)[\s\S]*?manifest = existing\.manifest;[\s\S]*?revision = \(existing\.revision \|\| 0\) \+ 1/);
-  assert.match(source, /queueRender\(match\[1\], record\.manifest, payload\.edits \|\| \{\}, 0, true\)/);
+  assert.match(source, /if \(isEdit\)[\s\S]*?manifest = manifest \|\| existing\.manifest;[\s\S]*?revision = \(existing\.revision \|\| 0\) \+ 1/);
+  assert.match(source, /const nextManifest = payload\.manifest[\s\S]*?record\.manifest/);
+  assert.match(source, /queueRender\(match\[1\], nextManifest, payload\.edits \|\| \{\}, 0, true\)/);
 });
 
 test("ambiguous Cloud Run dispatch does not overwrite worker progress or trigger unsafe retry", async () => {
@@ -135,4 +136,37 @@ test("renderer logs secret-safe authentication diagnostics for rejected requests
   assert.match(source, /tokenMatchesConfiguredSecret:/);
   assert.match(source, /console\.error\(JSON\.stringify\(\{ \.\.\.authDiagnostic\(req\), requestId \}\)\)/);
   assert.doesNotMatch(source, /authorization:\s*authorization/);
+});
+
+test("multi-character procedural renders are explicitly excluded from paid AI motion generation", async () => {
+  const source = await readFile("renderer/server.mjs", "utf8");
+  assert.match(source, /const canGenerateAiMotion = !programmaticMode && !genericCharacterMode && !multiCharacterMode && !hasFlowAsset/);
+  assert.match(source, /Provider-free animation modes cannot request paid AI motion/);
+});
+
+test("legacy Vertex image and Google Cloud TTS endpoints fail closed unless explicitly enabled", async () => {
+  const source = await readFile("renderer/server.mjs", "utf8");
+  assert.match(source, /url\.pathname === "\/v1\/images\/generations"[\s\S]*?RENDER_LEGACY_PAID_MEDIA_ENABLED !== "true"/);
+  assert.match(source, /url\.pathname === "\/v1\/audio\/speech"[\s\S]*?RENDER_LEGACY_PAID_MEDIA_ENABLED !== "true"/);
+});
+
+test("Indic TTS deploy uses a dedicated least-privilege runtime service account", async () => {
+  const script = await readFile("infra/indic-tts/deploy.sh", "utf8");
+  assert.match(script, /TTS_RUNTIME_SA_NAME=.*klassyfic-indic-tts/);
+  assert.match(script, /service-accounts create "\$TTS_RUNTIME_SA_NAME"/);
+  assert.match(script, /--member="serviceAccount:\$TTS_RUNTIME_SA" --role="roles\/secretmanager.secretAccessor"/);
+  assert.match(script, /--service-account "\$TTS_RUNTIME_SA"/);
+  assert.match(script, /--member="serviceAccount:\$RENDERER_SA"[\s\S]*?--role="roles\/run.invoker"/);
+});
+
+test("shared GCS storage preserves character-library assets instead of expiring the whole bucket", async () => {
+  const terraform = await readFile("infra/gcp/main.tf", "utf8");
+  const bucket = terraform.slice(terraform.indexOf('resource "google_storage_bucket" "media"'), terraform.indexOf('resource "google_service_account" "renderer"'));
+  assert.doesNotMatch(bucket, /lifecycle_rule[\s\S]*?type\s*=\s*"Delete"/);
+  const job = terraform.slice(terraform.indexOf('resource "google_cloud_run_v2_job" "renderer"'), terraform.indexOf('resource "google_cloud_run_v2_service" "renderer"'));
+  const service = terraform.slice(terraform.indexOf('resource "google_cloud_run_v2_service" "renderer"'), terraform.indexOf('resource "google_cloud_run_v2_service_iam_member"'));
+  for (const runtime of [job, service]) {
+    assert.match(runtime, /mount_path\s*=\s*"\/data"/);
+    assert.match(runtime, /bucket\s*=\s*google_storage_bucket\.media\.name/);
+  }
 });

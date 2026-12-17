@@ -11,7 +11,8 @@ export type AiProviderEnv = {
   AI_PAID_MAX_REQUEST_USD?: string;
 };
 
-export type ChatMessage = { role: "system" | "user"; content: string };
+export type ChatContentPart = string | { type: "text"; text: string } | { type: "image_url"; image_url: { url: string; detail?: "low" | "high" | "auto" } };
+export type ChatMessage = { role: "system" | "user"; content: string | ChatContentPart[] };
 
 type ProviderConfig = {
   name: "free" | "paid";
@@ -24,7 +25,7 @@ export type AiCallResult = {
   value: unknown;
   provider: "free" | "paid";
   model: string;
-  estimatedMaxCostUsd: number;
+  estimatedMaxCostUsd: number | null;
 };
 
 function providerUrl(value: string): URL {
@@ -99,33 +100,33 @@ async function invoke(config: ProviderConfig, messages: ChatMessage[], temperatu
 export async function callAiProvider(
   env: AiProviderEnv,
   messages: ChatMessage[],
-  options: { temperature: number; maxOutputTokens?: number },
+  options: { temperature: number; maxOutputTokens?: number; allowPaidFallback?: boolean },
 ): Promise<AiCallResult> {
   const maxOutputTokens = options.maxOutputTokens ?? 2048;
   const free = readProvider(env, "free");
-  const paid = readProvider(env, "paid");
+  const paid = options.allowPaidFallback === false ? null : readProvider(env, "paid");
   if (free) {
     try {
       return {
         value: await invoke(free, messages, options.temperature, maxOutputTokens),
         provider: "free",
         model: free.model,
-        estimatedMaxCostUsd: 0,
+        estimatedMaxCostUsd: null,
       };
     } catch (error) {
       if (!paid || env.AI_PAID_FALLBACK_ENABLED !== "true") throw error;
       // Paid use is opt-in and blocked unless the configured worst-case request estimate fits the hard cap.
     }
-  } else if (!paid || env.AI_PAID_FALLBACK_ENABLED !== "true") {
+  } else if (!paid || env.AI_PAID_FALLBACK_ENABLED !== "true" || options.allowPaidFallback === false) {
     throw new Error("No free AI provider is configured. Paid fallback is disabled; configure AI_FREE_API_URL, AI_FREE_API_KEY, and AI_FREE_MODEL. No paid provider was called.");
   }
 
-  if (!paid || env.AI_PAID_FALLBACK_ENABLED !== "true") {
+  if (!paid || env.AI_PAID_FALLBACK_ENABLED !== "true" || options.allowPaidFallback === false) {
     throw new Error("Free AI provider unavailable and paid fallback is disabled. No paid provider was called.");
   }
   const estimatedMaxCostUsd = paidRequestCeiling(
     env,
-    new TextEncoder().encode(messages.map(message => message.content).join("\n")).length,
+    new TextEncoder().encode(JSON.stringify(messages)).length,
     maxOutputTokens,
   );
   return {

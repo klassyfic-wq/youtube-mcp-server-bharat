@@ -16,25 +16,26 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 <body><main class="wrap">
 <header class="top"><div class="brand"><div class="mark">K</div><span>Klassyfic Studio</span></div><div class="status">Studio beta · Private preview</div></header>
 <h1>Turn your story into an animation.</h1>
-<p class="intro">Describe a story and generate a private animation using code-drawn characters and frame-by-frame movement. No AI image, speech, or video-generation provider is called.</p>
+<p class="intro">Write your script, add optional reference images, and create a private animated video without leaving Klassyfic Studio.</p>
 <section class="panel" style="margin-bottom:20px"><h2>Connect your YouTube account</h2><p class="hint" id="auth-status" role="status">Not connected. Sign in securely with Google to continue.</p><button class="primary" id="connect-google" type="button">Connect Google / YouTube</button><p class="hint">OAuth 2.1 Authorization Code + PKCE. The access token stays in page memory and is not saved to browser storage. Reloading this page requires reconnecting.</p></section>
 <div class="layout">
 <section class="panel"><h2>1. Create your video brief</h2>
 <form id="brief-form">
-<div class="field"><label for="topic">What should the video be about?</label><textarea id="topic" required maxlength="500" placeholder="उदा. बाल हनुमानाची गोष्ट — लहान मुलांसाठी सुंदर, मजेशीर कथा..."></textarea></div>
+<div class="field"><label for="topic">Your complete script / instructions</label><textarea id="topic" required maxlength="20000" style="min-height:220px" placeholder="इथे पूर्ण script लिहा. Characters, dialogue, scenes, actions, setting आणि video बद्दलच्या सूचना द्या..."></textarea><p class="hint">Your script is the source of truth. The storyboard must preserve its narration.</p></div>
 <div class="field"><span class="group-label">Animation style</span><div class="choices">
-<label class="choice"><input type="radio" name="style" value="Paper Cut" checked><span>Paper Cut</span></label>
+<label class="choice"><input type="radio" name="style" value="2D Illustrated" checked><span>2D Illustrated</span></label>
 </div></div>
 <div class="two">
-<div class="field"><label for="language">Language</label><select id="language"><option value="Marathi">मराठी</option><option value="Hindi" disabled>हिन्दी · voice setup pending</option><option value="English" disabled>English · voice setup pending</option></select></div>
+<div class="field"><label for="language">Language</label><select id="language"><option value="Marathi">मराठी</option><option value="Hindi">हिन्दी</option><option value="English">English</option></select></div>
 <div class="field"><label for="duration">Duration</label><select id="duration"><option value="15 seconds">15 seconds</option><option value="30 seconds">30 seconds</option><option value="1 minute">1 minute</option><option value="3 minutes" disabled>3 minutes · coming soon</option></select></div>
 <div class="field"><label for="ratio">Video format</label><select id="ratio"><option value="16:9">YouTube · 16:9</option><option value="9:16">Reels / Shorts · 9:16</option><option value="1:1">Square · 1:1</option></select></div>
-<div class="field"><label for="voice">Audio</label><select id="voice"><option value="instrumental">Generated instrumental audio · free</option></select></div>
+<div class="field"><label for="voice">Audio</label><select id="voice"><option value="instrumental">Local instrumental only</option><option value="self-hosted">Self-hosted voice + lip-sync where dialogue is identified</option></select></div>
+<div class="field"><label for="voice-style">Voice style</label><select id="voice-style"><option value="default">Natural / default</option><option value="warm">Warm</option><option value="formal">Formal</option></select></div>
 </div>
-<div class="field"><label for="character">Main character (optional)</label><input id="character" maxlength="100" placeholder="उदा. बाल हनुमान"></div>
+<div class="field"><label for="creative-instructions">Additional creative instructions (optional)</label><textarea id="creative-instructions" maxlength="5000" placeholder="उदा. warm lighting, close-up expressions, slow camera movement, character consistency..."></textarea></div><div class="field"><label for="character">Character description (optional)</label><input id="character" maxlength="500" placeholder="उदा. लाल कपडे, काळे केस, मोठे डोळे असलेली लहान मुलगी"></div><div class="field"><label for="reference-image">Reference image (optional)</label><input id="reference-image" type="file" accept="image/png,image/jpeg,image/webp"><p class="hint">PNG, JPEG or WebP · maximum 5 MiB. The image is sent to your configured AI endpoint for visual analysis and stored privately with this job.</p></div>
 <button class="primary" type="submit">Preview video brief</button>
 </form>
-<div class="notice">Code-based Paper Cut characters, movement, captions and instrumental audio are rendered locally. No paid AI image, voice or video generation. Private preview only.</div>
+<div class="notice">Storyboard planning uses your configured AI endpoint. Character frames and instrumental audio are code-rendered locally. Optional speech uses your private self-hosted Indic TTS service; per-character lip-sync is added when the script can be aligned to identified speaker dialogue. Paid media-provider fallback is disabled.</div>
 </section>
 <aside class="panel"><h2>2. Your production brief</h2><div class="preview"><div class="preview-icon">🎬</div><h3 id="preview-title">Your story starts here</h3><p id="preview-copy">Fill in the brief and tap “Preview video brief” to see your selected settings.</p></div><pre class="summary" id="summary" aria-live="polite"></pre>
 <div id="job-controls" style="display:none;margin-top:14px">
@@ -43,7 +44,7 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 <button class="primary" id="refresh-job" type="button" style="display:none">Refresh render status</button>
 <video id="video-preview" controls playsinline style="display:none;width:100%;margin-top:14px;border-radius:12px;background:#000"></video><a id="download-preview" href="#" download style="display:none;color:#ffd39a;margin-top:10px">Download private MP4</a>
 </div>
-<div class="steps"><div class="step"><span class="num">1</span><span>Review your story and creative settings.</span></div><div class="step"><span class="num">2</span><span>Generate three code-animated Paper Cut scenes with captions and free synthetic instrumental audio.</span></div><div class="step"><span class="num">3</span><span>Refresh render status, watch the private MP4, and download it for review.</span></div></div>
+<div class="steps"><div class="step"><span class="num">1</span><span>Review your story and creative settings.</span></div><div class="step"><span class="num">2</span><span>Plan scenes, create a reusable character rig, render frame-by-frame movement, and optionally synthesize self-hosted speech with speaker lip-sync.</span></div><div class="step"><span class="num">3</span><span>Refresh render status, watch the private MP4, and download it for review.</span></div></div>
 <div class="notice">No public YouTube publishing. The generated MP4 stays a private preview.</div>
 </aside>
 </div><div class="foot">Klassyfic Studio · Early interface preview</div>
@@ -144,28 +145,74 @@ const jobControls=document.getElementById('job-controls');
 const jobStatus=document.getElementById('job-status');
 const createJobButton=document.getElementById('create-job');
 const refreshJobButton=document.getElementById('refresh-job');
+async function waitForInitialPreview(jobId){
+ for(let attempt=0;attempt<90;attempt++){
+  const status=await callStudioTool('get_video_render_status',{jobId});
+  if(status.status==='preview_ready')return status;
+  if(status.status==='failed')throw new Error('Initial private render failed: '+(status.error||'renderer error'));
+  jobStatus.textContent='Initial animation render is running · '+status.status+' · waiting before adding voice…';
+  await new Promise(resolve=>setTimeout(resolve,10000));
+ }
+ throw new Error('Initial render is still running. Use Refresh render status, then continue voice work from Claude with this job ID: '+jobId);
+}
+async function addSelfHostedVoice(created,language,style){
+ const scenes=created.scenePlan&&Array.isArray(created.scenePlan.scenes)?created.scenePlan.scenes:[];
+ if(!scenes.length)throw new Error('Storyboard scenes were not returned; cannot attach self-hosted voice.');
+ await waitForInitialPreview(created.jobId);
+ for(let index=0;index<scenes.length;index++){
+  const scene=scenes[index],cast=Array.isArray(scene.sceneCast)?scene.sceneCast:[];
+  const speakers=cast.filter(actor=>typeof actor.dialogue==='string'&&actor.dialogue.trim()).sort((a,b)=>(Number(a.dialogueStartSeconds)||0)-(Number(b.dialogueStartSeconds)||0));
+  const dialogueText=speakers.map(actor=>actor.dialogue.trim()).join(' ').replace(/\s+/g,' ').trim();
+  const narration=String(scene.narration||'').replace(/\s+/g,' ').trim();
+  const speakerDialogueMatches=!!speakers.length&&dialogueText===narration;
+  if(speakerDialogueMatches){
+   for(const actor of speakers){
+    await callStudioTool('synthesize_video_scene_voice',{jobId:created.jobId,sceneNumber:scene.sceneNumber,language,style,characterId:actor.id,startSeconds:Number(actor.dialogueStartSeconds)||0});
+   }
+   if(cast.length>1||speakers.some(actor=>(Number(actor.dialogueStartSeconds)||0)>0)){
+    await callStudioTool('mix_video_scene_dialogue',{jobId:created.jobId,sceneNumber:scene.sceneNumber});
+   }
+   for(const actor of speakers){
+    await callStudioTool('align_video_scene_lipsync',{jobId:created.jobId,sceneNumber:scene.sceneNumber,characterId:actor.id,language});
+   }
+  }else{
+   await callStudioTool('synthesize_video_scene_voice',{jobId:created.jobId,sceneNumber:scene.sceneNumber,language,style,text:String(scene.narration||'')});
+  }
+  jobStatus.textContent='Self-hosted voice processed · scene '+(index+1)+' of '+scenes.length+'…';
+ }
+ await callStudioTool('revise_video_scene',{jobId:created.jobId,sceneNumber:scenes[0].sceneNumber,patch:{}});
+ jobStatus.textContent='Self-hosted voice and eligible speaker lip-sync are attached. Audio-backed private re-render queued; refresh status to view it.';
+}
 createJobButton.addEventListener('click',async()=>{
  if(!studioAccessToken){jobStatus.textContent='Connect Google / YouTube before generating a video.';return;}
- const topic=document.getElementById('topic').value.trim();
- if(topic.length<3||topic.length>500){jobStatus.textContent='Story must be between 3 and 500 characters.';return;}
+ const script=document.getElementById('topic').value.trim();
+ if(script.length<20||script.length>20000){jobStatus.textContent='Script must be between 20 and 20,000 characters.';return;}
+ const topic=script.split(/[.!?\n]/)[0].trim().slice(0,300)||script.slice(0,300);
+ const referenceFile=document.getElementById('reference-image').files?.[0];
+ if(referenceFile&&(referenceFile.size>5*1024*1024||!['image/png','image/jpeg','image/webp'].includes(referenceFile.type))){jobStatus.textContent='Reference image must be PNG, JPEG or WebP and no larger than 5 MiB.';return;}
  const language=document.getElementById('language').value;
- if(language!=='Marathi'){jobStatus.textContent='The configured production narration voice is currently Marathi. Hindi and English voice configuration is not deployed yet.';return;}
- createJobButton.disabled=true;jobStatus.textContent='Building three animated scenes from code and rendering the private MP4. This may take several minutes…';
+ createJobButton.disabled=true;jobStatus.textContent='Researching the subject, planning your script and character, then rendering the private animation. This may take several minutes…';
  try{
   const duration=document.getElementById('duration').value;
   const durationMinutes=({'15 seconds':0.25,'30 seconds':0.5,'1 minute':1,'3 minutes':3})[duration];
-  const title=topic.replace(/\s+/g,' ').slice(0,100);
+  const title=script.split(/[.!?\n]/)[0].replace(/\s+/g,' ').slice(0,100)||'Klassyfic Story';
+  const referenceImageDataUrl=referenceFile?await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Could not read reference image.'));reader.readAsDataURL(referenceFile);}):undefined;
   const created=await callStudioTool('create_topic_video_private_preview',{
-   topic,title,language,durationMinutes,audience:'General audience',
+   topic,script,creativeInstructions:document.getElementById('creative-instructions').value.trim(),title,referenceImageDataUrl,research:true,language,durationMinutes,audience:'General audience',
    aspectRatio:document.getElementById('ratio').value,
    tone:form.elements.style.value+' animation. Keep the same character design across all scenes.',
-   characterName:document.getElementById('character').value.trim()||'Story Hero',
+   characterName:document.getElementById('character').value.trim()||'Create a character that fits the supplied script and reference.',
   });
   if(!created.jobId)throw new Error('Animation workflow returned no job ID.');
   activeJobId=created.jobId;
-  jobStatus.textContent='Animation job queued · '+created.jobId+'\nStage: '+created.stage+' · Status: '+created.status+'\nThree code-animated scenes · no external media-generation providers · Private preview only.';
   refreshJobButton.style.display='block';
- }catch(error){jobStatus.textContent=error instanceof Error?error.message:'Could not start animation workflow.';}
+  if(document.getElementById('voice').value==='self-hosted'){
+   jobStatus.textContent='Initial private animation queued. Waiting for it to finish before adding self-hosted speech…';
+   await addSelfHostedVoice(created,language,document.getElementById('voice-style').value);
+  }else{
+   jobStatus.textContent='Animation job queued · '+created.jobId+'\nStage: '+created.stage+' · Status: '+created.status+'\nAI-planned scenes · reusable character rig · local frame-by-frame animation · Private preview only.';
+  }
+ }catch(error){jobStatus.textContent=(error instanceof Error?error.message:'Could not start animation workflow.')+(activeJobId?'\nCurrent private job ID: '+activeJobId+'. You can continue voice/lip-sync steps from Claude without creating another job.':'');}
  finally{createJobButton.disabled=false;}
 });
 refreshJobButton.addEventListener('click',async()=>{
@@ -190,12 +237,16 @@ form.addEventListener('submit',event=>{
  const topic=document.getElementById('topic').value.trim();
  if(!topic)return;
  const data={
+  Script:topic,
   Topic:topic,
   Style:form.elements.style.value,
   Language:document.getElementById('language').value,
   Duration:document.getElementById('duration').value,
   Format:document.getElementById('ratio').value,
   Audio:document.getElementById('voice').value,
+  VoiceStyle:document.getElementById('voice-style').value,
+  CreativeInstructions:document.getElementById('creative-instructions').value.trim()||'Not specified',
+  ReferenceImage:document.getElementById('reference-image').files?.[0]?.name||'Not provided',
   Character:document.getElementById('character').value.trim()||'Not specified'
  };
  const summary=Object.entries(data).map(([key,value])=>key+': '+value).join('\\n');

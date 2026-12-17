@@ -30,7 +30,7 @@ test("uses the free provider first and reports zero provider cost", async () => 
       AI_PAID_MAX_REQUEST_USD: "1",
     }, messages, { temperature: 0.2, maxOutputTokens: 100 });
     assert.equal(result.provider, "free");
-    assert.equal(result.estimatedMaxCostUsd, 0);
+    assert.equal(result.estimatedMaxCostUsd, null);
     assert.equal(called, "https://free.example/v1/chat/completions");
     assert.deepEqual(result.value, { ok: true });
   } finally {
@@ -129,4 +129,35 @@ test("fails closed when no free provider is configured and paid fallback is not 
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+
+test("free-only multimodal requests never fall back to a configured paid provider", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push(String(url));
+    const body = JSON.parse(init.body);
+    assert.ok(Array.isArray(body.messages[1].content));
+    assert.equal(body.messages[1].content[1].type, "image_url");
+    return jsonResponse(503);
+  };
+  try {
+    await assert.rejects(() => callAiProvider({
+      AI_FREE_API_URL: "https://free.example/chat",
+      AI_FREE_API_KEY: "free-key",
+      AI_FREE_MODEL: "vision-model",
+      AI_PAID_API_URL: "https://paid.example/chat",
+      AI_PAID_API_KEY: "paid-key",
+      AI_PAID_MODEL: "paid-model",
+      AI_PAID_FALLBACK_ENABLED: "true",
+      AI_PAID_INPUT_USD_PER_1M: "1",
+      AI_PAID_OUTPUT_USD_PER_1M: "1",
+      AI_PAID_MAX_REQUEST_USD: "1",
+    }, [
+      { role: "system", content: "Return JSON." },
+      { role: "user", content: [{ type: "text", text: "Describe the reference." }, { type: "image_url", image_url: { url: "data:image/png;base64,AAAA", detail: "high" } } ] },
+    ], { temperature: 0.2, allowPaidFallback: false }), /HTTP 503/);
+    assert.deepEqual(calls, ["https://free.example/chat"]);
+  } finally { globalThis.fetch = originalFetch; }
 });
