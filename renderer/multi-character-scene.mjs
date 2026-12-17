@@ -3,6 +3,7 @@ import { renderGenericCharacterFrame, validateCharacterSpec } from "./generic-ch
 const ACTIONS = new Set(["idle","wave","talk","walk","run","jump","dance","point","turn","sit"]);
 const EXPRESSIONS = new Set(["happy","sad","surprised","angry","thinking","neutral"]);
 const clamp = (n,a,b)=>Math.min(b,Math.max(a,n));
+const escapeXml = value => String(value ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\"/g,"&quot;").replace(/'/g,"&apos;");
 
 export function validateMultiCharacterScene(input) {
   if (!input || typeof input !== "object" || !Array.isArray(input.characters) || input.characters.length < 1 || input.characters.length > 4) {
@@ -57,7 +58,7 @@ export function buildMultiCharacterFrames({scene,durationSeconds,fps=24,width=19
         if(interaction.type==="wave_to")action="wave";
         if(interaction.type==="point_to"||interaction.type==="handoff")action="point";
         if(interaction.type==="react_to")expression="surprised";
-        gazeX=other.positionX<actor.positionX?-7:7;
+        gazeX=!compactStage&&other.x<stagePositions[index].x?-7:7;
       }
       const svg=renderGenericCharacterFrame({
         character:actor.character,width,height,timeSeconds,action,expression,
@@ -65,7 +66,7 @@ export function buildMultiCharacterFrames({scene,durationSeconds,fps=24,width=19
         actorScale:stagePositions[index].scale,mouthShape:cue?.shape,gazeX,showTitle:false
       });
       const inner=svg.replace(/^<svg[^>]*>/,"").replace(/<\/svg>\s*$/,"").replace(/<text x="960" y="90"[\s\S]*?<\/text>/g,"");
-      return inner;
+      return '<g aria-label="'+escapeXml(actor.character.name)+'" data-character-id="'+actor.id+'">'+inner+'</g>';
     });
     const heading=spec.title?'<text x="960" y="78" text-anchor="middle" font-family="sans-serif" font-size="36" font-weight="700" fill="#fff">'+spec.title.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]))+'</text>':"";
     const cameraWidth=viewWidth/spec.camera.zoom,cameraHeight=viewHeight/spec.camera.zoom,cameraX=(1920-cameraWidth)/2+spec.camera.offsetX,cameraY=(1080-cameraHeight)/2+spec.camera.offsetY;
