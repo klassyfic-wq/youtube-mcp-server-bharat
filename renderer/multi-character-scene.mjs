@@ -35,10 +35,23 @@ export function buildMultiCharacterFrames({scene,durationSeconds,fps=24,width=19
     const timeSeconds=frameIndex/fps;
     const layers=spec.characters.map((actor,index)=>{
       const cue=actor.mouthCues.find(c=>timeSeconds>=c.start&&timeSeconds<c.end);
+      let positionX=actor.positionX, action=actor.action, expression=actor.expression, gazeX=0;
+      const target=spec.characters.find(item=>item.id===actor.gazeTarget);
+      if(target)gazeX=target.positionX<actor.positionX?-7:7;
+      for(const interaction of spec.interactions){
+        if(interaction.actorId!==actor.id||timeSeconds<interaction.startSeconds||timeSeconds>interaction.endSeconds)continue;
+        const other=spec.characters.find(item=>item.id===interaction.targetId);if(!other)continue;
+        const progress=clamp((timeSeconds-interaction.startSeconds)/(interaction.endSeconds-interaction.startSeconds),0,1);
+        if(interaction.type==="approach")positionX=actor.positionX+(other.positionX-actor.positionX)*progress*.45;
+        if(interaction.type==="wave_to")action="wave";
+        if(interaction.type==="point_to"||interaction.type==="handoff")action="point";
+        if(interaction.type==="react_to")expression="surprised";
+        gazeX=other.positionX<actor.positionX?-7:7;
+      }
       const svg=renderGenericCharacterFrame({
-        character:actor.character,width,height,timeSeconds,action:actor.action,expression:actor.expression,
-        backgroundSpec:spec.backgroundSpec,includeBackground:index===0,positionX:actor.positionX,positionY:actor.positionY,
-        actorScale:actor.scale,mouthShape:cue?.shape,showTitle:false
+        character:actor.character,width,height,timeSeconds,action,expression,
+        backgroundSpec:spec.backgroundSpec,includeBackground:index===0,positionX,positionY:actor.positionY,
+        actorScale:actor.scale,mouthShape:cue?.shape,gazeX,showTitle:false
       });
       const inner=svg.replace(/^<svg[^>]*>/,"").replace(/<\/svg>\s*$/,"").replace(/<text x="960" y="90"[\s\S]*?<\/text>/g,"");
       return inner;
