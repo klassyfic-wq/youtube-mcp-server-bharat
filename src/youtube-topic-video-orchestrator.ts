@@ -248,7 +248,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
         userScript: scriptText || null,
         characterDirection: input.characterName,
         additionalCreativeInstructions: input.creativeInstructions ?? "",
-        research: [research.context, input.researchContext ? "User-provided research context (not independently verified): " + input.researchContext : ""].filter(Boolean).join("\\n"),
+        research: [research.context, input.researchContext ? "User-provided research context (not independently verified): " + input.researchContext : ""].filter(Boolean).join("\n"),
         requirements: [
           "Return one main reusable character plus up to three additional recurring characters when the story benefits from them. Include cast members, distinct actions, expressions, stage positions and reactions for scenes with interactions.",
           "If userScript is supplied, preserve every word and its order across scene narration. Do not rewrite or add narration.",
