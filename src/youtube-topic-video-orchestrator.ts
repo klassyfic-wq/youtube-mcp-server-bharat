@@ -288,14 +288,9 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
       const characterById = new Map(characterSpecs.map(character => [character.id, character]));
       const defaultEnvironments = ["meadow", "forest", "beach", "city", "mountain", "room", "space"] as const;
       const scenes = plan.scenes.map((scene, index) => {
-        const castIds = (scene.cast ?? characterSpecs.map(character => ({ characterId: character.id }))).map(actor => actor.characterId);
+        const castIds = (scene.cast?.length ? scene.cast : characterSpecs.map(character => ({ characterId: character.id }))).map(actor => actor.characterId);
+        if (castIds.some(id => !characterById.has(id))) throw new Error("Storyboard scene cast references an unknown character ID.");
         const cast = castIds.map(id => characterById.get(id)).filter(Boolean);
-        if (characterSpecs.length > 1 && cast.length < 2) {
-          for (const candidate of characterSpecs) {
-            if (!cast.some(character => character.id === candidate.id)) cast.push(candidate);
-            if (cast.length >= 2) break;
-          }
-        }
         const sceneCast = cast.length >= 1 ? cast.slice(0,4).map((character, actorIndex) => {
           const actorPlan = scene.cast?.find(actor => actor.characterId === character.id);
           return { id: character.id, character, action: actorPlan?.action ?? (actorIndex === 0 ? scene.characterAction : "idle"), expression: actorPlan?.expression ?? (actorIndex === 0 ? scene.characterExpression : "happy"), positionX: actorPlan?.positionX, positionY: actorPlan?.positionY, scale: actorPlan?.scale, dialogue: actorPlan?.dialogue, gazeTarget: actorPlan?.gazeTarget };
