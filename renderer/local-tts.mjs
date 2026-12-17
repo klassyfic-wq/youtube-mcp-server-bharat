@@ -3,6 +3,15 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
 
+async function cloudRunIdentityToken(audience){
+ const metadataUrl=new URL("http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity");
+ metadataUrl.search=new URLSearchParams({audience,format:"full"}).toString();
+ const response=await fetch(metadataUrl,{headers:{"Metadata-Flavor":"Google"},signal:AbortSignal.timeout(5000)});
+ if(!response.ok)throw new Error("Could not obtain Cloud Run identity token for private Indic TTS.");
+ const token=(await response.text()).trim();
+ if(token.split(".").length!==3)throw new Error("Cloud Run metadata returned an invalid identity token.");
+ return token;
+}
 async function synthesizeIndicParler({text,language,style="default",description}){
  const base=process.env.INDIC_TTS_API_URL;
  const apiKey=process.env.INDIC_TTS_API_KEY;
@@ -14,7 +23,7 @@ async function synthesizeIndicParler({text,language,style="default",description}
  const langMap={Marathi:"mr-IN",Hindi:"hi-IN",English:"en-IN"};
  const lang=langMap[language];if(!lang)throw new Error("Unsupported Indic TTS language: "+language);
  if(!["default","warm","formal"].includes(style))throw new Error("Unsupported Indic TTS voice style.");
- const headers={"Content-Type":"application/json","Accept":"application/json","X-API-Key":apiKey};
+ const identityToken=await cloudRunIdentityToken(serviceUrl.origin);\n const headers={"Content-Type":"application/json","Accept":"application/json","X-API-Key":apiKey,"Authorization":"Bearer "+identityToken};
  const submit=await fetch(new URL("/batch/synthesize",serviceUrl),{method:"POST",headers,body:JSON.stringify({text,lang,style,...(typeof description==="string"&&description.trim()?{description:description.trim().slice(0,300)}:{})}),signal:AbortSignal.timeout(30000)});
  if(!submit.ok)throw new Error("Self-hosted Indic TTS submit failed: HTTP "+submit.status);
  const queued=await submit.json();if(typeof queued.job_id!=="string"||!/^batch_[A-Za-z0-9_-]{1,120}$/.test(queued.job_id))throw new Error("Indic TTS returned an invalid batch job ID.");
