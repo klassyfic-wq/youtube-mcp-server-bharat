@@ -175,7 +175,7 @@ const StudioPlanSchema = z.object({
       positionX: z.number().min(180).max(1740).optional(),
       positionY: z.number().min(430).max(760).optional(),
       scale: z.number().min(.35).max(.9).optional(),
-      dialogue: z.string().max(1000).optional(),
+      dialogue: z.string().max(1000).optional(),\n      gazeTarget: z.string().max(64).optional(),
     })).max(4).optional(),
     backgroundSpec: z.object({ environment: z.enum(["meadow", "forest", "city", "space", "beach", "room", "mountain"]).default("meadow"), skyColor: z.string().optional(), groundColor: z.string().optional(), accentColor: z.string().optional() }).optional(),
   })).min(1).max(30),
@@ -239,7 +239,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
           "Choose a scene background from meadow, forest, city, space, beach, room or mountain. Use color values only as #RRGGBB.",
           "Scene durations must sum to targetSeconds within 10 percent; each scene is 3 to 30 seconds.",
           "Choose a suitable scene background from meadow, forest, city, space, beach, room or mountain; use color values only as #RRGGBB.",
-          "Return JSON matching {character:{id,name,archetype,style,palette,appearance,proportions},characters:[additional character specs],scenes:[{sceneNumber,durationSeconds,narration,onScreenText,characterAction,characterExpression,cast:[{characterId,action,expression,positionX,positionY,scale,dialogue}],backgroundSpec}],totalDurationSeconds}. Keep character IDs stable across scenes. Do not add unsupported historical facts."
+          "Return JSON matching {character:{id,name,archetype,style,palette,appearance,proportions},characters:[additional character specs],scenes:[{sceneNumber,durationSeconds,narration,onScreenText,characterAction,characterExpression,cast:[{characterId,action,expression,positionX,positionY,scale,dialogue,gazeTarget}],interactions:[{actorId,targetId,type,startSeconds,endSeconds}],backgroundSpec}],totalDurationSeconds}. Keep character IDs stable across scenes. Do not add unsupported historical facts."
         ]
       };
       const userContent = input.referenceImageDataUrl
@@ -276,7 +276,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
         }
         const sceneCast = cast.length >= 2 ? cast.slice(0,4).map((character, actorIndex) => {
           const actorPlan = scene.cast?.find(actor => actor.characterId === character.id);
-          return { id: character.id, character, action: actorPlan?.action ?? (actorIndex === 0 ? scene.characterAction : "idle"), expression: actorPlan?.expression ?? (actorIndex === 0 ? scene.characterExpression : "happy"), positionX: actorPlan?.positionX, positionY: actorPlan?.positionY, scale: actorPlan?.scale, dialogue: actorPlan?.dialogue };
+          return { id: character.id, character, action: actorPlan?.action ?? (actorIndex === 0 ? scene.characterAction : "idle"), expression: actorPlan?.expression ?? (actorIndex === 0 ? scene.characterExpression : "happy"), positionX: actorPlan?.positionX, positionY: actorPlan?.positionY, scale: actorPlan?.scale, dialogue: actorPlan?.dialogue, gazeTarget: actorPlan?.gazeTarget };
         }) : [];
         return { ...scene, sceneCast, backgroundSpec: scene.backgroundSpec ?? { environment: defaultEnvironments[index % defaultEnvironments.length] }, transition: "cut" as const };
       });
@@ -312,7 +312,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
       const tracks = scenes.map(scene => {
         const start = cursor; const end = start + scene.durationSeconds; cursor = end;
         cues.push({ start, end, text: scene.narration });
-        return { sceneNumber: scene.sceneNumber, startSeconds: start, durationSeconds: scene.durationSeconds, narrationText: scene.narration, onScreenText: scene.onScreenText, characterSpec, characterAction: scene.characterAction, characterExpression: scene.characterExpression, backgroundSpec: scene.backgroundSpec, ...(scene.sceneCast.length >= 2 ? { sceneSpec: { title: scene.onScreenText, characters: scene.sceneCast, backgroundSpec: scene.backgroundSpec } } : {}), transition: scene.transition };
+        return { sceneNumber: scene.sceneNumber, startSeconds: start, durationSeconds: scene.durationSeconds, narrationText: scene.narration, onScreenText: scene.onScreenText, characterSpec, characterAction: scene.characterAction, characterExpression: scene.characterExpression, backgroundSpec: scene.backgroundSpec, ...(scene.sceneCast.length >= 2 ? { sceneSpec: { title: scene.onScreenText, characters: scene.sceneCast, interactions: scene.interactions ?? [], backgroundSpec: scene.backgroundSpec } } : {}), transition: scene.transition };
       });
       const subtitleSrt = cues.map((cue,index)=>`${index+1}\n${srtTime(cue.start)} --> ${srtTime(cue.end)}\n${cue.text}\n`).join("\n");
       const renderManifest = { schemaVersion: 1, jobId, language, title, targetDurationSeconds: total, aspectRatio: input.aspectRatio, renderMode: scenes.some(scene => scene.sceneCast.length >= 2) ? "multi_character" : "generic_character", programmaticAudioMode: "music_only", voiceoverTracks: tracks, subtitles: { format: "srt", content: subtitleSrt }, renderer: { engine: "ffmpeg-svg-frames", status: "queued" } };
