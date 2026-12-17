@@ -261,7 +261,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
       const jobId = crypto.randomUUID();
       const rawCharacters = [plan.character, ...(plan.characters ?? [])];
       const characterSpecs = rawCharacters.map((character, index) => ({
-        ...character, id: character.id || (index === 0 ? "main" : "character-" + (index + 1)),
+        ...character, id: typeof character.id === "string" && /^[a-z0-9_-]{1,64}$/i.test(character.id) ? character.id : (index === 0 ? "main" : "character-" + (index + 1)),
         source: { kind: index === 0 && input.referenceImageDataUrl ? "reference_image" : input.research ? "mixed" : "text", referenceId: index === 0 && input.referenceImageDataUrl ? jobId : undefined, notes: character.name },
       }));
       const characterSpec = characterSpecs[0];
@@ -280,6 +280,21 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
         }) : [];
         return { ...scene, sceneCast, backgroundSpec: scene.backgroundSpec ?? { environment: defaultEnvironments[index % defaultEnvironments.length] }, transition: "cut" as const };
       });
+      if (new Set(characterSpecs.map(character => character.id)).size !== characterSpecs.length) throw new Error("Storyboard character IDs must be unique.");
+      await Promise.all(characterSpecs.map(async (character, index) => {
+        const saved = await fetch(new URL("/v1/characters", rendererBase), {
+          method: "POST",
+          headers: { Authorization: "Bearer " + rendererKey, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            owner: userId,
+            character,
+            metadata: { sourceUrls: research.sources.map(source => source.url), license: "Generated procedural character specification; reference and external assets retain their own licenses." },
+            ...(index === 0 && input.referenceImageDataUrl ? { referenceImageDataUrl: input.referenceImageDataUrl } : {}),
+          }),
+          signal: AbortSignal.timeout(60000),
+        });
+        if (!saved.ok) throw new Error("Persistent character library save failed with HTTP " + saved.status + ".");
+      }));
       const sceneTexts = scenes.map(scene => scene.narration);
       const brief = { topic, title, language, durationMinutes: input.durationMinutes, audience: input.audience, aspectRatio: input.aspectRatio, tone: input.tone, characterName: input.characterName, userScriptProvided: Boolean(scriptText), visualEngine: "generic-code-character-rig", mediaProviderCost: null, aiProvider: { tier: planned.provider, model: planned.model, estimatedMaxCostUsd: planned.estimatedMaxCostUsd } };
       const now = new Date().toISOString();
