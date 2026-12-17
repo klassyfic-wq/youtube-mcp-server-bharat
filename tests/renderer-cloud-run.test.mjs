@@ -137,3 +137,9 @@ test("renderer logs secret-safe authentication diagnostics for rejected requests
   assert.match(source, /console\.error\(JSON\.stringify\(\{ \.\.\.authDiagnostic\(req\), requestId \}\)\)/);
   assert.doesNotMatch(source, /authorization:\s*authorization/);
 });
+
+test("multi-character procedural renders are explicitly excluded from paid AI motion generation", async () => {
+  const source = await readFile("renderer/server.mjs", "utf8");
+  assert.match(source, /const canGenerateAiMotion = !programmaticMode && !genericCharacterMode && !multiCharacterMode && !hasFlowAsset/);
+  assert.match(source, /Provider-free animation modes cannot request paid AI motion/);
+});
