@@ -175,8 +175,14 @@ const StudioPlanSchema = z.object({
       positionX: z.number().min(180).max(1740).optional(),
       positionY: z.number().min(430).max(760).optional(),
       scale: z.number().min(.35).max(.9).optional(),
-      dialogue: z.string().max(1000).optional(),\n      gazeTarget: z.string().max(64).optional(),
+      dialogue: z.string().max(1000).optional(),
+      gazeTarget: z.string().max(64).optional(),
     })).max(4).optional(),
+    interactions: z.array(z.object({
+      actorId: z.string().max(64), targetId: z.string().max(64),
+      type: z.enum(["approach","wave_to","point_to","react_to","handoff"]),
+      startSeconds: z.number().min(0).max(30).optional(), endSeconds: z.number().min(0).max(30).optional(),
+    })).max(12).optional(),
     backgroundSpec: z.object({ environment: z.enum(["meadow", "forest", "city", "space", "beach", "room", "mountain"]).default("meadow"), skyColor: z.string().optional(), groundColor: z.string().optional(), accentColor: z.string().optional() }).optional(),
   })).min(1).max(30),
 });
