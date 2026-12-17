@@ -20,8 +20,8 @@ test("rejects unsafe SVG path content",()=>{
  assert.throws(()=>validateCharacterSpec({name:"x",parts:[{id:"p",shape:"path",d:'M0 0" onload="alert(1)'}]}),/Invalid SVG path/);
 });
 test("rejects unknown parents and unsupported motion channels",()=>{
- assert.throws(()=>validateCharacterSpec({name:"x",parts:[{id:"p",shape:"circle",r:4,parent:"missing"}]}),/Unknown parent/);
- assert.throws(()=>validateCharacterSpec({name:"x",parts:[{id:"p",shape:"circle",r:4,motion:"teleport"}]}),/Unsupported motion/);
+ assert.throws(()=>validateCharacterSpec({name:"x",parts:[{id:"p",shape:"circle",cx:0,cy:0,r:4,parent:"missing"}]}),/Unknown parent/);
+ assert.throws(()=>validateCharacterSpec({name:"x",parts:[{id:"p",shape:"circle",cx:0,cy:0,r:4,motion:"teleport"}]}),/Unsupported motion/);
 });
 
 test("supports stage transforms and viseme-specific mouth layers",()=>{
