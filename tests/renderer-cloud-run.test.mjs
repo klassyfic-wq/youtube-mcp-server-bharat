@@ -143,3 +143,9 @@ test("multi-character procedural renders are explicitly excluded from paid AI mo
   assert.match(source, /const canGenerateAiMotion = !programmaticMode && !genericCharacterMode && !multiCharacterMode && !hasFlowAsset/);
   assert.match(source, /Provider-free animation modes cannot request paid AI motion/);
 });
+
+test("legacy Vertex image and Google Cloud TTS endpoints fail closed unless explicitly enabled", async () => {
+  const source = await readFile("renderer/server.mjs", "utf8");
+  assert.match(source, /url\.pathname === "\/v1\/images\/generations"[\s\S]*?RENDER_LEGACY_PAID_MEDIA_ENABLED !== "true"/);
+  assert.match(source, /url\.pathname === "\/v1\/audio\/speech"[\s\S]*?RENDER_LEGACY_PAID_MEDIA_ENABLED !== "true"/);
+});
