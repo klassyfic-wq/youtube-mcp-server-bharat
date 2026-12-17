@@ -34,15 +34,15 @@ async function saveCharacterUnlocked({dataDir,owner,character,metadata={},refere
     const imageTemp=path.join(dir,referenceImageFile+"."+randomUUID()+".tmp");await writeFile(imageTemp,bytes,{mode:0o600});await rename(imageTemp,path.join(dir,referenceImageFile));
   }
   const record={id,owner,version:nextVersion,character:spec,metadata:{sourceUrls:Array.isArray(metadata.sourceUrls)?metadata.sourceUrls.filter(v=>typeof v==="string").slice(0,30):[],license:typeof metadata.license==="string"?metadata.license.slice(0,300):"unknown",referenceAssetId:typeof metadata.referenceAssetId==="string"?metadata.referenceAssetId.slice(0,128):null,referenceImageFile},updatedAt:new Date().toISOString()};
-  const target=path.join(dir,id+".json"), temp=target+"."+randomUUID()+".tmp";
-  await writeFile(temp,JSON.stringify(record,null,2),{encoding:"utf8",mode:0o600});
-  await rename(temp,target);
   const versionDir=path.join(dir,"versions",id);
   await mkdir(versionDir,{recursive:true});
   const versionTarget=path.join(versionDir,String(record.version).padStart(8,"0")+".json");
   const versionTemp=versionTarget+"."+randomUUID()+".tmp";
   await writeFile(versionTemp,JSON.stringify(record,null,2),{encoding:"utf8",mode:0o600});
   await rename(versionTemp,versionTarget);
+  const target=path.join(dir,id+".json"), temp=target+"."+randomUUID()+".tmp";
+  await writeFile(temp,JSON.stringify(record,null,2),{encoding:"utf8",mode:0o600});
+  await rename(temp,target);
   return record;
 }
 export async function saveCharacter(args){
