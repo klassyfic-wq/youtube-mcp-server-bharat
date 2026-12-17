@@ -31,7 +31,7 @@ export function validateCharacterSpec(spec) {
     for (const key of ["x","y","cx","cy","rx","ry","r","width","height","rotation","pivotX","pivotY","strokeWidth","z"]) {
       if (part[key] !== undefined && (!Number.isFinite(part[key]) || Math.abs(part[key]) > 10000)) throw new Error(`Invalid ${key} for part ${part.id}.`);
     }
-    if (part.parent !== undefined && typeof part.parent !== "string") throw new Error(`Invalid parent for part ${part.id}.`);
+    if (part.parent !== undefined && typeof part.parent !== "string") throw new Error(`Invalid parent for part ${part.id}.`);\n    if (part.gaze !== undefined && typeof part.gaze !== "boolean") throw new Error(`Invalid gaze flag for part ${part.id}.`);
     if (part.z !== undefined && (!Number.isFinite(part.z)||Math.abs(part.z)>1000)) throw new Error(`Invalid z-order for part ${part.id}.`);
     if (part.expressions !== undefined && (!Array.isArray(part.expressions)||part.expressions.some(value=>!EXPRESSIONS.has(value)))) throw new Error(`Invalid expression visibility for part ${part.id}.`);
     if (part.viseme !== undefined && !["A","B","C","D","E","F","G","H","X"].includes(part.viseme)) throw new Error(`Invalid viseme for part ${part.id}.`);
@@ -71,11 +71,11 @@ function motionOffset(channel,t,action) {
   return [0,0];
 }
 
-function renderPart(part, t, action, expression, mouthShape) {
+function renderPart(part, t, action, expression, mouthShape, gazeX=0) {
   const x = finite(part.x, finite(part.cx));
   const y = finite(part.y, finite(part.cy));
   const channels=Array.isArray(part.motions)?part.motions:part.motion?[part.motion]:[];
-  const [dx,dy]=channels.reduce((total,channel)=>{const offset=motionOffset(channel,t,action);return [total[0]+offset[0],total[1]+offset[1]];},[0,0]);
+  const [motionX,motionY]=channels.reduce((total,channel)=>{const offset=motionOffset(channel,t,action);return [total[0]+offset[0],total[1]+offset[1]];},[0,0]);\n  const dx=motionX+(part.gaze===true?Math.max(-12,Math.min(12,finite(gazeX))):0),dy=motionY;
   const rotation=finite(part.rotation)+channels.reduce((total,channel)=>total+(channel==="jump"?0:motionFor(channel,t,action)),0);
   const px = finite(part.pivotX,x), py = finite(part.pivotY,y);
   const transform = `translate(${number(dx)} ${number(dy)}) rotate(${number(rotation)} ${number(px)} ${number(py)})`;
@@ -90,7 +90,7 @@ function renderPart(part, t, action, expression, mouthShape) {
   return `<g id="part-${part.id}" transform="${transform}" opacity="${number(opacity)}">${shape}</g>`;
 }
 
-export function renderCharacterFrame({spec,width=1920,height=1080,timeSeconds=0,action="idle",expression="neutral",background="#dcecf5",includeBackground=true,positionX=960,positionY=570,scale=1,mouthShape}={}) {
+export function renderCharacterFrame({spec,width=1920,height=1080,timeSeconds=0,action="idle",expression="neutral",background="#dcecf5",includeBackground=true,positionX=960,positionY=570,scale=1,mouthShape,gazeX=0}={}) {
   validateCharacterSpec(spec);
   if (!Number.isInteger(width)||!Number.isInteger(height)||width<320||height<180||width>3840||height>2160) throw new Error("Character frame dimensions are invalid.");
   if (!Number.isFinite(timeSeconds)||timeSeconds<0||timeSeconds>3600) throw new Error("Character frame time is invalid.");
@@ -100,7 +100,7 @@ export function renderCharacterFrame({spec,width=1920,height=1080,timeSeconds=0,
   if (!Number.isFinite(positionX)||!Number.isFinite(positionY)||!Number.isFinite(scale)||scale<0.25||scale>2) throw new Error("Character stage transform is invalid.");
   const byId=new Map(spec.parts.map(part=>[part.id,part]));
   const parts=[...spec.parts].sort((a,b)=>finite(a.z,0)-finite(b.z,0)).map(part=>{
-    let rendered=renderPart(part,timeSeconds,action,expression,mouthShape),parent=part.parent,depth=0;
+    let rendered=renderPart(part,timeSeconds,action,expression,mouthShape,gazeX),parent=part.parent,depth=0;
     while(parent&&depth++<100){
       const ancestor=byId.get(parent);if(!ancestor)break;
       const ax=finite(ancestor.x,finite(ancestor.cx)),ay=finite(ancestor.y,finite(ancestor.cy));
