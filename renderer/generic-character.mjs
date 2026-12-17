@@ -1,3 +1,4 @@
+import { renderCharacterFrame as renderVectorCharacterFrame, validateCharacterSpec as validateVectorCharacterSpec } from "./character-engine.mjs";
 const ACTIONS = new Set(["idle","wave","talk","walk","run","jump","dance","point"]);
 const EXPRESSIONS = new Set(["happy","sad","surprised","angry","thinking","neutral"]);
 const clamp = (n,a,b) => Math.min(b,Math.max(a,n));
@@ -9,12 +10,13 @@ export function validateCharacterSpec(input) {
   const name=typeof input.name==="string"?input.name.trim():"";
   if(!name || name.length>80) throw new Error("Character name must contain 1 to 80 characters.");
   const p=input.palette||{}, a=input.appearance||{}, r=input.proportions||{};
+  const vectorParts=input.parts===undefined?undefined:validateVectorCharacterSpec({name,parts:input.parts}).parts;
   const archetype=["human","animal","robot","fantasy"].includes(input.archetype)?input.archetype:"human";
   return {schemaVersion:1,id:typeof input.id==="string" && /^[a-z0-9_-]{1,64}$/i.test(input.id)?input.id:"character-"+hash(name).toString(16),name,archetype,
     palette:{body:validColor(p.body,"#d9a06c"),hair:validColor(p.hair,"#342b2a"),clothing:validColor(p.clothing,"#4e79a7"),accent:validColor(p.accent,"#f0c45b"),outline:validColor(p.outline,"#382d2a"),background:validColor(p.background,"#8fc9e8")},
     appearance:{headShape:["round","oval","square"].includes(a.headShape)?a.headShape:"round",hairStyle:["short","long","spiky","none"].includes(a.hairStyle)?a.hairStyle:"short",hasTail:a.hasTail===true||archetype==="animal",hasEars:a.hasEars!==false,accessory:typeof a.accessory==="string"?a.accessory.slice(0,40):"",eyeColor:validColor(a.eyeColor,"#292525"),bodyShape:["slim","average","round"].includes(a.bodyShape)?a.bodyShape:"average",distinctiveMark:typeof a.distinctiveMark==="string"?a.distinctiveMark.slice(0,80):"",clothingPattern:["plain","stripes","dots"].includes(a.clothingPattern)?a.clothingPattern:"plain"},
     proportions:{headScale:clamp(Number.isFinite(r.headScale)?r.headScale:1,.65,1.5),limbScale:clamp(Number.isFinite(r.limbScale)?r.limbScale:1,.65,1.4)},
-    source:{kind:["text","reference_image","research","mixed"].includes(input.source?.kind)?input.source.kind:"text",referenceId:typeof input.source?.referenceId==="string"?input.source.referenceId.slice(0,100):undefined,notes:typeof input.source?.notes==="string"?input.source.notes.slice(0,1000):undefined}};
+    ...(vectorParts?{parts:vectorParts}:{}),source:{kind:["text","reference_image","research","mixed"].includes(input.source?.kind)?input.source.kind:"text",referenceId:typeof input.source?.referenceId==="string"?input.source.referenceId.slice(0,100):undefined,notes:typeof input.source?.notes==="string"?input.source.notes.slice(0,1000):undefined}};
 }
 /** Provider-free starter; a research/vision/LLM planner can produce the same versioned schema. */
 export function createCharacterSpecFromDescription(description, options={}) {
@@ -70,6 +72,11 @@ export function renderGenericCharacterFrame(o={}) {
  const gazeX = Number.isFinite(o.gazeX) ? clamp(o.gazeX,-10,10) : 0;
  const positionY = Number.isFinite(o.positionY) ? clamp(o.positionY, 420, 760) : 570;
  const actorScale = Number.isFinite(o.actorScale) ? clamp(o.actorScale, 0.35, 1.25) : 1;
+ if(s.parts){
+  const vector=renderVectorCharacterFrame({spec:{name:s.name,parts:s.parts},width:w,height:h,timeSeconds:clamp(Number.isFinite(o.timeSeconds)?o.timeSeconds:0,0,3600),action,expression,background:null,includeBackground:false,positionX,positionY:positionY+q.bob,scale:actorScale*q.squash});
+  const inner=vector.replace(/^<svg[^>]*>/,"").replace(/<\\/svg>\\s*$/,"");
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 1920 1080">'+background+'<g filter="url(#character-shadow)">'+inner+'</g><text x="960" y="90" text-anchor="middle" font-family="sans-serif" font-size="38" font-weight="700" fill="#fff">'+esc(o.title||s.name)+'</text></svg>';
+ }
  const hair=a.hairStyle==="none"?"":a.hairStyle==="long"?'<path d="M-100 -165 Q-145 -80 -125 95 L-75 120 L-78 -65 M100 -165 Q145 -80 125 95 L75 120 L78 -65"':a.hairStyle==="spiky"?'<path d="M-105 -120 L-125 -205 L-58 -165 L-22 -225 L12 -165 L80 -208 L72 -135 Q0 -180 -105 -120Z"':'<path d="M-105 -125 Q-110 -215 0 -215 Q110 -215 105 -125 Q45 -175 0 -165 Q-50 -175 -105 -125Z">';
  const ears=a.hasEars?'<path d="M-82 -155 Q-145 -245 -158 -150 Q-150 -95 -90 -95Z M82 -155 Q145 -245 158 -150 Q150 -95 90 -95Z" fill="'+c.body+'" stroke="'+c.outline+'" stroke-width="9"/>':"";
  const tail=a.hasTail?'<path d="M130 125 Q245 65 205 -15 Q180 -55 155 -10 Q190 35 125 65" transform="rotate('+q.tail+' 140 70)" fill="none" stroke="'+c.body+'" stroke-width="38" stroke-linecap="round"/>':"";
