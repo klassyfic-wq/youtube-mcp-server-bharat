@@ -143,7 +143,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       let speechText=text;
       if(!speechText&&characterId){
         if(!track.sceneSpec||!Array.isArray((track.sceneSpec as Record<string,unknown>).characters))throw new Error("Speaker-specific TTS requires a multi-character scene.");
-        const actor=((track.sceneSpec as {characters:Array<Record<string,unknown>>}).characters).find(item=>item.id===characterId);
+        const actor=((track.sceneSpec as {characters:Array<Record<string,unknown>>}).characters).find(item=>item.id===characterId||item.character&&typeof item.character==="object"&&(item.character as Record<string,unknown>).id===characterId);
         if(!actor)throw new Error("The selected character is not in this scene cast.");
         if(typeof actor.dialogue==="string")speechText=actor.dialogue;
         if(!speechText?.trim())throw new Error("The selected character has no dialogue in this scene. Supply explicit text or choose a speaking character.");
@@ -194,7 +194,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const rawManifest=await env.OAUTH_KV.get(manifestKey(userId,jobId));if(!rawManifest)throw new Error("Video manifest not found.");
       const manifest=JSON.parse(rawManifest) as Manifest;const subtitlesFollowNarration=manifest.subtitles.content===buildNarrationSrt(manifest.voiceoverTracks);const track=manifest.voiceoverTracks.find(item=>item.sceneNumber===sceneNumber);if(!track)throw new Error("Scene not found.");
       const cast=track.sceneSpec&&Array.isArray((track.sceneSpec as Record<string,unknown>).characters)?(track.sceneSpec as {characters:Array<Record<string,unknown>>}).characters:[];
-      const actor=cast.find(item=>item.id===characterId);if(!actor)throw new Error("The selected character is not in this scene cast.");
+      const actor=cast.find(item=>item.id===characterId||item.character&&typeof item.character==="object"&&(item.character as Record<string,unknown>).id===characterId);if(!actor)throw new Error("The selected character is not in this scene cast.");
       const dialogueTracks=Array.isArray(track.dialogueAudioTracks)?track.dialogueAudioTracks as Array<Record<string,unknown>>:[];
       if(!dialogueTracks.some(item=>item.characterId===characterId))throw new Error("No saved speaker audio exists for this character.");
       await env.OAUTH_KV.delete(speakerAudioKey(userId,jobId,sceneNumber,characterId));
@@ -225,7 +225,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       if(!dialogueTracks.length||dialogueTracks.length>4)throw new Error("Generate 1 to 4 character-specific voice tracks before mixing.");
       const cast=track.sceneSpec&&Array.isArray((track.sceneSpec as Record<string,unknown>).characters)?(track.sceneSpec as {characters:Array<Record<string,unknown>>}).characters:[];
       if(!cast.length)throw new Error("Dialogue mixing requires a saved multi-character scene cast.");
-      const castIds=new Set(cast.map(actor=>String(actor.id??"")));
+      const castIds=new Set(cast.flatMap(actor=>[String(actor.id??""),actor.character&&typeof actor.character==="object"?String((actor.character as Record<string,unknown>).id??""):""]).filter(Boolean));
       const speakerIds=new Set(dialogueTracks.map(item=>String(item.characterId??"")));
       if([...speakerIds].some(id=>!castIds.has(id)))throw new Error("A saved speaker audio track does not belong to this scene cast.");
       const inputs=[];for(const item of dialogueTracks){const characterId=String(item.characterId||"");const encoded=await env.OAUTH_KV.get(speakerAudioKey(userId,jobId,sceneNumber,characterId));if(!encoded)throw new Error("Speaker audio is missing for "+characterId+".");inputs.push({characterId,audioBase64:encoded,mimeType:String(item.audioMimeType||"audio/mpeg"),startSeconds:Number(item.startSeconds)||0});}
@@ -441,7 +441,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const rawManifest=await env.OAUTH_KV.get(manifestKey(userId,jobId));if(!rawManifest)throw new Error("Video manifest not found.");
       const manifest=JSON.parse(rawManifest) as Manifest;const subtitlesFollowNarration=manifest.subtitles.content===buildNarrationSrt(manifest.voiceoverTracks);const track=manifest.voiceoverTracks.find(t=>t.sceneNumber===sceneNumber);if(!track)throw new Error("Scene not found in video manifest.");
       const pendingMix=manifest.voiceoverTracks.find(item=>item.audioArtifactRef==="pending-dialogue-mix");if(pendingMix)throw new Error("Scene "+pendingMix.sceneNumber+" has speaker audio that has not been mixed. Call mix_video_scene_dialogue for every changed multi-speaker scene before revising.");
-      for(const item of manifest.voiceoverTracks){const speakers=Array.isArray(item.dialogueAudioTracks)?item.dialogueAudioTracks as Array<Record<string,unknown>>:[];const cast=item.sceneSpec&&Array.isArray((item.sceneSpec as Record<string,unknown>).characters)?(item.sceneSpec as {characters:Array<Record<string,unknown>>}).characters:[];const unaligned=speakers.find(speaker=>!cast.some(actor=>actor.id===speaker.characterId&&Array.isArray(actor.mouthCues)&&actor.mouthCues.length>0));if(unaligned)throw new Error("Scene "+item.sceneNumber+" speaker "+String(unaligned.characterId)+" has no lip-sync cues. Call align_video_scene_lipsync for every speaker before revising.");}
+      for(const item of manifest.voiceoverTracks){const speakers=Array.isArray(item.dialogueAudioTracks)?item.dialogueAudioTracks as Array<Record<string,unknown>>:[];const cast=item.sceneSpec&&Array.isArray((item.sceneSpec as Record<string,unknown>).characters)?(item.sceneSpec as {characters:Array<Record<string,unknown>>}).characters:[];const unaligned=speakers.find(speaker=>!cast.some(actor=>(actor.id===speaker.characterId||actor.character&&typeof actor.character==="object"&&(actor.character as Record<string,unknown>).id===speaker.characterId)&&Array.isArray(actor.mouthCues)&&actor.mouthCues.length>0));if(unaligned)throw new Error("Scene "+item.sceneNumber+" speaker "+String(unaligned.characterId)+" has no lip-sync cues. Call align_video_scene_lipsync for every speaker before revising.");}
       if(patch.narrationText&&patch.narrationText!==track.narrationText&&track.audioArtifactRef)throw new Error("Narration changed but the scene still has an older voice track. Call synthesize_video_scene_voice with the revised text first, then call revise_video_scene again.");
       if(patch.sceneSpec){
         const oldCast=Array.isArray((track.sceneSpec as Record<string,unknown>)?.characters)?(track.sceneSpec as {characters:Array<Record<string,unknown>>}).characters:[];
