@@ -24,7 +24,8 @@ export function validateMultiCharacterScene(input) {
   });
   const interactions=Array.isArray(input.interactions)?input.interactions.slice(0,12).map(item=>({actorId:String(item.actorId||""),targetId:String(item.targetId||""),type:["approach","wave_to","point_to","react_to","handoff"].includes(item.type)?item.type:"react_to",startSeconds:Number.isFinite(item.startSeconds)?clamp(item.startSeconds,0,30):0,endSeconds:Number.isFinite(item.endSeconds)?clamp(item.endSeconds,0,30):30})):[];
   for(const interaction of interactions){if(!ids.has(interaction.actorId)||!ids.has(interaction.targetId)||interaction.actorId===interaction.targetId||interaction.endSeconds<=interaction.startSeconds)throw new Error("Character interaction references must identify two different cast members and a valid time range.");}
-  return {characters,interactions,backgroundSpec:input.backgroundSpec||{},title:typeof input.title==="string"?input.title.slice(0,160):""};
+  const camera=input.cameraSpec&&typeof input.cameraSpec==="object"?{zoom:clamp(Number.isFinite(input.cameraSpec.zoom)?input.cameraSpec.zoom:1,1,1.5),offsetX:clamp(Number.isFinite(input.cameraSpec.offsetX)?input.cameraSpec.offsetX:0,-300,300),offsetY:clamp(Number.isFinite(input.cameraSpec.offsetY)?input.cameraSpec.offsetY:0,-150,150)}:{zoom:1,offsetX:0,offsetY:0};
+  return {characters,interactions,camera,backgroundSpec:input.backgroundSpec||{},title:typeof input.title==="string"?input.title.slice(0,160):""};
 }
 
 export function buildMultiCharacterFrames({scene,durationSeconds,fps=24,width=1920,height=1080}={}) {
@@ -57,6 +58,7 @@ export function buildMultiCharacterFrames({scene,durationSeconds,fps=24,width=19
       return inner;
     });
     const heading=spec.title?'<text x="960" y="78" text-anchor="middle" font-family="sans-serif" font-size="36" font-weight="700" fill="#fff">'+spec.title.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]))+'</text>':"";
-    return '<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 1920 1080">'+layers.join("")+heading+'</svg>';
+    const viewWidth=1920/spec.camera.zoom,viewHeight=1080/spec.camera.zoom,viewX=(1920-viewWidth)/2+spec.camera.offsetX,viewY=(1080-viewHeight)/2+spec.camera.offsetY;
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="'+viewX+' '+viewY+' '+viewWidth+' '+viewHeight+'">'+layers.join("")+heading+'</svg>';
   });
 }
