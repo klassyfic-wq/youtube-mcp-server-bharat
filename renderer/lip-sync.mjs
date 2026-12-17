@@ -4,12 +4,14 @@ import path from "node:path";
 import { tmpdir } from "node:os";
 
 function run(command,args,timeoutMs=120000){return new Promise((resolve,reject)=>{const child=spawn(command,args,{stdio:["ignore","ignore","pipe"]});let stderr="";const timer=setTimeout(()=>{child.kill("SIGKILL");reject(new Error("Lip-sync process timed out."));},timeoutMs);child.stderr.on("data",c=>stderr=(stderr+c.toString()).slice(-4000));child.on("error",e=>{clearTimeout(timer);reject(new Error("Rhubarb lip-sync binary is unavailable: "+e.message));});child.on("close",code=>{clearTimeout(timer);code===0?resolve():reject(new Error("Rhubarb exited "+code+": "+stderr));});});}
-export async function createLipSyncCues({audioPath,dialogue="",rhubarbBin=process.env.RHUBARB_BIN||"rhubarb",outputDir=tmpdir()}={}){
+export async function createLipSyncCues({audioPath,dialogue="",rhubarbBin=process.env.RHUBARB_BIN||"rhubarb",ffmpegBin=process.env.FFMPEG_BIN||"ffmpeg",outputDir=tmpdir()}={}){
  if(typeof audioPath!=="string"||!path.isAbsolute(audioPath))throw new Error("Lip-sync requires an absolute local audio path.");
  const dir=await mkdtemp(path.join(outputDir,"klassyfic-lipsync-"));
  try{
-  const output=path.join(dir,"mouth-cues.json"),args=["-f","json","-o",output,audioPath];
-  if(typeof dialogue==="string"&&dialogue.trim())args.push("-d",dialogue.slice(0,10000));
+  const wav=path.join(dir,"dialogue.wav");
+  await run(ffmpegBin,["-y","-i",audioPath,"-ac","1","-ar","16000",wav]);
+  const output=path.join(dir,"mouth-cues.json"),args=["-f","json","-o",output,wav];
+  if(typeof dialogue==="string"&&dialogue.trim())args.push("--dialogFile",dialogue.slice(0,10000));
   await run(rhubarbBin,args);
   const parsed=JSON.parse(await readFile(output,"utf8"));
   const cues=(Array.isArray(parsed.mouthCues)?parsed.mouthCues:[]).map(c=>({start:Number(c.start),end:Number(c.end),shape:String(c.value||"X")})).filter(c=>Number.isFinite(c.start)&&Number.isFinite(c.end)&&c.start>=0&&c.end>c.start&&/^[A-HX]$/.test(c.shape));
