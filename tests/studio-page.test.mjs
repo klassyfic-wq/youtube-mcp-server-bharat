@@ -26,7 +26,13 @@ test("Studio page serves a no-store HTML brief preview on GET", async () => {
   assert.match(html, /token_endpoint_auth_method/);
   assert.match(html, /2D Illustrated/);
   assert.match(html, /configured AI endpoint/);
-  assert.match(html, /Local instrumental audio · no TTS/);
+  assert.match(html, /Local instrumental only/);
+  assert.match(html, /Self-hosted voice \+ lip-sync/);
+  assert.match(html, /addSelfHostedVoice/);
+  assert.match(html, /synthesize_video_scene_voice/);
+  assert.match(html, /mix_video_scene_dialogue/);
+  assert.match(html, /align_video_scene_lipsync/);
+  assert.match(html, /revise_video_scene/);
   assert.match(html, /Generate private animated video/);
   assert.doesNotMatch(html, /I approve the configured AI script, image, voice and AI-motion provider charges/);
   assert.match(html, /Refresh render status/);
