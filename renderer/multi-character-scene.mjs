@@ -1,6 +1,6 @@
 import { renderGenericCharacterFrame, validateCharacterSpec } from "./generic-character.mjs";
 
-const ACTIONS = new Set(["idle","wave","talk","walk","run","jump","dance","point"]);
+const ACTIONS = new Set(["idle","wave","talk","walk","run","jump","dance","point","turn","sit"]);
 const EXPRESSIONS = new Set(["happy","sad","surprised","angry","thinking","neutral"]);
 const clamp = (n,a,b)=>Math.min(b,Math.max(a,n));
 
