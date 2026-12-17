@@ -183,6 +183,32 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
     }catch(e){return failure(e);}
   });
 
+  server.registerTool("remove_video_scene_speaker_voice",{
+    description:"Remove one character's saved dialogue audio and lip-sync cues from a private scene before revising its cast or dialogue.",
+    inputSchema:{jobId:z.string().uuid(),sceneNumber:z.number().int().positive(),characterId:z.string().regex(/^[a-z0-9_-]{1,64}$/i)},
+  },async({jobId,sceneNumber,characterId})=>{
+    try{
+      const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");
+      const rawJob=await env.OAUTH_KV.get(jobKey(userId,jobId));if(!rawJob)throw new Error("Video job not found or expired.");
+      const job=JSON.parse(rawJob) as Job;if(job.userId!==userId)throw new Error("Video job does not belong to this account.");
+      const rawManifest=await env.OAUTH_KV.get(manifestKey(userId,jobId));if(!rawManifest)throw new Error("Video manifest not found.");
+      const manifest=JSON.parse(rawManifest) as Manifest;const track=manifest.voiceoverTracks.find(item=>item.sceneNumber===sceneNumber);if(!track)throw new Error("Scene not found.");
+      const cast=track.sceneSpec&&Array.isArray((track.sceneSpec as Record<string,unknown>).characters)?(track.sceneSpec as {characters:Array<Record<string,unknown>>}).characters:[];
+      const actor=cast.find(item=>item.id===characterId);if(!actor)throw new Error("The selected character is not in this scene cast.");
+      const dialogueTracks=Array.isArray(track.dialogueAudioTracks)?track.dialogueAudioTracks as Array<Record<string,unknown>>:[];
+      if(!dialogueTracks.some(item=>item.characterId===characterId))throw new Error("No saved speaker audio exists for this character.");
+      await env.OAUTH_KV.delete(speakerAudioKey(userId,jobId,sceneNumber,characterId));
+      track.dialogueAudioTracks=dialogueTracks.filter(item=>item.characterId!==characterId);
+      actor.dialogue="";actor.mouthCues=[];
+      if(track.dialogueAudioTracks.length){track.audioArtifactRef="pending-dialogue-mix";delete track.audioMimeType;}
+      else{
+        await env.OAUTH_KV.delete(audioKey(userId,jobId,sceneNumber));
+        delete track.audioArtifactRef;delete track.audioMimeType;
+      }
+      await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(manifest),{expirationTtl:30*24*60*60});
+      return response({jobId,sceneNumber,characterId,remainingSpeakers:track.dialogueAudioTracks.length,status:"removed",nextAction:track.dialogueAudioTracks.length?"Call mix_video_scene_dialogue for the remaining speakers, then align their lip sync and revise the scene.":"Call revise_video_scene to render the scene without the removed speaker audio."});
+    }catch(e){return failure(e);}
+  });
   server.registerTool("mix_video_scene_dialogue",{
     description:"Mix the saved per-character local TTS tracks for a multi-character scene into one synchronized private scene audio artifact. Call after synthesize_video_scene_voice with characterId for each speaker.",
     inputSchema:{jobId:z.string().uuid(),sceneNumber:z.number().int().positive()},
