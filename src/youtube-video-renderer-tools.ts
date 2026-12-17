@@ -142,8 +142,8 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
   });
   server.registerTool("render_video_preview",{
     description:"Render a private FFmpeg video preview from stored scene assets or a reusable generic character specification. Generic character mode uses procedural vector animation and local music when no scene audio exists; it never calls paid image, motion, or TTS providers. Creates a preview only; it does not upload or publish to YouTube.",
-    inputSchema:{jobId:z.string().uuid(),sceneNumber:z.number().int().positive().optional(),renderMode:z.enum(["generic_character"]).optional().describe("Use the reusable data-driven procedural character renderer."),characterSpec:z.record(z.string(),z.unknown()).optional(),characterAction:z.enum(["idle","wave","talk","walk","run","jump","dance","point"]).optional(),characterExpression:z.enum(["happy","sad","surprised","angry","thinking","neutral"]).optional(),backgroundSpec:z.object({environment:z.enum(["meadow","forest","city","space","beach","room","mountain"]).optional(),skyColor:z.string().optional(),groundColor:z.string().optional(),accentColor:z.string().optional()}).optional(),programmaticAudioMode:z.enum(["narration_with_music","music_only"]).optional().describe("Provider-free modes only. narration_with_music mixes an existing scene voiceover with quiet locally generated music; music_only uses local instrumental audio only.")},
-  },async({jobId,sceneNumber,renderMode,characterSpec,characterAction,characterExpression,backgroundSpec,programmaticAudioMode})=>{
+    inputSchema:{jobId:z.string().uuid(),sceneNumber:z.number().int().positive().optional(),renderMode:z.enum(["generic_character","multi_character"]).optional().describe("Use the provider-free procedural character renderer; multi_character accepts a sceneSpec with 2 to 4 cast members."),characterSpec:z.record(z.string(),z.unknown()).optional(),sceneSpec:z.record(z.string(),z.unknown()).optional(),characterAction:z.enum(["idle","wave","talk","walk","run","jump","dance","point"]).optional(),characterExpression:z.enum(["happy","sad","surprised","angry","thinking","neutral"]).optional(),backgroundSpec:z.object({environment:z.enum(["meadow","forest","city","space","beach","room","mountain"]).optional(),skyColor:z.string().optional(),groundColor:z.string().optional(),accentColor:z.string().optional()}).optional(),programmaticAudioMode:z.enum(["narration_with_music","music_only"]).optional().describe("Provider-free modes only. narration_with_music mixes an existing scene voiceover with quiet locally generated music; music_only uses local instrumental audio only.")},
+  },async({jobId,sceneNumber,renderMode,characterSpec,sceneSpec,characterAction,characterExpression,backgroundSpec,programmaticAudioMode})=>{
     try{
       const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");
       const rawJob=await env.OAUTH_KV.get(jobKey(userId,jobId));if(!rawJob)throw new Error("Video job not found or expired.");
@@ -155,14 +155,17 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const selectedTracks = sceneNumber === undefined ? manifest.voiceoverTracks : manifest.voiceoverTracks.filter((track) => track.sceneNumber === sceneNumber);
       if (!selectedTracks.length) throw new Error(sceneNumber === undefined ? "Media manifest contains no scenes." : `Scene ${sceneNumber} does not exist in the media manifest.`);
       const genericCharacterMode = renderMode === "generic_character" || manifest.renderMode === "generic_character";
-      const programmaticMode = !genericCharacterMode && manifest.renderMode === "programmatic";
+      const multiCharacterMode = renderMode === "multi_character" || manifest.renderMode === "multi_character";
+      const providerFreeCharacterMode = genericCharacterMode || multiCharacterMode;
+      const programmaticMode = !providerFreeCharacterMode && manifest.renderMode === "programmatic";
       for(const sourceTrack of selectedTracks){
         const track = sceneNumber === undefined ? sourceTrack : { ...sourceTrack, startSeconds: 0 };
-        if (programmaticMode || genericCharacterMode) {
+        if (programmaticMode || providerFreeCharacterMode) {
           if (typeof track.narrationText !== "string") throw new Error(`Scene ${track.sceneNumber} is missing narration text for the provider-free renderer.`);
           if (programmaticMode && typeof track.visualTheme !== "string") throw new Error(`Scene ${track.sceneNumber} is missing its programmatic visual theme.`);
-          const genericFields = genericCharacterMode ? { characterSpec: characterSpec ?? track.characterSpec, characterAction: characterAction ?? track.characterAction ?? "idle", characterExpression: characterExpression ?? track.characterExpression ?? "happy", backgroundSpec: backgroundSpec ?? track.backgroundSpec } : {};
+          const genericFields = genericCharacterMode ? { characterSpec: characterSpec ?? track.characterSpec, characterAction: characterAction ?? track.characterAction ?? "idle", characterExpression: characterExpression ?? track.characterExpression ?? "happy", backgroundSpec: backgroundSpec ?? track.backgroundSpec } : multiCharacterMode ? { sceneSpec: sceneSpec ?? track.sceneSpec } : {};
           if (genericCharacterMode && (!genericFields.characterSpec || typeof genericFields.characterSpec !== "object" || Array.isArray(genericFields.characterSpec))) throw new Error(`Scene ${track.sceneNumber} requires a generic character specification.`);
+          if (multiCharacterMode && (!genericFields.sceneSpec || typeof genericFields.sceneSpec !== "object" || Array.isArray(genericFields.sceneSpec))) throw new Error(`Scene ${track.sceneNumber} requires a multi-character sceneSpec with 2 to 4 characters.`);
           if (track.audioArtifactRef) {
             const akey = audioKey(userId, jobId, track.sceneNumber);
             if (!await env.OAUTH_KV.get(akey)) throw new Error(`Scene ${track.sceneNumber} narration audio artifact is missing.`);
@@ -194,7 +197,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const renderManifest={
         ...manifest,
         voiceoverTracks:tracks,
-        ...(genericCharacterMode ? { renderMode: "generic_character", enableAiMotion: false, requireAiMotionForAllScenes: false, ...(programmaticAudioMode ? { programmaticAudioMode } : {}) } : programmaticMode ? { renderMode: "programmatic", enableAiMotion: false, requireAiMotionForAllScenes: false, ...(programmaticAudioMode ? { programmaticAudioMode } : {}) } : {
+        ...(genericCharacterMode ? { renderMode: "generic_character", enableAiMotion: false, requireAiMotionForAllScenes: false, ...(programmaticAudioMode ? { programmaticAudioMode } : {}) } : multiCharacterMode ? { renderMode: "multi_character", enableAiMotion: false, requireAiMotionForAllScenes: false, ...(programmaticAudioMode ? { programmaticAudioMode } : {}) } : programmaticMode ? { renderMode: "programmatic", enableAiMotion: false, requireAiMotionForAllScenes: false, ...(programmaticAudioMode ? { programmaticAudioMode } : {}) } : {
           enableAiMotion: !tracks.some(track => typeof track.googleFlowAssetPath === "string"),
           requireAiMotionForAllScenes: !tracks.some(track => typeof track.googleFlowAssetPath === "string"),
         }),
