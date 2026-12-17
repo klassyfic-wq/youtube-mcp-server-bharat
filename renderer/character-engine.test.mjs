@@ -23,3 +23,21 @@ test("rejects unknown parents and unsupported motion channels",()=>{
  assert.throws(()=>validateCharacterSpec({name:"x",parts:[{id:"p",shape:"circle",r:4,parent:"missing"}]}),/Unknown parent/);
  assert.throws(()=>validateCharacterSpec({name:"x",parts:[{id:"p",shape:"circle",r:4,motion:"teleport"}]}),/Unsupported motion/);
 });
+
+test("supports stage transforms and viseme-specific mouth layers",()=>{
+ const layered={name:"Layered actor",parts:[
+  {id:"head",shape:"ellipse",cx:960,cy:470,rx:150,ry:170,fill:"#e2aa77",z:1},
+  {id:"mouth-a",shape:"ellipse",cx:960,cy:560,rx:24,ry:16,fill:"#5b2424",z:3,viseme:"A"},
+  {id:"mouth-x",shape:"ellipse",cx:960,cy:560,rx:18,ry:3,fill:"#5b2424",z:3,viseme:"X"}
+ ]};
+ const svg=renderCharacterFrame({spec:layered,positionX:620,positionY:570,scale:.7,mouthShape:"A",includeBackground:false,background:null});
+ assert.match(svg,/translate\(620\.000 570\.000\) scale\(0\.700\)/);
+ assert.match(svg,/part-mouth-a/);
+ assert.match(svg,/part-mouth-x/);
+});
+test("rejects cyclic parent rigs",()=>{
+ assert.throws(()=>validateCharacterSpec({name:"cycle",parts:[
+  {id:"a",shape:"circle",cx:0,cy:0,r:5,parent:"b"},
+  {id:"b",shape:"circle",cx:0,cy:0,r:5,parent:"a"}
+ ]}),/cycle/);
+});
