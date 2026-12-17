@@ -212,7 +212,7 @@ createJobButton.addEventListener('click',async()=>{
   }else{
    jobStatus.textContent='Animation job queued · '+created.jobId+'\nStage: '+created.stage+' · Status: '+created.status+'\nAI-planned scenes · reusable character rig · local frame-by-frame animation · Private preview only.';
   }
- }catch(error){jobStatus.textContent=(error instanceof Error?error.message:'Could not start animation workflow.')+(activeJobId?'\\nCurrent private job ID: '+activeJobId+'. You can continue voice/lip-sync steps from Claude without creating another job.':'');}
+ }catch(error){jobStatus.textContent=(error instanceof Error?error.message:'Could not start animation workflow.')+(activeJobId?'\nCurrent private job ID: '+activeJobId+'. You can continue voice/lip-sync steps from Claude without creating another job.':'');}
  finally{createJobButton.disabled=false;}
 });
 refreshJobButton.addEventListener('click',async()=>{
