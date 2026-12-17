@@ -22,6 +22,7 @@ COPY multi-character-scene.mjs ./multi-character-scene.mjs
 COPY character-library.mjs ./character-library.mjs
 COPY local-tts.mjs ./local-tts.mjs
 COPY lip-sync.mjs ./lip-sync.mjs
+COPY audio-mix.mjs ./audio-mix.mjs
 COPY frame-render-utils.mjs ./frame-render-utils.mjs
 COPY shorts-preview.mjs ./shorts-preview.mjs
 COPY render-job-manifest.mjs ./render-job-manifest.mjs
