@@ -244,6 +244,7 @@ form.addEventListener('submit',event=>{
   Duration:document.getElementById('duration').value,
   Format:document.getElementById('ratio').value,
   Audio:document.getElementById('voice').value,
+  VoiceStyle:document.getElementById('voice-style').value,
   CreativeInstructions:document.getElementById('creative-instructions').value.trim()||'Not specified',
   ReferenceImage:document.getElementById('reference-image').files?.[0]?.name||'Not provided',
   Character:document.getElementById('character').value.trim()||'Not specified'
