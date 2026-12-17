@@ -56,7 +56,7 @@ function motionFor(channel, t, action) {
   return 0;
 }
 
-function renderPart(part, t, action, expression) {
+function renderPart(part, t, action, expression, mouthShape) {
   const x = finite(part.x, finite(part.cx));
   const y = finite(part.y, finite(part.cy));
   const dx = part.motion === "walk" ? motionFor("walk",t,action) : 0;
@@ -70,12 +70,12 @@ function renderPart(part, t, action, expression) {
   if (part.shape === "circle") shape = `<circle cx="${number(x)}" cy="${number(y)}" r="${number(part.r)}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
   if (part.shape === "rect") shape = `<rect x="${number(x)}" y="${number(y)}" width="${number(part.width)}" height="${number(part.height)}" rx="${number(finite(part.rx,0))}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
   if (part.shape === "path") shape = `<path d="${escapeXml(part.d)}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`;
-  const visible = !Array.isArray(part.expressions) || part.expressions.includes(expression);
+  const visible = (!Array.isArray(part.expressions) || part.expressions.includes(expression)) && (!part.viseme || part.viseme===mouthShape);
   const opacity = visible ? (part.motion === "blink" ? Math.max(0.05,1-motionFor("blink",t,action)) : 1) : 0;
   return `<g id="part-${part.id}" transform="${transform}" opacity="${number(opacity)}">${shape}</g>`;
 }
 
-export function renderCharacterFrame({spec,width=1920,height=1080,timeSeconds=0,action="idle",expression="neutral",background="#dcecf5",includeBackground=true,positionX=960,positionY=570,scale=1}={}) {
+export function renderCharacterFrame({spec,width=1920,height=1080,timeSeconds=0,action="idle",expression="neutral",background="#dcecf5",includeBackground=true,positionX=960,positionY=570,scale=1,mouthShape}={}) {
   validateCharacterSpec(spec);
   if (!Number.isInteger(width)||!Number.isInteger(height)||width<320||height<180||width>3840||height>2160) throw new Error("Character frame dimensions are invalid.");
   if (!Number.isFinite(timeSeconds)||timeSeconds<0||timeSeconds>3600) throw new Error("Character frame time is invalid.");
