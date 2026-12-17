@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
 
@@ -11,7 +11,7 @@ export async function createLipSyncCues({audioPath,dialogue="",rhubarbBin=proces
   const wav=path.join(dir,"dialogue.wav");
   await run(ffmpegBin,["-y","-i",audioPath,"-ac","1","-ar","16000",wav]);
   const output=path.join(dir,"mouth-cues.json"),args=["-f","json","-o",output,wav];
-  if(typeof dialogue==="string"&&dialogue.trim())args.push("--dialogFile",dialogue.slice(0,10000));
+  if(typeof dialogue==="string"&&dialogue.trim()){const dialogFile=path.join(dir,"dialogue.txt");await writeFile(dialogFile,dialogue.slice(0,10000),"utf8");args.push("--dialogFile",dialogFile);}
   await run(rhubarbBin,args);
   const parsed=JSON.parse(await readFile(output,"utf8"));
   const cues=(Array.isArray(parsed.mouthCues)?parsed.mouthCues:[]).map(c=>({start:Number(c.start),end:Number(c.end),shape:String(c.value||"X")})).filter(c=>Number.isFinite(c.start)&&Number.isFinite(c.end)&&c.start>=0&&c.end>c.start&&/^[A-HX]$/.test(c.shape));
