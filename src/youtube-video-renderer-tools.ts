@@ -9,11 +9,12 @@ type RendererEnv = Env & {
   TTS_API_URL?: string;
   TTS_API_KEY?: string;
 };
-type Job = { jobId: string; userId: string; stage: string; artifacts: Record<string,string>; updatedAt: string };
+type Job = { jobId: string; userId: string; stage: string; artifacts: Record<string,string>; updatedAt: string; revision?: number };
 type Track = { sceneNumber: number; startSeconds: number; durationSeconds: number; audioArtifactRef?: string; imageArtifactRef?: string; googleFlowAssetPath?: string; [key: string]: unknown };
 type Manifest = { jobId: string; aspectRatio: string; voiceoverTracks: Track[]; subtitles: { format: string; content: string }; [key: string]: unknown };
 const jobKey = (u:string,j:string)=>`youtube:video-job:${u}:${j}`;
 const manifestKey = (u:string,j:string)=>`youtube:video-media-manifest:${u}:${j}`;
+const revisionKey = (u:string,j:string,r:number)=>`youtube:video-revision:${u}:${j}:${r}`;
 const audioKey = (u:string,j:string,n:number)=>`youtube:video-audio:${u}:${j}:${n}`;
 const imageKey = (u:string,j:string,n:number)=>`youtube:video-image:${u}:${j}:${n}`;
 const previewGrantKey = (t:string)=>`youtube:video-preview-grant:${t}`;
@@ -310,6 +311,43 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
     }catch(e){return failure(e);}
   });
 
+
+  server.registerTool("revise_video_scene",{
+    description:"Apply a targeted scene revision to an existing private video project, persist an immutable manifest revision, and queue a private FFmpeg re-render. Supports narration, captions, actions, expressions, character specs, multi-character scene specs and backgrounds. Never publishes.",
+    inputSchema:{
+      jobId:z.string().uuid(),sceneNumber:z.number().int().positive(),
+      patch:z.object({
+        narrationText:z.string().trim().min(1).max(1000).optional(),
+        onScreenText:z.string().max(200).optional(),
+        durationSeconds:z.number().int().min(3).max(30).optional(),
+        characterAction:z.enum(["idle","wave","talk","walk","run","jump","dance","point"]).optional(),
+        characterExpression:z.enum(["happy","sad","surprised","angry","thinking","neutral"]).optional(),
+        characterSpec:z.record(z.string(),z.unknown()).optional(),
+        sceneSpec:z.record(z.string(),z.unknown()).optional(),
+        backgroundSpec:z.record(z.string(),z.unknown()).optional(),
+      }).refine(value=>Object.keys(value).length>0,"At least one scene change is required."),
+    },
+  },async({jobId,sceneNumber,patch})=>{
+    try{
+      const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");
+      const rawJob=await env.OAUTH_KV.get(jobKey(userId,jobId));if(!rawJob)throw new Error("Video job not found or expired.");
+      const job=JSON.parse(rawJob) as Job;if(job.userId!==userId||job.stage!=="review")throw new Error("A completed private preview for this account is required before revising.");
+      const rawManifest=await env.OAUTH_KV.get(manifestKey(userId,jobId));if(!rawManifest)throw new Error("Video manifest not found.");
+      const manifest=JSON.parse(rawManifest) as Manifest;const track=manifest.voiceoverTracks.find(t=>t.sceneNumber===sceneNumber);if(!track)throw new Error("Scene not found in video manifest.");
+      Object.assign(track,patch);
+      let cursor=0;for(const item of [...manifest.voiceoverTracks].sort((a,b)=>a.sceneNumber-b.sceneNumber)){item.startSeconds=cursor;cursor+=item.durationSeconds;}
+      const endpoint=rendererBase(env);
+      const upstream=await fetch(new URL(`/preview/${jobId}`,endpoint),{method:"POST",headers:{Authorization:`Bearer ${rendererApiKey(env)}`,"Content-Type":"application/json"},body:JSON.stringify({manifest,edits:{}}),signal:AbortSignal.timeout(30000)});
+      if(upstream.status!==202)throw await rendererFailure(upstream,"Scene revision renderer returned");
+      const queued=await upstream.json() as Record<string,unknown>;
+      const revision=(job.revision??1)+1;
+      await env.OAUTH_KV.put(revisionKey(userId,jobId,revision),JSON.stringify({revision,parentRevision:revision-1,sceneNumber,patch,manifest,createdAt:new Date().toISOString()}),{expirationTtl:30*24*60*60});
+      await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(manifest),{expirationTtl:30*24*60*60});
+      job.stage="render";job.revision=revision;job.updatedAt=new Date().toISOString();
+      await env.OAUTH_KV.put(jobKey(userId,jobId),JSON.stringify(job),{expirationTtl:30*24*60*60});
+      return response({jobId,revision,sceneNumber,status:"rendering",rendererResult:queued,note:"Targeted scene revision queued. Poll get_video_render_status; previous project revision remains recorded. Private preview only."});
+    }catch(e){return failure(e);}
+  });
   server.registerTool("create_video_preview_link",{
     description:"Issue a short-lived private preview URL for the rendered MP4. Treat the URL as a bearer secret.",
     inputSchema:{jobId:z.string().uuid()},
