@@ -55,6 +55,11 @@ function fromBase64(value: string) {
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
   return bytes;
 }
+function cleanHttps(value: string, name: string) {
+  const url = new URL(value);
+  if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) throw new Error(name + " must be a clean HTTPS URL without credentials, query, or fragment.");
+  return url;
+}
 function srtTime(seconds: number) {
   const ms = Math.max(0, Math.round(seconds * 1000));
   const h = Math.floor(ms / 3600000), m = Math.floor(ms % 3600000 / 60000), s = Math.floor(ms % 60000 / 1000), milli = ms % 1000;
