@@ -38,9 +38,9 @@ async function synthesizeIndicParler({text,language,style="default"}){
   child.stdin.end(input);
  });
 }
-export async function synthesizeLocalSpeech({text,voiceModel,language,outputDir=tmpdir(),piperBin=process.env.PIPER_BIN||"piper",ffmpegBin=process.env.FFMPEG_BIN||"ffmpeg"}={}){
+export async function synthesizeLocalSpeech({text,voiceModel,language,style="default",outputDir=tmpdir(),piperBin=process.env.PIPER_BIN||"piper",ffmpegBin=process.env.FFMPEG_BIN||"ffmpeg"}={}){
  if(typeof text!=="string"||!text.trim()||text.length>5000)throw new Error("TTS text must contain 1 to 5000 characters.");
- if(process.env.INDIC_TTS_API_URL){return synthesizeIndicParler({text,language,style:process.env.INDIC_TTS_STYLE||"default"});}
+ if(process.env.INDIC_TTS_API_URL){return synthesizeIndicParler({text,language,style});}
  const model=voiceModel||process.env.PIPER_VOICE_MODEL;
  if(typeof model!=="string"||!path.isAbsolute(model))throw new Error("Local Piper voice model is not configured. Set PIPER_VOICE_MODEL to an absolute path; paid TTS fallback is disabled.");
  const prefixes={Marathi:["mr_IN-"],Hindi:["hi_IN-"],English:["en_US-","en_GB-"]};if(language&&prefixes[language]&&!prefixes[language].some(prefix=>path.basename(model).startsWith(prefix)))throw new Error("Configured Piper model does not match "+language+". Install a licensed "+language+" voice model; paid TTS fallback is disabled.");
