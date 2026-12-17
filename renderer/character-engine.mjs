@@ -31,7 +31,8 @@ export function validateCharacterSpec(spec) {
     for (const key of ["x","y","cx","cy","rx","ry","r","width","height","rotation","pivotX","pivotY","strokeWidth","z"]) {
       if (part[key] !== undefined && (!Number.isFinite(part[key]) || Math.abs(part[key]) > 10000)) throw new Error(`Invalid ${key} for part ${part.id}.`);
     }
-    if (part.parent !== undefined && typeof part.parent !== "string") throw new Error(`Invalid parent for part ${part.id}.`);\n    if (part.gaze !== undefined && typeof part.gaze !== "boolean") throw new Error(`Invalid gaze flag for part ${part.id}.`);
+    if (part.parent !== undefined && typeof part.parent !== "string") throw new Error(`Invalid parent for part ${part.id}.`);
+    if (part.gaze !== undefined && typeof part.gaze !== "boolean") throw new Error(`Invalid gaze flag for part ${part.id}.`);
     if (part.z !== undefined && (!Number.isFinite(part.z)||Math.abs(part.z)>1000)) throw new Error(`Invalid z-order for part ${part.id}.`);
     if (part.expressions !== undefined && (!Array.isArray(part.expressions)||part.expressions.some(value=>!EXPRESSIONS.has(value)))) throw new Error(`Invalid expression visibility for part ${part.id}.`);
     if (part.viseme !== undefined && !["A","B","C","D","E","F","G","H","X"].includes(part.viseme)) throw new Error(`Invalid viseme for part ${part.id}.`);
