@@ -57,11 +57,11 @@ from pathlib import Path
 import sys
 path = Path(sys.argv[1])
 text = path.read_text()
-if "ARG HF_TOKEN\\nRUN HF_TOKEN=\${HF_TOKEN} python -c" not in text:
+if "ARG HF_TOKEN\nRUN HF_TOKEN=${HF_TOKEN} python -c" not in text:
     raise SystemExit("Pinned upstream Dockerfile no longer matches the expected secure-token patch.")
-text = text.replace("ARG HF_TOKEN\\nRUN HF_TOKEN=\${HF_TOKEN} python -c", "RUN --mount=type=secret,id=hf_token,env=HF_TOKEN python -c", 1)
+text = text.replace("ARG HF_TOKEN\nRUN HF_TOKEN=${HF_TOKEN} python -c", "RUN --mount=type=secret,id=hf_token,env=HF_TOKEN python -c", 1)
 if not text.startswith("# syntax=docker/dockerfile:1.7"):
-    text = "# syntax=docker/dockerfile:1.7\\n" + text
+    text = "# syntax=docker/dockerfile:1.7\n" + text
 path.write_text(text)
 PY
 
