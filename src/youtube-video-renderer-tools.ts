@@ -232,7 +232,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const bytes=new Uint8Array(await upstream.arrayBuffer());if(!bytes.length||bytes.length>15*1024*1024)throw new Error("Mixed dialogue audio is empty or exceeds the private artifact limit.");
       let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));
       await env.OAUTH_KV.put(audioKey(userId,jobId,sceneNumber),btoa(binary),{expirationTtl:30*24*60*60});
-      track.audioArtifactRef="local-tts-mix";track.audioMimeType=upstream.headers.get("x-audio-mime-type")||"audio/mpeg";track.narrationText=dialogueTracks.map(item=>String(item.text||"")).join(" ");
+      track.audioArtifactRef="local-tts-mix";track.audioMimeType=upstream.headers.get("x-audio-mime-type")||"audio/mpeg";track.narrationText=[...dialogueTracks].sort((a,b)=>(Number(a.startSeconds)||0)-(Number(b.startSeconds)||0)).map(item=>String(item.text||"")).join(" ");
       if(subtitlesFollowNarration)manifest.subtitles.content=buildNarrationSrt(manifest.voiceoverTracks);
       manifest.programmaticAudioMode="narration_with_music";await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(manifest),{expirationTtl:30*24*60*60});
       return response({jobId,sceneNumber,speakerCount:inputs.length,audioBytes:bytes.length,provider:"ffmpeg-local-mix",status:"saved",nextAction:"Call align_video_scene_lipsync once per character, then revise_video_scene to queue the updated private render."});
