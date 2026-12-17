@@ -7,7 +7,7 @@ function fakeServer() {
   return { handlers, registerTool(name, _config, handler) { handlers.set(name, handler); } };
 }
 const plan = {
-  character: { name: "Mira", archetype: "human", style: "paper cut", palette: { body: "#d9a06c", clothing: "#d85b48" }, appearance: { hairStyle: "long" } },
+  character: { name: "Mira", archetype: "human", style: "paper cut", palette: { body: "#d9a06c", clothing: "#d85b48" }, appearance: { hairStyle: "long" }, parts: Array.from({ length: 12 }, (_, index) => ({ id: "reference-part-" + (index + 1), shape: "circle", cx: 900 + index, cy: 500 + index, r: 20 })) },
   scenes: [
     { sceneNumber: 1, durationSeconds: 10, narration: "The child waves.", onScreenText: "A new day", characterAction: "wave", characterExpression: "happy", cast: [{ characterId: "main", dialogue: "The child waves.", dialogueStartSeconds: 1 }] },
     { sceneNumber: 2, durationSeconds: 10, narration: "The child walks.", onScreenText: "A new journey", characterAction: "walk", characterExpression: "thinking", cast: [{ characterId: "main", dialogue: "The child walks.", dialogueStartSeconds: 1 }] },
