@@ -37,6 +37,14 @@ fi
 
 ensure_secret "$HF_SECRET"
 HF_VERSION="$(printf '%s' "$HF_TOKEN" | gcloud secrets versions add "$HF_SECRET" --data-file=- --project "$GCP_PROJECT_ID" --format='value(name)')"
+TMP_DIR=""
+cleanup() {
+  if [[ -n "${HF_VERSION:-}" ]]; then
+    gcloud secrets versions destroy "$HF_VERSION" --project "$GCP_PROJECT_ID" --quiet >/dev/null 2>&1 || true
+  fi
+  if [[ -n "${TMP_DIR:-}" ]]; then rm -rf "$TMP_DIR"; fi
+}
+trap cleanup EXIT
 
 ensure_secret "$API_SECRET"
 if ! gcloud secrets versions list "$API_SECRET" --project "$GCP_PROJECT_ID" --limit=1 --format='value(name)' | grep -q .; then
@@ -51,7 +59,6 @@ done
 gcloud secrets add-iam-policy-binding "$API_SECRET" --member="serviceAccount:$RENDERER_SA" --role="roles/secretmanager.secretAccessor" --project "$GCP_PROJECT_ID" >/dev/null
 
 TMP_DIR="$(mktemp -d)"
-trap 'rm -rf "$TMP_DIR"' EXIT
 git clone --quiet https://github.com/vexyl-ai/vexyl-tts.git "$TMP_DIR/vexyl-tts"
 git -C "$TMP_DIR/vexyl-tts" checkout --quiet "$TTS_SOURCE_COMMIT"
 
@@ -99,6 +106,7 @@ gcloud builds submit "$TMP_DIR/vexyl-tts" \
 
 # The model is baked into the image; destroy only the temporary version added by this run.
 gcloud secrets versions destroy "$HF_VERSION" --project "$GCP_PROJECT_ID" --quiet
+HF_VERSION=""
 
 gcloud run deploy "$TTS_SERVICE" \
   --image "$IMAGE" \
