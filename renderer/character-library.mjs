@@ -64,7 +64,7 @@ export async function listCharacters({dataDir,owner}){
 async function deleteCharacterUnlocked({dataDir,owner,id}){
   const record=await getCharacter({dataDir,owner,id});
   const dir=ownerDir(dataDir,owner),file=path.join(dir,safeId(id)+".json");
-  const names=await readdir(dir);
+  let names=[];try{names=await readdir(dir);}catch(error){if(error?.code!=="ENOENT")throw error;}
   for(const name of names){if(name===id+".reference.png"||name===id+".reference.jpg"||name===id+".reference.webp"||new RegExp("^"+id+"\\.v\\d{8}\\.reference\\.(png|jpg|webp)$").test(name))await rm(path.join(dir,name),{force:true});}
   await rm(file,{force:true});await rm(path.join(dir,"versions",safeId(id)),{recursive:true,force:true});return {id,deleted:true};
 }
