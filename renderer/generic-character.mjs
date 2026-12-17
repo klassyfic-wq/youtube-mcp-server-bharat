@@ -88,7 +88,7 @@ export function renderGenericCharacterFrame(o={}) {
  if(s.parts){
   const vector=renderVectorCharacterFrame({spec:{name:s.name,parts:s.parts},width:w,height:h,timeSeconds:clamp(Number.isFinite(o.timeSeconds)?o.timeSeconds:0,0,3600),action,expression,background:null,includeBackground:false,positionX,positionY:positionY+q.bob,scale:actorScale*q.squash,mouthShape:o.mouthShape});
   const inner=vector.replace(/^<svg[^>]*>/,"").replace(/<\/svg>\s*$/,"");
-  return '<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 1920 1080">'+background+'<g>'+inner+'</g><text x="960" y="90" text-anchor="middle" font-family="sans-serif" font-size="38" font-weight="700" fill="#fff">'+esc(o.title||s.name)+'</text></svg>';
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="'+viewBox.x+' '+viewBox.y+' '+viewBox.width+' '+viewBox.height+'">'+background+'<g>'+inner+'</g><text x="960" y="90" text-anchor="middle" font-family="sans-serif" font-size="38" font-weight="700" fill="#fff">'+esc(o.title||s.name)+'</text></svg>';
  }
  const hair=a.hairStyle==="none"?"":a.hairStyle==="long"?'<path d="M-100 -165 Q-145 -80 -125 95 L-75 120 L-78 -65 M100 -165 Q145 -80 125 95 L75 120 L78 -65"':a.hairStyle==="spiky"?'<path d="M-105 -120 L-125 -205 L-58 -165 L-22 -225 L12 -165 L80 -208 L72 -135 Q0 -180 -105 -120Z"':'<path d="M-105 -125 Q-110 -215 0 -215 Q110 -215 105 -125 Q45 -175 0 -165 Q-50 -175 -105 -125Z">';
  const ears=a.hasEars?'<path d="M-82 -155 Q-145 -245 -158 -150 Q-150 -95 -90 -95Z M82 -155 Q145 -245 158 -150 Q150 -95 90 -95Z" fill="'+c.body+'" stroke="'+c.outline+'" stroke-width="9"/>':"";
