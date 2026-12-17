@@ -10,7 +10,8 @@ export async function createLipSyncCues({audioPath,dialogue="",language="English
  try{
   const wav=path.join(dir,"dialogue.wav");
   await run(ffmpegBin,["-y","-i",audioPath,"-ac","1","-ar","16000",wav]);
-  const languageMode=language==="English"?"pocketSphinx":"phonetic";\n  const output=path.join(dir,"mouth-cues.json"),args=["-r",languageMode,"-f","json","-o",output,wav];
+  const languageMode=language==="English"?"pocketSphinx":"phonetic";
+  const output=path.join(dir,"mouth-cues.json"),args=["-r",languageMode,"-f","json","-o",output,wav];
   if(typeof dialogue==="string"&&dialogue.trim()){const dialogFile=path.join(dir,"dialogue.txt");await writeFile(dialogFile,dialogue.slice(0,10000),"utf8");args.push("--dialogFile",dialogFile);}
   await run(rhubarbBin,args);
   const parsed=JSON.parse(await readFile(output,"utf8"));
