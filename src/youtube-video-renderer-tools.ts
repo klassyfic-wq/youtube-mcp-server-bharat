@@ -128,11 +128,15 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const rawManifest=await env.OAUTH_KV.get(manifestKey(userId,jobId));if(!rawManifest)throw new Error("Video manifest not found.");
       const manifest=JSON.parse(rawManifest) as Manifest;const track=manifest.voiceoverTracks.find(t=>t.sceneNumber===sceneNumber);if(!track)throw new Error("Scene not found in video manifest.");
       let speechText=text;
-      if(!speechText&&characterId&&track.sceneSpec&&Array.isArray((track.sceneSpec as Record<string,unknown>).characters)){
+      if(!speechText&&characterId){
+        if(!track.sceneSpec||!Array.isArray((track.sceneSpec as Record<string,unknown>).characters))throw new Error("Speaker-specific TTS requires a multi-character scene.");
         const actor=((track.sceneSpec as {characters:Array<Record<string,unknown>>}).characters).find(item=>item.id===characterId);
-        if(typeof actor?.dialogue==="string")speechText=actor.dialogue;
+        if(!actor)throw new Error("The selected character is not in this scene cast.");
+        if(typeof actor.dialogue==="string")speechText=actor.dialogue;
+        if(!speechText?.trim())throw new Error("The selected character has no dialogue in this scene. Supply explicit text or choose a speaking character.");
+      }else if(!speechText){
+        speechText=track.narrationText;
       }
-      speechText=speechText??track.narrationText;
       if(typeof speechText!=="string"||!speechText.trim())throw new Error("No dialogue text is available for this scene or character.");
       const endpoint=rendererBase(env);const upstream=await fetch(new URL("/v1/audio/local-speech",endpoint),{method:"POST",headers:{Authorization:`Bearer ${rendererApiKey(env)}`,"Content-Type":"application/json"},body:JSON.stringify({text:speechText,language:language??manifest.language,style,voiceDescription}),signal:AbortSignal.timeout(300000)});
       if(!upstream.ok)throw await rendererFailure(upstream,"Local TTS provider returned");
