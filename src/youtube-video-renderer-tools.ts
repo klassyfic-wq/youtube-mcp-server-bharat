@@ -348,6 +348,33 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       return response({jobId,revision,sceneNumber,status:"rendering",rendererResult:queued,note:"Targeted scene revision queued. Poll get_video_render_status; previous project revision remains recorded. Private preview only."});
     }catch(e){return failure(e);}
   });
+
+  server.registerTool("list_video_revisions",{
+    description:"List immutable scene-manifest revisions for a private video project owned by the authenticated user.",
+    inputSchema:{jobId:z.string().uuid()},
+  },async({jobId})=>{
+    try{
+      const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");
+      const rawJob=await env.OAUTH_KV.get(jobKey(userId,jobId));if(!rawJob)throw new Error("Video job not found or expired.");
+      const job=JSON.parse(rawJob) as Job;if(job.userId!==userId)throw new Error("Video job does not belong to this account.");
+      const prefix=`youtube:video-revision:${userId}:${jobId}:`;
+      const listed=await env.OAUTH_KV.list({prefix,limit:50});
+      const revisions=await Promise.all(listed.keys.map(async key=>{const raw=await env.OAUTH_KV.get(key.name);if(!raw)return null;const item=JSON.parse(raw) as {revision:number;sceneNumber:number;createdAt:string;patch:Record<string,unknown>};return {revision:item.revision,sceneNumber:item.sceneNumber,createdAt:item.createdAt,changedFields:Object.keys(item.patch||{})};}));
+      return response({jobId,revisions:revisions.filter(Boolean).sort((a,b)=>a.revision-b.revision)});
+    }catch(e){return failure(e);}
+  });
+  server.registerTool("get_video_revision",{
+    description:"Retrieve a specific immutable scene-manifest revision for the authenticated user's private video project.",
+    inputSchema:{jobId:z.string().uuid(),revision:z.number().int().positive()},
+  },async({jobId,revision})=>{
+    try{
+      const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");
+      const rawJob=await env.OAUTH_KV.get(jobKey(userId,jobId));if(!rawJob)throw new Error("Video job not found or expired.");
+      const job=JSON.parse(rawJob) as Job;if(job.userId!==userId)throw new Error("Video job does not belong to this account.");
+      const raw=await env.OAUTH_KV.get(revisionKey(userId,jobId,revision));if(!raw)throw new Error("Requested revision was not found or has expired.");
+      return response(JSON.parse(raw));
+    }catch(e){return failure(e);}
+  });
   server.registerTool("create_video_preview_link",{
     description:"Issue a short-lived private preview URL for the rendered MP4. Treat the URL as a bearer secret.",
     inputSchema:{jobId:z.string().uuid()},
