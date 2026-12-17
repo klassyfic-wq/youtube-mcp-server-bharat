@@ -65,7 +65,8 @@ export function buildMultiCharacterFrames({scene,durationSeconds,fps=24,width=19
           if(interaction.type==="wave_to"||interaction.type==="handoff")expression="happy";
           else if(interaction.type==="point_to"||interaction.type==="react_to")expression="surprised";
         }
-        if(compactStage)gazeY=other.y<stagePositions[index].y?-6:6;\n        else gazeX=other.x<stagePositions[index].x?-7:7;
+        if(compactStage)gazeY=other.y<stagePositions[index].y?-6:6;
+        else gazeX=other.x<stagePositions[index].x?-7:7;
       }
       const svg=renderGenericCharacterFrame({
         character:actor.character,width,height,timeSeconds,action,expression,
