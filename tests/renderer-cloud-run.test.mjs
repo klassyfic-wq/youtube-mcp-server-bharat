@@ -149,3 +149,12 @@ test("legacy Vertex image and Google Cloud TTS endpoints fail closed unless expl
   assert.match(source, /url\.pathname === "\/v1\/images\/generations"[\s\S]*?RENDER_LEGACY_PAID_MEDIA_ENABLED !== "true"/);
   assert.match(source, /url\.pathname === "\/v1\/audio\/speech"[\s\S]*?RENDER_LEGACY_PAID_MEDIA_ENABLED !== "true"/);
 });
+
+test("Indic TTS deploy uses a dedicated least-privilege runtime service account", async () => {
+  const script = await readFile("infra/indic-tts/deploy.sh", "utf8");
+  assert.match(script, /TTS_RUNTIME_SA_NAME=.*klassyfic-indic-tts/);
+  assert.match(script, /service-accounts create "\$TTS_RUNTIME_SA_NAME"/);
+  assert.match(script, /--member="serviceAccount:\$TTS_RUNTIME_SA" --role="roles\/secretmanager.secretAccessor"/);
+  assert.match(script, /--service-account "\$TTS_RUNTIME_SA"/);
+  assert.match(script, /--member="serviceAccount:\$RENDERER_SA" --role="roles\/run.invoker"/);
+});
