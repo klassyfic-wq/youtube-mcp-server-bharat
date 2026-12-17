@@ -9,7 +9,7 @@ test("frame sequence is bounded and frame accurate",()=>{const character=createC
 test("fallback archetype SVG emits a valid unescaped viewBox",()=>{
  const character=createCharacterSpecFromDescription("A friendly rabbit",{name:"Bunny"});
  const svg=renderGenericCharacterFrame({character,width:1080,height:1920});
- assert.match(svg,/viewBox="656\\.25 0 607\\.5 1080"/);
+ assert.match(svg,/viewBox="656\.25 0 607\.5 1080"/);
 });
 test("preserves character proportions in portrait and square stage viewports",()=>{
  const character=createCharacterSpecFromDescription("A friendly fox with a blue scarf",{name:"Foxy"});
