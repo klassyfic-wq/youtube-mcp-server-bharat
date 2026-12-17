@@ -294,19 +294,24 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
         if (normalizedScript !== normalizedNarration) throw new Error("Storyboard planner changed or omitted words from your script. Please retry; your original script was not replaced.");
       }
       const jobId = crypto.randomUUID();
+      const plannerCharacters = [plan.character, ...(plan.characters ?? [])];
+      const plannerIds = plannerCharacters.map((character,index) => typeof character.id === "string" && /^[a-z0-9_-]{1,64}$/i.test(character.id) ? character.id : (index === 0 ? "main" : "character-" + (index + 1)));
+      if (new Set(plannerIds).size !== plannerIds.length) throw new Error("Storyboard character IDs must be unique before they can be saved.");
       const rawCharacters = [savedCharacter ?? plan.character, ...(plan.characters ?? []).filter(character => !savedCharacter || character.id !== savedCharacter.id)];
       const characterSpecs = rawCharacters.map((character, index) => ({
-        ...character, id: typeof character.id === "string" && /^[a-z0-9_-]{1,64}$/i.test(character.id) ? character.id : (index === 0 ? "main" : "character-" + (index + 1)),
+        ...character, id: index === 0 && savedCharacter ? savedCharacter.id : "character-" + jobId + "-" + (index + 1),
         source: index === 0 && savedCharacter ? { kind: "text", notes: "Reused saved character: " + character.name } : { kind: index === 0 && input.referenceImageDataUrl ? "reference_image" : input.research ? "mixed" : "text", referenceId: index === 0 && input.referenceImageDataUrl ? jobId : undefined, notes: character.name },
       }));
       const characterSpec = characterSpecs[0];
       const characterById = new Map(characterSpecs.map(character => [character.id, character]));
-      const plannerIdMap = new Map<string,string>(rawCharacters.map((character,index) => [
-        typeof character.id === "string" && /^[a-z0-9_-]{1,64}$/i.test(character.id) ? character.id : (index === 0 ? "main" : "character-" + (index + 1)),
-        characterSpecs[index].id,
-      ]));
-      const plannerMainId = typeof plan.character.id === "string" && /^[a-z0-9_-]{1,64}$/i.test(plan.character.id) ? plan.character.id : "main";
-      plannerIdMap.set(plannerMainId, characterSpecs[0].id);
+      const plannerIdMap = new Map<string,string>([[plannerIds[0], characterSpecs[0].id]]);
+      let savedSpecIndex = 1;
+      for (let index = 1; index < plannerCharacters.length; index++) {
+        const plannedCharacter = plannerCharacters[index];
+        if (savedCharacter && plannedCharacter.id === savedCharacter.id) continue;
+        plannerIdMap.set(plannerIds[index], characterSpecs[savedSpecIndex].id);
+        savedSpecIndex++;
+      }
       const remapCharacterId = (id: string) => plannerIdMap.get(id) ?? id;
       const defaultEnvironments = ["meadow", "forest", "beach", "city", "mountain", "room", "space"] as const;
       const scenes = plan.scenes.map((scene, index) => {
