@@ -223,7 +223,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const job=JSON.parse(rawJob) as Job;if(job.userId!==userId)throw new Error("Video job does not belong to this account.");
       const encoded=await env.OAUTH_KV.get(speakerAudioKey(userId,jobId,sceneNumber,characterId));if(!encoded)throw new Error("Speaker-specific audio is not available for this character; synthesize this character\u2019s voice first. Mixed scene audio is never assigned to an individual character.");
       const rawManifest=await env.OAUTH_KV.get(manifestKey(userId,jobId));if(!rawManifest)throw new Error("Video manifest not found.");
-      const manifest=JSON.parse(rawManifest) as Manifest;const track=manifest.voiceoverTracks.find(t=>t.sceneNumber===sceneNumber);if(!track)throw new Error("Scene not found in video manifest.");
+      const manifest=JSON.parse(rawManifest) as Manifest;const subtitlesFollowNarration=manifest.subtitles.content===buildNarrationSrt(manifest.voiceoverTracks);const track=manifest.voiceoverTracks.find(t=>t.sceneNumber===sceneNumber);if(!track)throw new Error("Scene not found in video manifest.");
       const speakerMeta=Array.isArray(track.dialogueAudioTracks)?(track.dialogueAudioTracks as Array<Record<string,unknown>>).find(item=>item.characterId===characterId):undefined;
       const endpoint=rendererBase(env);const upstream=await fetch(new URL("/v1/audio/lip-sync",endpoint),{method:"POST",headers:{Authorization:`Bearer ${rendererApiKey(env)}`,"Content-Type":"application/json"},body:JSON.stringify({audioBase64:encoded,dialogue:dialogue??String(speakerMeta?.text??track.narrationText??""),language,mimeType:speakerMeta?.audioMimeType||track.audioMimeType||"audio/mpeg"}),signal:AbortSignal.timeout(180000)});
       if(!upstream.ok)throw await rendererFailure(upstream,"Local lip-sync returned");
@@ -403,6 +403,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
         characterSpec:z.record(z.string(),z.unknown()).optional(),
         sceneSpec:z.record(z.string(),z.unknown()).optional(),
         backgroundSpec:z.record(z.string(),z.unknown()).optional(),
+        subtitleSrt:z.string().min(1).max(200000).optional(),
       }).default({}),
     },
   },async({jobId,sceneNumber,patch})=>{
@@ -424,7 +425,16 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
         const changedDialogue=[...changedIds].some(id=>{const expected=nextDialogue.get(id)??"";return expected?savedSpeakers.get(id)!==expected:savedSpeakers.has(id);});
         if(changedDialogue)throw new Error("Character dialogue does not match the saved speaker audio. Synthesize each changed speaker using its revised text, mix the dialogue tracks, align lip sync, then call revise_video_scene again.");
       }
-      Object.assign(track,patch);
+      const {subtitleSrt,...scenePatch}=patch;
+      Object.assign(track,scenePatch);
+      const activeSceneSpec=track.sceneSpec&&typeof track.sceneSpec==="object"?track.sceneSpec as Record<string,unknown>:null;
+      const activeCast=activeSceneSpec&&Array.isArray(activeSceneSpec.characters)?activeSceneSpec.characters as Array<Record<string,unknown>>:[];
+      if(patch.backgroundSpec&&activeSceneSpec)activeSceneSpec.backgroundSpec=patch.backgroundSpec;
+      if(patch.characterSpec&&activeCast[0])activeCast[0].character=patch.characterSpec;
+      if(patch.characterAction&&activeCast[0])activeCast[0].action=patch.characterAction;
+      if(patch.characterExpression&&activeCast[0])activeCast[0].expression=patch.characterExpression;
+      if(subtitleSrt)manifest.subtitles.content=subtitleSrt;
+      else if(subtitlesFollowNarration&&(patch.narrationText!==undefined||patch.durationSeconds!==undefined))manifest.subtitles.content=buildNarrationSrt(manifest.voiceoverTracks);
       let cursor=0;for(const item of [...manifest.voiceoverTracks].sort((a,b)=>a.sceneNumber-b.sceneNumber)){item.startSeconds=cursor;cursor+=item.durationSeconds;}
       const base=mediaBase(env),now=Date.now();
       const renderTracks=[];
