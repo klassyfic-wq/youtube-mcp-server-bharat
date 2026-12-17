@@ -9,9 +9,9 @@ function fakeServer() {
 const plan = {
   character: { name: "Mira", archetype: "human", style: "paper cut", palette: { body: "#d9a06c", clothing: "#d85b48" }, appearance: { hairStyle: "long" } },
   scenes: [
-    { sceneNumber: 1, durationSeconds: 10, narration: "The child waves.", onScreenText: "A new day", characterAction: "wave", characterExpression: "happy" },
-    { sceneNumber: 2, durationSeconds: 10, narration: "The child walks.", onScreenText: "A new journey", characterAction: "walk", characterExpression: "thinking" },
-    { sceneNumber: 3, durationSeconds: 10, narration: "The child jumps.", onScreenText: "A happy ending", characterAction: "jump", characterExpression: "surprised" },
+    { sceneNumber: 1, durationSeconds: 10, narration: "The child waves.", onScreenText: "A new day", characterAction: "wave", characterExpression: "happy", cast: [{ characterId: "main", dialogue: "The child waves.", dialogueStartSeconds: 1 }] },
+    { sceneNumber: 2, durationSeconds: 10, narration: "The child walks.", onScreenText: "A new journey", characterAction: "walk", characterExpression: "thinking", cast: [{ characterId: "main", dialogue: "The child walks.", dialogueStartSeconds: 1 }] },
+    { sceneNumber: 3, durationSeconds: 10, narration: "The child jumps.", onScreenText: "A happy ending", characterAction: "jump", characterExpression: "surprised", cast: [{ characterId: "main", dialogue: "The child jumps.", dialogueStartSeconds: 1 }] },
   ],
 };
 function aiResponse() {
@@ -77,6 +77,10 @@ test("Studio preserves a supplied script, uses a reference image, and queues gen
     assert.equal(payload.status, "queued");
     assert.equal(payload.sceneCount, 3);
     assert.equal(payload.totalDurationSeconds, 30);
+    const generatedCharacterId=payload.scenePlan.scenes[0].sceneCast[0].id;
+    assert.match(generatedCharacterId,/^character-[0-9a-f-]{36}-1$/);
+    assert.ok(payload.scenePlan.scenes.every(scene=>scene.sceneCast[0].id===generatedCharacterId));
+    assert.ok(payload.scenePlan.scenes.every(scene=>scene.sceneCast[0].dialogueStartSeconds===1));
     assert.equal(payload.visualEngine, "generic-code-character-rig");
     assert.equal(payload.referenceImageUsed, true);
     assert.equal(payload.paidMediaProvidersCalled, false);
