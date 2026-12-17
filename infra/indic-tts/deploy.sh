@@ -24,14 +24,6 @@ ensure_secret() {
   fi
 }
 
-ensure_secret "$HF_SECRET"
-HF_VERSION="$(printf '%s' "$HF_TOKEN" | gcloud secrets versions add "$HF_SECRET" --data-file=- --project "$GCP_PROJECT_ID" --format='value(name)')"
-
-ensure_secret "$API_SECRET"
-if ! gcloud secrets versions list "$API_SECRET" --project "$GCP_PROJECT_ID" --limit=1 --format='value(name)' | grep -q .; then
-  openssl rand -hex 32 | gcloud secrets versions add "$API_SECRET" --data-file=- --project "$GCP_PROJECT_ID" >/dev/null
-fi
-
 PROJECT_NUMBER="$(gcloud projects describe "$GCP_PROJECT_ID" --format='value(projectNumber)')"
 BUILD_SAS=("${PROJECT_NUMBER}@cloudbuild.gserviceaccount.com" "${PROJECT_NUMBER}-compute@developer.gserviceaccount.com" "service-${PROJECT_NUMBER}@gcp-sa-cloudbuild.iam.gserviceaccount.com")
 if ! gcloud run services describe "$RENDERER_SERVICE" --region "$REGION" --project "$GCP_PROJECT_ID" >/dev/null 2>&1; then
@@ -42,6 +34,15 @@ RENDERER_SA="$(gcloud run services describe "$RENDERER_SERVICE" --region "$REGIO
 if [[ -z "$RENDERER_SA" ]]; then
   RENDERER_SA="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
 fi
+
+ensure_secret "$HF_SECRET"
+HF_VERSION="$(printf '%s' "$HF_TOKEN" | gcloud secrets versions add "$HF_SECRET" --data-file=- --project "$GCP_PROJECT_ID" --format='value(name)')"
+
+ensure_secret "$API_SECRET"
+if ! gcloud secrets versions list "$API_SECRET" --project "$GCP_PROJECT_ID" --limit=1 --format='value(name)' | grep -q .; then
+  openssl rand -hex 32 | gcloud secrets versions add "$API_SECRET" --data-file=- --project "$GCP_PROJECT_ID" >/dev/null
+fi
+
 
 for BUILD_SA in "${BUILD_SAS[@]}"; do
   gcloud secrets add-iam-policy-binding "$HF_SECRET" --member="serviceAccount:$BUILD_SA" --role="roles/secretmanager.secretAccessor" --project "$GCP_PROJECT_ID" >/dev/null || true
