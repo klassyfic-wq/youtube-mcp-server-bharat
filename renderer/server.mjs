@@ -597,8 +597,8 @@ const app = http.createServer(async (req,res) => {
       } finally { await rm(dir, { recursive: true, force: true }); }
     }
     if (req.method === "POST" && url.pathname === "/v1/characters") {
-      const payload = await body(req, 256 * 1024);
-      const record = await saveCharacter({ dataDir: DATA_DIR, owner: payload.owner, character: payload.character, metadata: payload.metadata || {} });
+      const payload = await body(req, 8 * 1024 * 1024);
+      const record = await saveCharacter({ dataDir: DATA_DIR, owner: payload.owner, character: payload.character, metadata: payload.metadata || {}, referenceImageDataUrl: payload.referenceImageDataUrl });
       return send(res, 201, record);
     }
     if (req.method === "GET" && url.pathname === "/v1/characters") {
