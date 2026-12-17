@@ -443,7 +443,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       if(patch.narrationText&&patch.narrationText!==track.narrationText&&track.audioArtifactRef)throw new Error("Narration changed but the scene still has an older voice track. Call synthesize_video_scene_voice with the revised text first, then call revise_video_scene again.");
       if(patch.sceneSpec&&Array.isArray(track.dialogueAudioTracks)&&track.dialogueAudioTracks.length){
         const oldCast=Array.isArray((track.sceneSpec as Record<string,unknown>)?.characters)?(track.sceneSpec as {characters:Array<Record<string,unknown>>}).characters:[];
-        const newCast=Array.isArray((patch.sceneSpec as Record<string,unknown>).characters)?(patch.sceneSpec as {characters:Array<Record<string,unknown>>}).characters:[];
+        const newCast=Array.isArray((patch.sceneSpec as Record<string,unknown>).characters)?(patch.sceneSpec as {characters:Array<Record<string,unknown>>}).characters:oldCast;
         const oldDialogue=new Map<string,string>(oldCast.map(actor=>[String(actor.id??""),String(actor.dialogue??"")] as const));
         const nextDialogue=new Map<string,string>(newCast.map(actor=>[String(actor.id??""),String(actor.dialogue??"")] as const));
         const savedSpeakers=new Map<string,string>((track.dialogueAudioTracks as Array<Record<string,unknown>>).map(item=>[String(item.characterId??""),String(item.text??"")] as const));
@@ -451,8 +451,9 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
         const changedDialogue=[...changedIds].some(id=>{const expected=nextDialogue.get(id)??"";return expected?savedSpeakers.get(id)!==expected:savedSpeakers.has(id);});
         if(changedDialogue)throw new Error("Character dialogue does not match saved speaker audio. Re-synthesize changed speakers with revised text; call remove_video_scene_speaker_voice for removed speakers; mix remaining dialogue, align lip sync, then call revise_video_scene again.");
       }
-      const {subtitleSrt,...scenePatch}=patch;
+      const {subtitleSrt,sceneSpec:sceneSpecPatch,...scenePatch}=patch;
       Object.assign(track,scenePatch);
+      if(sceneSpecPatch){const existing=track.sceneSpec&&typeof track.sceneSpec==="object"?track.sceneSpec as Record<string,unknown>:{};track.sceneSpec={...existing,...sceneSpecPatch};}
       const activeSceneSpec=track.sceneSpec&&typeof track.sceneSpec==="object"?track.sceneSpec as Record<string,unknown>:null;
       const activeCast=activeSceneSpec&&Array.isArray(activeSceneSpec.characters)?activeSceneSpec.characters as Array<Record<string,unknown>>:[];
       if(patch.backgroundSpec&&activeSceneSpec)activeSceneSpec.backgroundSpec=patch.backgroundSpec;
