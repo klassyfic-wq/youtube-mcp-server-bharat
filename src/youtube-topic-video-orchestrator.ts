@@ -197,6 +197,7 @@ const StudioPlanSchema = z.object({
       type: z.enum(["approach","wave_to","point_to","react_to","handoff"]),
       startSeconds: z.number().min(0).max(30).optional(), endSeconds: z.number().min(0).max(30).optional(),
     })).max(12).optional(),
+    cameraSpec: z.object({ zoom:z.number().min(1).max(1.5).optional(), offsetX:z.number().min(-300).max(300).optional(), offsetY:z.number().min(-150).max(150).optional() }).optional(),
     backgroundSpec: z.object({ environment: z.enum(["meadow", "forest", "city", "space", "beach", "room", "mountain"]).default("meadow"), skyColor: z.string().optional(), groundColor: z.string().optional(), accentColor: z.string().optional() }).optional(),
   })).min(1).max(30),
 });
@@ -334,7 +335,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
       const tracks = scenes.map(scene => {
         const start = cursor; const end = start + scene.durationSeconds; cursor = end;
         cues.push({ start, end, text: scene.narration });
-        return { sceneNumber: scene.sceneNumber, startSeconds: start, durationSeconds: scene.durationSeconds, narrationText: scene.narration, onScreenText: scene.onScreenText, characterSpec, characterAction: scene.characterAction, characterExpression: scene.characterExpression, backgroundSpec: scene.backgroundSpec, ...(scene.sceneCast.length >= 2 ? { sceneSpec: { title: scene.onScreenText, characters: scene.sceneCast, interactions: scene.interactions ?? [], backgroundSpec: scene.backgroundSpec } } : {}), transition: scene.transition };
+        return { sceneNumber: scene.sceneNumber, startSeconds: start, durationSeconds: scene.durationSeconds, narrationText: scene.narration, onScreenText: scene.onScreenText, characterSpec, characterAction: scene.characterAction, characterExpression: scene.characterExpression, backgroundSpec: scene.backgroundSpec, ...(scene.sceneCast.length >= 2 ? { sceneSpec: { title: scene.onScreenText, characters: scene.sceneCast, interactions: scene.interactions ?? [], cameraSpec: scene.cameraSpec, backgroundSpec: scene.backgroundSpec } } : {}), transition: scene.transition };
       });
       const subtitleSrt = cues.map((cue,index)=>`${index+1}\n${srtTime(cue.start)} --> ${srtTime(cue.end)}\n${cue.text}\n`).join("\n");
       const renderManifest = { schemaVersion: 1, jobId, language, title, targetDurationSeconds: total, aspectRatio: input.aspectRatio, renderMode: scenes.some(scene => scene.sceneCast.length >= 2) ? "multi_character" : "generic_character", programmaticAudioMode: "music_only", voiceoverTracks: tracks, subtitles: { format: "srt", content: subtitleSrt }, renderer: { engine: "ffmpeg-svg-frames", status: "queued" } };
