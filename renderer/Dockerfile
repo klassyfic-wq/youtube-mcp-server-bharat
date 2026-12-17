@@ -7,10 +7,13 @@ RUN curl -fsSL -o /tmp/rhubarb.zip https://github.com/DanielSWolf/rhubarb-lip-sy
  && RHUBARB_PATH="$(find /opt/rhubarb -type f -name rhubarb -print -quit)" \
  && test -n "$RHUBARB_PATH" \
  && chmod +x "$RHUBARB_PATH" \
+ && ldd "$RHUBARB_PATH" | tee /tmp/rhubarb-deps.txt \
+ && ! grep -q "not found" /tmp/rhubarb-deps.txt \
+ && "$RHUBARB_PATH" --version >/dev/null \
  && printf '#!/bin/sh\nRHUBARB_PATH="$(find /opt/rhubarb -type f -name rhubarb -print -quit)"\ncd "$(dirname "$RHUBARB_PATH")"\nexec "$RHUBARB_PATH" "$@"\n' > /usr/local/bin/rhubarb \
  && chmod +x /usr/local/bin/rhubarb \
  && rm -f /tmp/rhubarb.zip
-RUN python3 -m venv /opt/piper && /opt/piper/bin/pip install --no-cache-dir --upgrade pip && /opt/piper/bin/pip install --no-cache-dir piper-tts==1.9.2 && ln -s /opt/piper/bin/piper /usr/local/bin/piper
+RUN python3 -m venv /opt/piper && /opt/piper/bin/pip install --no-cache-dir --upgrade pip && /opt/piper/bin/pip install --no-cache-dir piper-tts==1.9.2 && ln -s /opt/piper/bin/piper /usr/local/bin/piper && /usr/local/bin/piper --help >/dev/null
 WORKDIR /app
 COPY server.mjs ./server.mjs
 COPY google-media.mjs ./google-media.mjs
