@@ -313,7 +313,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
         const mappedCast = scene.cast?.map(actor => ({ ...actor, characterId: remapCharacterId(actor.characterId), gazeTarget: actor.gazeTarget ? remapCharacterId(actor.gazeTarget) : undefined }));
         const castIds = (mappedCast?.length ? mappedCast : characterSpecs.map(character => ({ characterId: character.id }))).map(actor => actor.characterId);
         if (castIds.some(id => !characterById.has(id))) throw new Error("Storyboard scene cast references an unknown character ID.");
-        const cast = castIds.map(id => characterById.get(id)).filter(Boolean);
+        const cast = castIds.map(id => characterById.get(id)).filter((character): character is typeof characterSpecs[number] => character !== undefined);
         const sceneCast = cast.length >= 1 ? cast.slice(0,4).map((character, actorIndex) => {
           const actorPlan = mappedCast?.find(actor => actor.characterId === character.id);
           return { id: character.id, character, action: actorPlan?.action ?? (actorIndex === 0 ? scene.characterAction : "idle"), expression: actorPlan?.expression ?? (actorIndex === 0 ? scene.characterExpression : "happy"), positionX: actorPlan?.positionX, positionY: actorPlan?.positionY, scale: actorPlan?.scale, dialogue: actorPlan?.dialogue, gazeTarget: actorPlan?.gazeTarget };
