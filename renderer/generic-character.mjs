@@ -77,7 +77,7 @@ export function renderGenericCharacterFrame(o={}) {
   : expression === "thinking"
   ? '<path d="M-75 -145 Q-45 -165 -18 -145 M18 -128 L75 -145" stroke="'+c.outline+'" stroke-width="10" fill="none" stroke-linecap="round"/>'
   : '<path d="M-70 -145 Q-45 -158 -18 -145 M18 -145 Q45 -158 70 -145" stroke="'+c.outline+'" stroke-width="9" fill="none" stroke-linecap="round"/>';
- const eyeHeight = expression === "happy" ? 18 : expression === "surprised" ? 34 : Math.max(3,28*(1-q.blink*.95));
+ const eyeHeight = (expression === "happy" ? 18 : expression === "surprised" ? 34 : 28) * (1-q.blink*.95);
  const eyeWidth = expression === "surprised" ? 25 : 22;
  const cheeks = expression === "happy" ? '<ellipse cx="-75" cy="-55" rx="20" ry="10" fill="#e88982" opacity=".45"/><ellipse cx="75" cy="-55" rx="20" ry="10" fill="#e88982" opacity=".45"/>' : "";
  const viewBox=stageViewBox(w,h);
