@@ -344,7 +344,7 @@ function validateManifest(m) {
     if (genericCharacter && typeof t.narrationText === "string" && t.narrationText.length <= 1000 && (t.audioUrl === undefined || typeof t.audioUrl === "string") && (t.onScreenText === undefined || (typeof t.onScreenText === "string" && t.onScreenText.length <= 200)) && t.characterSpec && typeof t.characterSpec === "object" && !Array.isArray(t.characterSpec)) {
       try {
         validateCharacterSpec(t.characterSpec);
-        validGenericCharacterScene = (t.characterAction === undefined || ["idle","wave","talk","walk","run","jump","dance","point"].includes(t.characterAction)) && (t.characterExpression === undefined || ["happy","sad","surprised","angry","thinking","neutral"].includes(t.characterExpression));
+        validGenericCharacterScene = (t.characterAction === undefined || ["idle","wave","talk","walk","run","jump","dance","point","turn","sit"].includes(t.characterAction)) && (t.characterExpression === undefined || ["happy","sad","surprised","angry","thinking","neutral"].includes(t.characterExpression));
       } catch { validGenericCharacterScene = false; }
     }
     let validMultiCharacterScene = false;
