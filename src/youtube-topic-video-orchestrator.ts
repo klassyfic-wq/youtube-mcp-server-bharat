@@ -218,6 +218,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
       aspectRatio: z.enum(["16:9", "9:16", "1:1"]).default("16:9"),
       tone: z.string().trim().min(2).max(100).default("clear and engaging"),
       characterName: z.string().trim().min(1).max(80).default("Story Hero"),
+      savedCharacterId: z.string().regex(/^[a-z0-9_-]{1,64}$/i).optional(),
       researchContext: z.string().trim().max(12000).optional(),
       idempotencyKey: z.string().uuid().optional(),
     },
@@ -237,16 +238,27 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
       if (targetSeconds < 9 || targetSeconds > 90) throw new Error("Provider-free character animation currently supports 9 to 90 seconds.");
       if (!input.topic && !input.script) throw new Error("Enter a topic or provide your complete script.");
       if (input.referenceImageDataUrl && input.referenceImageDataUrl.length > 6_800_000) throw new Error("Reference image exceeds the 5 MiB encoded upload limit.");
+      if (input.savedCharacterId && input.referenceImageDataUrl) throw new Error("Choose either a saved character or a new reference image for this creation request, not both.");
+      let savedCharacter: z.infer<typeof CharacterPlanSchema> | undefined;
+      if (input.savedCharacterId) {
+        const savedResponse = await fetch(new URL("/v1/characters/" + encodeURIComponent(input.savedCharacterId) + "?owner=" + encodeURIComponent(userId), rendererBase), {
+          headers: { Authorization: "Bearer " + rendererKey }, signal: AbortSignal.timeout(30000),
+        });
+        if (!savedResponse.ok) throw new Error(savedResponse.status === 404 ? "Saved character was not found in this account's private library." : "Saved character lookup failed with HTTP " + savedResponse.status + ".");
+        const savedRecord = await savedResponse.json() as { character?: unknown };
+        savedCharacter = CharacterPlanSchema.parse(savedRecord.character);
+      }
       const scriptText = input.script?.trim() ?? "";
       const topic = (input.topic?.trim() || scriptText.slice(0, 300)).replace(/\s+/g, " ");
       const title = input.title.trim();
       const language = input.language.trim();
-      const researchQuery = [input.characterName, input.topic?.trim() || topic, title].filter(Boolean).join(" ");
+      const researchQuery = [savedCharacter?.name ?? input.characterName, input.topic?.trim() || topic, title].filter(Boolean).join(" ");
       const research = input.research ? await researchPublicSources(researchQuery, env.BRAVE_SEARCH_API_KEY) : { sources: [], context: "Research was disabled by the user." };
       const userPrompt = {
         topic, title, language, targetSeconds, audience: input.audience, tone: input.tone,
         userScript: scriptText || null,
-        characterDirection: input.characterName,
+        characterDirection: savedCharacter?.name ?? input.characterName,
+        existingCharacter: savedCharacter ?? null,
         additionalCreativeInstructions: input.creativeInstructions ?? "",
         research: [research.context, input.researchContext ? "User-provided research context (not independently verified): " + input.researchContext : ""].filter(Boolean).join("\n"),
         requirements: [
@@ -254,6 +266,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
           "If userScript is supplied, preserve every word and its order across scene narration. Do not rewrite or add narration.",
           "If userScript is absent, write concise narration in the requested language.",
           "When a reference image is supplied, describe visible silhouette, head shape, hair/fur, ears, tail, eye color, skin/body palette, clothing, accessories, body shape, and distinctive visible marks in the character appearance fields. Use only observable features; use neutral defaults for hidden or unclear details. This is a stylized vector reconstruction, not an exact copy.",
+          ...(savedCharacter ? ["Reuse the supplied existingCharacter as the main character. Preserve its exact ID, name, palette, appearance and editable vector parts; do not redesign it. Use its ID in every scene cast reference."] : []),
           "Keep the character's palette, silhouette and costume consistent in every scene.",
           "Each scene must use a visible character action and expression; vary actions naturally.",
           "Choose a scene background from meadow, forest, city, space, beach, room or mountain. Use color values only as #RRGGBB.",
@@ -279,23 +292,28 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
         if (normalizedScript !== normalizedNarration) throw new Error("Storyboard planner changed or omitted words from your script. Please retry; your original script was not replaced.");
       }
       const jobId = crypto.randomUUID();
-      const rawCharacters = [plan.character, ...(plan.characters ?? [])];
+      const rawCharacters = [savedCharacter ?? plan.character, ...(plan.characters ?? []).filter(character => !savedCharacter || character.id !== savedCharacter.id)];
       const characterSpecs = rawCharacters.map((character, index) => ({
         ...character, id: typeof character.id === "string" && /^[a-z0-9_-]{1,64}$/i.test(character.id) ? character.id : (index === 0 ? "main" : "character-" + (index + 1)),
-        source: { kind: index === 0 && input.referenceImageDataUrl ? "reference_image" : input.research ? "mixed" : "text", referenceId: index === 0 && input.referenceImageDataUrl ? jobId : undefined, notes: character.name },
+        source: index === 0 && savedCharacter ? { kind: "text", notes: "Reused saved character: " + character.name } : { kind: index === 0 && input.referenceImageDataUrl ? "reference_image" : input.research ? "mixed" : "text", referenceId: index === 0 && input.referenceImageDataUrl ? jobId : undefined, notes: character.name },
       }));
       const characterSpec = characterSpecs[0];
       const characterById = new Map(characterSpecs.map(character => [character.id, character]));
+      const plannerMainId = typeof plan.character.id === "string" && /^[a-z0-9_-]{1,64}$/i.test(plan.character.id) ? plan.character.id : "main";
+      const selectedMainId = characterSpecs[0].id;
+      const remapCharacterId = (id: string) => savedCharacter && id === plannerMainId ? selectedMainId : id;
       const defaultEnvironments = ["meadow", "forest", "beach", "city", "mountain", "room", "space"] as const;
       const scenes = plan.scenes.map((scene, index) => {
-        const castIds = (scene.cast?.length ? scene.cast : characterSpecs.map(character => ({ characterId: character.id }))).map(actor => actor.characterId);
+        const mappedCast = scene.cast?.map(actor => ({ ...actor, characterId: remapCharacterId(actor.characterId), gazeTarget: actor.gazeTarget ? remapCharacterId(actor.gazeTarget) : undefined }));
+        const castIds = (mappedCast?.length ? mappedCast : characterSpecs.map(character => ({ characterId: character.id }))).map(actor => actor.characterId);
         if (castIds.some(id => !characterById.has(id))) throw new Error("Storyboard scene cast references an unknown character ID.");
         const cast = castIds.map(id => characterById.get(id)).filter(Boolean);
         const sceneCast = cast.length >= 1 ? cast.slice(0,4).map((character, actorIndex) => {
-          const actorPlan = scene.cast?.find(actor => actor.characterId === character.id);
+          const actorPlan = mappedCast?.find(actor => actor.characterId === character.id);
           return { id: character.id, character, action: actorPlan?.action ?? (actorIndex === 0 ? scene.characterAction : "idle"), expression: actorPlan?.expression ?? (actorIndex === 0 ? scene.characterExpression : "happy"), positionX: actorPlan?.positionX, positionY: actorPlan?.positionY, scale: actorPlan?.scale, dialogue: actorPlan?.dialogue, gazeTarget: actorPlan?.gazeTarget };
         }) : [];
-        return { ...scene, sceneCast, backgroundSpec: scene.backgroundSpec ?? { environment: defaultEnvironments[index % defaultEnvironments.length] }, transition: "cut" as const };
+        const interactions = scene.interactions?.map(item => ({ ...item, actorId: remapCharacterId(item.actorId), targetId: remapCharacterId(item.targetId) }));
+        return { ...scene, cast: mappedCast, interactions, sceneCast, backgroundSpec: scene.backgroundSpec ?? { environment: defaultEnvironments[index % defaultEnvironments.length] }, transition: "cut" as const };
       });
       if (scriptText) {
         for (const scene of scenes) for (const actor of scene.sceneCast) {
@@ -318,7 +336,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
         if (!saved.ok) throw new Error("Persistent character library save failed with HTTP " + saved.status + ".");
       }));
       const sceneTexts = scenes.map(scene => scene.narration);
-      const brief = { topic, title, language, durationMinutes: input.durationMinutes, audience: input.audience, aspectRatio: input.aspectRatio, tone: input.tone, characterName: input.characterName, userScriptProvided: Boolean(scriptText), visualEngine: "generic-code-character-rig", mediaProviderCost: null, aiProvider: { tier: planned.provider, model: planned.model, estimatedMaxCostUsd: planned.estimatedMaxCostUsd } };
+      const brief = { topic, title, language, durationMinutes: input.durationMinutes, audience: input.audience, aspectRatio: input.aspectRatio, tone: input.tone, characterName: savedCharacter?.name ?? input.characterName, savedCharacterId: input.savedCharacterId ?? null, userScriptProvided: Boolean(scriptText), visualEngine: "generic-code-character-rig", mediaProviderCost: null, aiProvider: { tier: planned.provider, model: planned.model, estimatedMaxCostUsd: planned.estimatedMaxCostUsd } };
       const now = new Date().toISOString();
       const script = { title, hook: sceneTexts[0], outline: scenes.map(scene => scene.onScreenText), narration: scriptText || sceneTexts.join(" "), description: title + " — code-generated character animation.", tags: ["Klassyfic", "Animation"], factCheckNotes: research.sources.length ? [] : ["No public research sources were found; verify factual claims before publishing."], researchSources: research.sources };
       const scenePlan = { scenes, totalDurationSeconds: total };
