@@ -39,7 +39,7 @@ async function saveCharacterUnlocked({dataDir,owner,character,metadata={},refere
   return record;
 }
 export async function saveCharacter(args){
-  const key=path.join(ownerDir(args.dataDir,args.owner),safeId(args.character?.id));
+  const key=path.join(ownerDir(args.dataDir,args.owner),safeId(validateCharacterSpec(args.character).id));
   return withWriteLock(key,()=>saveCharacterUnlocked(args));
 }
 
