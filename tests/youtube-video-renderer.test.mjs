@@ -284,6 +284,44 @@ test("scene revisions retain locally synthesized audio through a short-lived wor
  }finally{globalThis.fetch=originalFetch;}
 });
 
+test("scene revisions propagate action, expression, character and background patches into the multi-character scene",async()=>{
+ const kv=fakeKv();seed(kv);
+ kv.values.set(`youtube:video-job:${userId}:${jobId}`,JSON.stringify({jobId,userId,stage:"review",revision:1,artifacts:{}}));
+ const key=`youtube:video-media-manifest:${userId}:${jobId}`,manifest=JSON.parse(kv.values.get(key));
+ manifest.renderMode="multi_character";
+ manifest.voiceoverTracks[0].sceneSpec={characters:[{id:"hero",character:{id:"hero",name:"Mira",archetype:"human"},action:"idle",expression:"neutral"}],backgroundSpec:{environment:"meadow"}};
+ kv.values.set(key,JSON.stringify(manifest));
+ const server=fakeServer();registerVideoRendererTools(server,auth,{...env,OAUTH_KV:kv});
+ const originalFetch=globalThis.fetch;let sent;
+ globalThis.fetch=async(url,init)=>{if(new URL(url).pathname===`/preview/${jobId}`&&init.method==="POST"){sent=JSON.parse(init.body);return new Response(JSON.stringify({jobId,status:"rendering"}),{status:202});}throw new Error("Unexpected renderer path");};
+ try{
+  const characterSpec={id:"hero",name:"Mira revised",archetype:"human"};
+  await server.handlers.get("revise_video_scene")({jobId,sceneNumber:1,patch:{characterAction:"wave",characterExpression:"happy",characterSpec,backgroundSpec:{environment:"forest"}}});
+  const revised=sent.manifest.voiceoverTracks[0].sceneSpec;
+  assert.equal(revised.characters[0].action,"wave");
+  assert.equal(revised.characters[0].expression,"happy");
+  assert.equal(revised.characters[0].character.name,"Mira revised");
+  assert.equal(revised.backgroundSpec.environment,"forest");
+ }finally{globalThis.fetch=originalFetch;}
+});
+
+test("narration revisions update generated subtitles when no custom SRT was supplied",async()=>{
+ const kv=fakeKv();seed(kv);
+ kv.values.set(`youtube:video-job:${userId}:${jobId}`,JSON.stringify({jobId,userId,stage:"review",revision:1,artifacts:{}}));
+ const key=`youtube:video-media-manifest:${userId}:${jobId}`,manifest=JSON.parse(kv.values.get(key));
+ delete manifest.voiceoverTracks[0].audioArtifactRef;
+ kv.values.set(key,JSON.stringify(manifest));
+ const server=fakeServer();registerVideoRendererTools(server,auth,{...env,OAUTH_KV:kv});
+ const originalFetch=globalThis.fetch;
+ globalThis.fetch=async(url,init)=>new URL(url).pathname===`/preview/${jobId}`&&init.method==="POST"?new Response(JSON.stringify({jobId,status:"rendering"}),{status:202}):new Response("unexpected",{status:500});
+ try{
+  await server.handlers.get("revise_video_scene")({jobId,sceneNumber:1,patch:{narrationText:"नवीन मजकूर"}});
+  const updated=JSON.parse(kv.values.get(key));
+  assert.match(updated.subtitles.content,/नवीन मजकूर/);
+  assert.doesNotMatch(updated.subtitles.content,/नमस्कार/);
+ }finally{globalThis.fetch=originalFetch;}
+});
+
 test("speaker-specific TTS refuses to reuse scene narration for a silent cast member",async()=>{
  const kv=fakeKv();seed(kv);
  const manifestKey=`youtube:video-media-manifest:${userId}:${jobId}`;
