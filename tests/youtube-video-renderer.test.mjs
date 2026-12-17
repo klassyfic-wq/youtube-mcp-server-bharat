@@ -296,12 +296,14 @@ test("scene revisions propagate action, expression, character and background pat
  globalThis.fetch=async(url,init)=>{if(new URL(url).pathname===`/preview/${jobId}`&&init.method==="POST"){sent=JSON.parse(init.body);return new Response(JSON.stringify({jobId,status:"rendering"}),{status:202});}throw new Error("Unexpected renderer path");};
  try{
   const characterSpec={id:"hero",name:"Mira revised",archetype:"human"};
-  await server.handlers.get("revise_video_scene")({jobId,sceneNumber:1,patch:{characterAction:"wave",characterExpression:"happy",characterSpec,backgroundSpec:{environment:"forest"}}});
+  await server.handlers.get("revise_video_scene")({jobId,sceneNumber:1,patch:{characterAction:"wave",characterExpression:"happy",characterSpec,backgroundSpec:{environment:"forest"},sceneSpec:{cameraSpec:{zoom:1.2}}}});
   const revised=sent.manifest.voiceoverTracks[0].sceneSpec;
   assert.equal(revised.characters[0].action,"wave");
   assert.equal(revised.characters[0].expression,"happy");
   assert.equal(revised.characters[0].character.name,"Mira revised");
   assert.equal(revised.backgroundSpec.environment,"forest");
+  assert.equal(revised.cameraSpec.zoom,1.2);
+  assert.equal(revised.characters[0].id,"hero");
  }finally{globalThis.fetch=originalFetch;}
 });
 
