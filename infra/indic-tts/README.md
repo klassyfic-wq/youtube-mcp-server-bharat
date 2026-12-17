@@ -1,0 +1,48 @@
+# Self-hosted Indic TTS for Klassyfic
+
+Klassyfic can call a self-hosted VEXYL-TTS service backed by AI4Bharat Indic Parler-TTS. This enables Marathi, Hindi and Indian English voice generation without per-character cloud TTS billing.
+
+## Requirements
+
+- GCP project with Cloud Run, Cloud Build, Artifact Registry and Secret Manager enabled.
+- Hugging Face account; accept the model access conditions for ai4bharat/indic-parler-tts before creating a token.
+- A Hugging Face token supplied only as the HF_TOKEN environment variable when running the deployment script.
+- The TTS model needs roughly 6 GB of disk and 4–6 GB RAM for CPU inference. The deployment script uses 4 vCPU, 8 GiB memory, concurrency 1, and min instances 0.
+- CPU inference can be slow and cold starts can be long. This service may incur Cloud Run/Cloud Build/storage costs even though it has no per-request TTS API fee.
+
+## Deploy
+
+From the repository root:
+
+```bash
+export GCP_PROJECT_ID=crafty-isotope-515315-n7
+export GCP_REGION=asia-south1
+export HF_TOKEN=hf_your_accepted_model_access_token
+bash infra/indic-tts/deploy.sh
+```
+
+The script:
+1. Pins VEXYL-TTS source to commit a275770a391a87bb6d3a130b0e4b283b5fa42e11.
+2. Stores the Hugging Face token and a generated internal API key in Secret Manager.
+3. Builds the upstream CPU Docker image with Cloud Build.
+4. Deploys a scale-to-zero Cloud Run service named klassyfic-indic-tts.
+5. Configures the existing klassyfic-video-renderer service with INDIC_TTS_API_URL and INDIC_TTS_API_KEY.
+
+The VEXYL service is public at the Cloud Run ingress layer but requires its generated X-API-Key secret for all synthesis endpoints. Do not expose or log that key. The renderer receives the same secret through Secret Manager.
+
+## Runtime behavior
+
+The renderer prefers INDIC_TTS_API_URL when configured. The current MCP adapter supports:
+- Marathi -> mr-IN
+- Hindi -> hi-IN
+- English -> en-IN
+- Voice styles: default, warm, formal
+
+If the Indic service is not configured, the renderer can use Piper when a compatible local voice model is provisioned. It never falls back to a paid TTS provider.
+
+## Licensing and model access
+
+- VEXYL-TTS wrapper source is Apache-2.0.
+- AI4Bharat Indic Parler-TTS model is Apache-2.0 and supports Marathi; Hugging Face requires the user to accept the model's access conditions before downloading.
+- Verify upstream source/model terms and third-party notices before redistributing the image.
+- Model and infrastructure costs are separate from API billing.
