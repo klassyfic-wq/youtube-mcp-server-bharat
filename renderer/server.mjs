@@ -577,6 +577,12 @@ const app = http.createServer(async (req,res) => {
       res.writeHead(200, { "content-type": "audio/mpeg", "content-length": audio.length, "cache-control": "no-store", "x-content-type-options": "nosniff", "x-request-id": requestId });
       return res.end(audio);
     }
+    if (req.method === "POST" && url.pathname === "/v1/audio/mix") {
+      const payload = await body(req, 24 * 1024 * 1024);
+      const mixed = await mixDialogueTracks({ tracks: payload.tracks });
+      res.writeHead(200, { "content-type": mixed.mimeType, "content-length": mixed.bytes.length, "cache-control": "private, no-store", "x-content-type-options": "nosniff", "x-audio-provider": mixed.provider, "x-audio-mime-type": mixed.mimeType });
+      return res.end(mixed.bytes);
+    }
     if (req.method === "POST" && url.pathname === "/v1/audio/local-speech") {
       const payload = await body(req, 64 * 1024);
       const audio = await synthesizeLocalSpeech({ text: payload.text, voiceModel: process.env.PIPER_VOICE_MODEL, language: payload.language, style: payload.style });
