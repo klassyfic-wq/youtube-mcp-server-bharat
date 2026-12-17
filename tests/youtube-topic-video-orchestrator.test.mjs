@@ -43,6 +43,9 @@ test("Studio preserves a supplied script, uses a reference image, and queues gen
       return aiResponse();
     }
     if (url.hostname === "paid.example") { calls.paidAi++; return aiResponse(); }
+    if (url.hostname === "renderer.example" && url.pathname === "/v1/characters" && init.method === "POST") {
+      return Response.json({ id: JSON.parse(init.body).character.id }, { status: 201 });
+    }
     if (url.hostname === "renderer.example" && url.pathname === "/render") {
       calls.render++;
       const body = JSON.parse(init.body), manifest = body.manifest;
