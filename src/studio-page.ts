@@ -205,8 +205,13 @@ createJobButton.addEventListener('click',async()=>{
   });
   if(!created.jobId)throw new Error('Animation workflow returned no job ID.');
   activeJobId=created.jobId;
-  jobStatus.textContent='Animation job queued · '+created.jobId+'\nStage: '+created.stage+' · Status: '+created.status+'\nAI-planned scenes · reusable character rig · local frame-by-frame animation · Private preview only.';
   refreshJobButton.style.display='block';
+  if(document.getElementById('voice').value==='self-hosted'){
+   jobStatus.textContent='Initial private animation queued. Waiting for it to finish before adding self-hosted speech…';
+   await addSelfHostedVoice(created,language,document.getElementById('voice-style').value);
+  }else{
+   jobStatus.textContent='Animation job queued · '+created.jobId+'\nStage: '+created.stage+' · Status: '+created.status+'\nAI-planned scenes · reusable character rig · local frame-by-frame animation · Private preview only.';
+  }
  }catch(error){jobStatus.textContent=error instanceof Error?error.message:'Could not start animation workflow.';}
  finally{createJobButton.disabled=false;}
 });
