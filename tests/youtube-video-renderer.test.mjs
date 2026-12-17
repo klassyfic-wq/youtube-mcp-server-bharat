@@ -280,7 +280,7 @@ test("scene revisions retain locally synthesized audio through a short-lived wor
   assert.equal(result.status,"rendering");
   assert.match(sent.manifest.voiceoverTracks[0].audioUrl,/^https:\/\/worker\.example\.test\/media\/audio\//);
   assert.ok([...kv.values.keys()].some(key=>key.startsWith("youtube:video-audio-grant:")));
-  assert.equal(JSON.parse(kv.values.get(manifestKey)).voiceoverTracks[0].audioUrl,sent.manifest.voiceoverTracks[0].audioUrl);
+  assert.equal(JSON.parse(kv.values.get(manifestKey)).voiceoverTracks[0].audioUrl,undefined);
  }finally{globalThis.fetch=originalFetch;}
 });
 
