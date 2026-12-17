@@ -51,14 +51,28 @@ export async function saveCharacter(args){
 }
 
 export async function getCharacter({dataDir,owner,id}){
-  const file=path.join(ownerDir(dataDir,owner),safeId(id)+".json");
-  try{const record=JSON.parse(await readFile(file,"utf8"));if(record.owner!==owner)throw new Error("Character ownership mismatch.");return record;}
-  catch(error){if(error?.code==="ENOENT")return null;throw error;}
+  const dir=ownerDir(dataDir,owner),safe=safeId(id),file=path.join(dir,safe+".json");
+  try{const record=JSON.parse(await readFile(file,"utf8"));if(record.owner!==owner||record.id!==safe)throw new Error("Character ownership or identity mismatch.");return record;}
+  catch(error){
+    if(error?.code!=="ENOENT")throw error;
+    // GCSFuse rename is not a transactional pointer update. If a process stops
+    // after writing the immutable snapshot but before publishing the latest
+    // record, recover the character from its newest completed version.
+    const versionDir=path.join(dir,"versions",safe);
+    let names=[];try{names=await readdir(versionDir);}catch(versionError){if(versionError?.code==="ENOENT")return null;throw versionError;}
+    const versions=names.filter(name=>/^\d{8}\.json$/.test(name)).sort().reverse();
+    for(const name of versions){const version=Number(name.slice(0,8));const record=await getCharacterVersion({dataDir,owner,id:safe,version});if(record)return record;}
+    return null;
+  }
 }
 export async function listCharacters({dataDir,owner}){
   const dir=ownerDir(dataDir,owner);await mkdir(dir,{recursive:true});
-  const names=await readdir(dir);const records=[];
-  for(const name of names){if(!name.endsWith(".json")||!SAFE_ID.test(name.slice(0,-5)))continue;const record=await getCharacter({dataDir,owner,id:name.slice(0,-5)});if(record)records.push(record);}
+  const names=await readdir(dir),ids=new Set();
+  for(const name of names){if(name.endsWith(".json")&&SAFE_ID.test(name.slice(0,-5)))ids.add(name.slice(0,-5));}
+  const versionRoot=path.join(dir,"versions");
+  let versionIds=[];try{versionIds=await readdir(versionRoot);}catch(error){if(error?.code!=="ENOENT")throw error;}
+  for(const id of versionIds)if(SAFE_ID.test(id))ids.add(id);
+  const records=[];for(const id of ids){const record=await getCharacter({dataDir,owner,id});if(record)records.push(record);}
   return records.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
 }
 async function deleteCharacterUnlocked({dataDir,owner,id}){
