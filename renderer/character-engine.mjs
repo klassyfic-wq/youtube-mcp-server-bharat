@@ -82,7 +82,7 @@ export function renderCharacterFrame({spec,width=1920,height=1080,timeSeconds=0,
   if (!Number.isFinite(timeSeconds)||timeSeconds<0||timeSeconds>3600) throw new Error("Character frame time is invalid.");
   if (!ACTIONS.has(action)) action="idle";
   if (!EXPRESSIONS.has(expression)) expression="neutral";
-  if (!COLOR.test(background)) throw new Error("Character frame background must be a hex color.");
+  if (includeBackground && background !== null && !COLOR.test(background)) throw new Error("Character frame background must be a hex color.");
   if (!Number.isFinite(positionX)||!Number.isFinite(positionY)||!Number.isFinite(scale)||scale<0.25||scale>2) throw new Error("Character stage transform is invalid.");
   const byId=new Map(spec.parts.map(part=>[part.id,part]));
   const parts=[...spec.parts].sort((a,b)=>finite(a.z,0)-finite(b.z,0)).map(part=>{
