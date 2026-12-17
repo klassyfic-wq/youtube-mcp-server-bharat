@@ -107,7 +107,7 @@ gcloud builds submit "$TMP_DIR/vexyl-tts" \
   --project "$GCP_PROJECT_ID"
 
 # The model is baked into the image; destroy only the temporary version added by this run.
-gcloud secrets versions destroy "$HF_VERSION" --project "$GCP_PROJECT_ID" --quiet
+gcloud secrets versions destroy "$HF_VERSION" --secret="$HF_SECRET" --project "$GCP_PROJECT_ID" --quiet
 HF_VERSION=""
 
 gcloud run deploy "$TTS_SERVICE" \
