@@ -33,7 +33,7 @@ character = {
     "id": "production-e2e-explorer",
     "name": "Klassyfic E2E Explorer",
     "archetype": "animal",
-    "style": "2D illustrated paper cut",
+    "style": "2D illustrated",
     "palette": {
         "body": "#d9a06c", "hair": "#342b2a", "clothing": "#3d6fa5",
         "accent": "#f0c45b", "outline": "#382d2a", "background": "#8fc9e8"
