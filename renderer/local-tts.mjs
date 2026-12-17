@@ -17,7 +17,7 @@ export async function synthesizeLocalSpeech({text,voiceModel,language,outputDir=
  if(typeof text!=="string"||!text.trim()||text.length>5000)throw new Error("TTS text must contain 1 to 5000 characters.");
  const model=voiceModel||process.env.PIPER_VOICE_MODEL;
  if(typeof model!=="string"||!path.isAbsolute(model))throw new Error("Local Piper voice model is not configured. Set PIPER_VOICE_MODEL to an absolute path; paid TTS fallback is disabled.");
- const prefixes={Marathi:"mr_IN-",Hindi:"hi_IN-",English:"en_US-"};if(language&&prefixes[language]&&!path.basename(model).startsWith(prefixes[language]))throw new Error("Configured Piper model does not match "+language+". Install a licensed "+language+" voice model; paid TTS fallback is disabled.");
+ const prefixes={Marathi:["mr_IN-"],Hindi:["hi_IN-"],English:["en_US-","en_GB-"]};if(language&&prefixes[language]&&!prefixes[language].some(prefix=>path.basename(model).startsWith(prefix)))throw new Error("Configured Piper model does not match "+language+". Install a licensed "+language+" voice model; paid TTS fallback is disabled.");
  const dir=await mkdtemp(path.join(outputDir,"klassyfic-tts-"));
  try{
   const wav=path.join(dir,"speech.wav"),mp3=path.join(dir,"speech.mp3");
