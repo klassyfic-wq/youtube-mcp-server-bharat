@@ -193,6 +193,12 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const manifest=JSON.parse(rawManifest) as Manifest;const track=manifest.voiceoverTracks.find(t=>t.sceneNumber===sceneNumber);if(!track)throw new Error("Scene not found.");
       const dialogueTracks=Array.isArray(track.dialogueAudioTracks)?track.dialogueAudioTracks as Array<Record<string,unknown>>:[];
       if(!dialogueTracks.length||dialogueTracks.length>4)throw new Error("Generate 1 to 4 character-specific voice tracks before mixing.");
+      const cast=track.sceneSpec&&Array.isArray((track.sceneSpec as Record<string,unknown>).characters)?(track.sceneSpec as {characters:Array<Record<string,unknown>>}).characters:[];
+      if(!cast.length)throw new Error("Dialogue mixing requires a saved multi-character scene cast.");
+      const castIds=new Set(cast.map(actor=>String(actor.id??"")));
+      const speakerIds=new Set(dialogueTracks.map(item=>String(item.characterId??"")));
+      if([...speakerIds].some(id=>!castIds.has(id)))throw new Error("A saved speaker audio track does not belong to this scene cast.");
+      for(const actor of cast){const expected=String(actor.dialogue??"").trim();if(expected&&dialogueTracks.find(item=>item.characterId===actor.id)?.text!==expected)throw new Error("Generate or refresh the voice track for every character with dialogue before mixing.");}
       const inputs=[];for(const item of dialogueTracks){const characterId=String(item.characterId||"");const encoded=await env.OAUTH_KV.get(speakerAudioKey(userId,jobId,sceneNumber,characterId));if(!encoded)throw new Error("Speaker audio is missing for "+characterId+".");inputs.push({characterId,audioBase64:encoded,mimeType:String(item.audioMimeType||"audio/mpeg"),startSeconds:Number(item.startSeconds)||0});}
       const endpoint=rendererBase(env);const upstream=await fetch(new URL("/v1/audio/mix",endpoint),{method:"POST",headers:{Authorization:`Bearer ${rendererApiKey(env)}`,"Content-Type":"application/json"},body:JSON.stringify({tracks:inputs}),signal:AbortSignal.timeout(240000)});
       if(!upstream.ok)throw await rendererFailure(upstream,"Local dialogue mixer returned");
