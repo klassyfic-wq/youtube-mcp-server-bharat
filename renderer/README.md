@@ -63,7 +63,7 @@ The `characterSpec` is intentionally independent of any named character. A free-
 
 ## Persistent character library and version history
 
-The private character library is stored below `/data/characters/<owner-hash>/`. Each save creates an immutable JSON snapshot under `versions/<character-id>/<version>.json`; the latest record is also available as `<character-id>.json`. Reference images are stored as version-specific PNG/JPEG/WebP assets so a later reference upload does not overwrite an earlier version. Deleting a character removes its snapshots and associated reference-image files.
+The private character library is stored below `/data/characters/<owner-hash>/`. Each save creates an immutable JSON snapshot under `versions/<character-id>/<version>.json`; the latest record is also available as `<character-id>.json`. Reference images are stored as version-specific PNG/JPEG/WebP assets so a later reference upload does not overwrite an earlier version. Deleting a character removes its snapshots and associated reference-image files. Writes are serialized within each renderer process; until a storage-backed distributed lock is deployed, run the character-library API through a single renderer service instance to prevent cross-instance version races.
 
 Authenticated MCP operations are exposed as `save_animation_character`, `list_animation_characters`, `get_animation_character`, `list_animation_character_versions`, `get_animation_character_version`, and `delete_animation_character`. The renderer API also exposes owner-scoped GET routes for character version lists and individual versions. Storage durability and access permissions still depend on the deployed shared `/data` volume.
 
