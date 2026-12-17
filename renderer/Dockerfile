@@ -1,6 +1,7 @@
 FROM node:22-bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg ca-certificates curl unzip fontconfig fonts-noto-core librsvg2-bin python3 python3-venv libglib2.0-0 libgomp1 libx11-6 libxext6 libxrender1 libsm6 libfontconfig1 libfreetype6 libasound2 && fc-cache -f && rm -rf /var/lib/apt/lists/*
 RUN curl -fsSL -o /tmp/rhubarb.zip https://github.com/DanielSWolf/rhubarb-lip-sync/releases/download/v1.14.0/Rhubarb-Lip-Sync-1.14.0-Linux.zip \
+ && echo "a9a9074862cff47b2d59b8bf399a678a3b0b74f9452ad6ad94cb292913dd8667  /tmp/rhubarb.zip" | sha256sum -c - \
  && mkdir -p /opt/rhubarb \
  && unzip -q /tmp/rhubarb.zip -d /opt/rhubarb \
  && RHUBARB_PATH="$(find /opt/rhubarb -type f -name rhubarb -print -quit)" \
