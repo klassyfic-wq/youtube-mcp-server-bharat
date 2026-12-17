@@ -119,15 +119,15 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
   });
   server.registerTool("synthesize_video_scene_voice",{
     description:"Generate scene narration using the locally installed Piper TTS voice model (no paid TTS fallback), save it to the private job audio artifact, and attach it to the selected scene.",
-    inputSchema:{jobId:z.string().uuid(),sceneNumber:z.number().int().positive(),language:z.enum(["Marathi","Hindi","English"]).optional(),style:z.enum(["default","warm","formal"]).default("default"),characterId:z.string().regex(/^[a-z0-9_-]{1,64}$/i).optional(),startSeconds:z.number().min(0).max(30).default(0),text:z.string().trim().min(1).max(5000)},
-  },async({jobId,sceneNumber,language,style,characterId,startSeconds,text})=>{
+    inputSchema:{jobId:z.string().uuid(),sceneNumber:z.number().int().positive(),language:z.enum(["Marathi","Hindi","English"]).optional(),style:z.enum(["default","warm","formal"]).default("default"),characterId:z.string().regex(/^[a-z0-9_-]{1,64}$/i).optional(),startSeconds:z.number().min(0).max(30).default(0),voiceDescription:z.string().trim().max(300).optional(),text:z.string().trim().min(1).max(5000)},
+  },async({jobId,sceneNumber,language,style,characterId,startSeconds,voiceDescription,text})=>{
     try{
       const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");
       const rawJob=await env.OAUTH_KV.get(jobKey(userId,jobId));if(!rawJob)throw new Error("Video job not found or expired.");
       const job=JSON.parse(rawJob) as Job;if(job.userId!==userId)throw new Error("Video job does not belong to this account.");
       const rawManifest=await env.OAUTH_KV.get(manifestKey(userId,jobId));if(!rawManifest)throw new Error("Video manifest not found.");
       const manifest=JSON.parse(rawManifest) as Manifest;const track=manifest.voiceoverTracks.find(t=>t.sceneNumber===sceneNumber);if(!track)throw new Error("Scene not found in video manifest.");
-      const endpoint=rendererBase(env);const upstream=await fetch(new URL("/v1/audio/local-speech",endpoint),{method:"POST",headers:{Authorization:`Bearer ${rendererApiKey(env)}`,"Content-Type":"application/json"},body:JSON.stringify({text,language:language??manifest.language,style}),signal:AbortSignal.timeout(300000)});
+      const endpoint=rendererBase(env);const upstream=await fetch(new URL("/v1/audio/local-speech",endpoint),{method:"POST",headers:{Authorization:`Bearer ${rendererApiKey(env)}`,"Content-Type":"application/json"},body:JSON.stringify({text,language:language??manifest.language,style,voiceDescription}),signal:AbortSignal.timeout(300000)});
       if(!upstream.ok)throw await rendererFailure(upstream,"Local Piper TTS returned");
       const bytes=new Uint8Array(await upstream.arrayBuffer());if(!bytes.length||bytes.length>(characterId?4:15)*1024*1024)throw new Error("Local TTS audio is empty or exceeds the private artifact limit.");
       let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));
@@ -137,7 +137,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
         const cast=(track.sceneSpec as {characters:Array<Record<string,unknown>>}).characters;const actor=cast.find(item=>item.id===characterId||item.character&&typeof item.character==="object"&&(item.character as Record<string,unknown>).id===characterId);if(!actor)throw new Error("The selected character is not in this scene cast.");
         await env.OAUTH_KV.put(speakerAudioKey(userId,jobId,sceneNumber,characterId),encodedAudio,{expirationTtl:30*24*60*60});
         const dialogueTracks=Array.isArray(track.dialogueAudioTracks)?track.dialogueAudioTracks as Array<Record<string,unknown>>:[];
-        const next={characterId,audioMimeType,startSeconds,text,provider:upstream.headers.get("x-audio-provider")||"local-tts"};
+        const next={characterId,audioMimeType,startSeconds,text,voiceDescription,provider:upstream.headers.get("x-audio-provider")||"local-tts"};
         const prior=dialogueTracks.findIndex(item=>item.characterId===characterId);if(prior>=0)dialogueTracks[prior]=next;else dialogueTracks.push(next);
         track.dialogueAudioTracks=dialogueTracks;
       }else{
