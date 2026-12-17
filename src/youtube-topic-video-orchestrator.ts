@@ -4,8 +4,7 @@ import type { Props } from "./utils.ts";
 import { callAiProvider, type AiProviderEnv } from "./ai-provider.ts";
 
 type OrchestratorEnv = Env & AiProviderEnv & {
-  IMAGE_API_URL?: string; IMAGE_API_KEY?: string; IMAGE_MODEL?: string;
-  TTS_API_URL?: string; TTS_API_KEY?: string; TTS_MODEL?: string; TTS_VOICE?: string;
+  TTS_API_URL?: string; TTS_API_KEY?: string;
   RENDERER_API_URL?: string; RENDERER_API_KEY?: string; MEDIA_BASE_URL?: string; BRAVE_SEARCH_API_KEY?: string;
 };
 const TTL = 30 * 24 * 60 * 60;
@@ -66,51 +65,6 @@ function splitCaption(value: string) {
   const chunks: string[] = [];
   for (let i = 0; i < words.length; i += 8) chunks.push(words.slice(i, i + 8).join(" "));
   return chunks.length ? chunks : [value.trim()];
-}
-function cleanHttps(value: string, name: string) {
-  const url = new URL(value);
-  if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) throw new Error(name + " must be a clean HTTPS URL without credentials, query, or fragment.");
-  return url;
-}
-async function generateImage(env: OrchestratorEnv, prompt: string, aspectRatio: string) {
-  const usesDedicated = Boolean(env.IMAGE_API_URL);
-  const endpointValue = env.IMAGE_API_URL ?? env.TTS_API_URL?.replace(/\/v1\/audio\/speech\/?$/, "/v1/images/generations");
-  const key = usesDedicated ? (env.IMAGE_API_KEY ?? env.TTS_API_KEY) : env.TTS_API_KEY;
-  const model = env.IMAGE_MODEL ?? "gemini-2.5-flash-image";
-  if (!endpointValue || !key) throw new Error("Image provider configuration is incomplete; no image request was sent.");
-  const endpoint = cleanHttps(endpointValue, "IMAGE_API_URL");
-  const visualPrompt = prompt + " Create cinematic high-quality artwork only. Do not render text, letters, numbers, captions, subtitles, logos, labels, signs, watermarks, or pseudo-text.";
-  const result = await fetch(endpoint, {
-    method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ model, prompt: visualPrompt, n: 1, size: aspectRatio === "9:16" ? "1024x1792" : aspectRatio === "1:1" ? "1024x1024" : "1792x1024", response_format: "b64_json" }),
-    signal: AbortSignal.timeout(120000),
-  });
-  if (!result.ok) throw new Error("Image provider returned HTTP " + result.status + ".");
-  const payload = await result.json() as { data?: Array<{ b64_json?: string }> };
-  const encoded = payload.data?.[0]?.b64_json;
-  if (typeof encoded !== "string" || !encoded || encoded.length > 8_388_616) throw new Error("Image provider returned no bounded Base64 image.");
-  const bytes = fromBase64(encoded);
-  if (!bytes.length || bytes.length > 6 * 1024 * 1024) throw new Error("Generated image exceeds the 6 MiB limit.");
-  const png = bytes.length >= 8 && [137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v);
-  const jpeg = bytes.length >= 3 && bytes[0]===255 && bytes[1]===216 && bytes[2]===255;
-  if (!png && !jpeg) throw new Error("Image provider did not return a PNG or JPEG.");
-  return { bytes, format: png ? "png" as const : "jpeg" as const, contentType: png ? "image/png" : "image/jpeg", model };
-}
-async function generateAudio(env: OrchestratorEnv, textValue: string, voice: string) {
-  if (!env.TTS_API_URL || !env.TTS_API_KEY || !env.TTS_MODEL) throw new Error("TTS provider configuration is incomplete; no speech request was sent.");
-  const endpoint = cleanHttps(env.TTS_API_URL, "TTS_API_URL");
-  const result = await fetch(endpoint, {
-    method: "POST",
-    headers: { Authorization: "Bearer " + env.TTS_API_KEY, "Content-Type": "application/json", Accept: "audio/mpeg" },
-    body: JSON.stringify({ model: env.TTS_MODEL, voice, input: textValue, response_format: "mp3", sample_rate: 48000 }),
-    signal: AbortSignal.timeout(120000),
-  });
-  if (!result.ok) throw new Error("TTS provider returned HTTP " + result.status + ".");
-  const contentType = (result.headers.get("content-type") ?? "").toLowerCase();
-  if (!contentType.includes("audio/mpeg") && !contentType.includes("audio/mp3")) throw new Error("TTS provider returned an unsupported audio content type.");
-  const bytes = new Uint8Array(await result.arrayBuffer());
-  if (!bytes.length || bytes.length > 18 * 1024 * 1024) throw new Error("Generated audio is empty or exceeds the 18 MiB limit.");
-  return { bytes, contentType };
 }
 async function researchPublicSources(query: string, braveSearchApiKey?: string) {
   const headers = { "Accept": "application/json", "User-Agent": "KlassyficStudio/1.0 (public educational research)" };
