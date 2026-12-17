@@ -16,6 +16,7 @@ const jobKey = (u:string,j:string)=>`youtube:video-job:${u}:${j}`;
 const manifestKey = (u:string,j:string)=>`youtube:video-media-manifest:${u}:${j}`;
 const revisionKey = (u:string,j:string,r:number)=>`youtube:video-revision:${u}:${j}:${r}`;
 const audioKey = (u:string,j:string,n:number)=>`youtube:video-audio:${u}:${j}:${n}`;
+const speakerAudioKey = (u:string,j:string,n:number,c:string)=>`youtube:video-speaker-audio:${u}:${j}:${n}:${c}`;
 const imageKey = (u:string,j:string,n:number)=>`youtube:video-image:${u}:${j}:${n}`;
 const previewGrantKey = (t:string)=>`youtube:video-preview-grant:${t}`;
 const audioGrantKey = (t:string)=>`youtube:audio-download-grant:${t}`;
@@ -118,8 +119,8 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
   });
   server.registerTool("synthesize_video_scene_voice",{
     description:"Generate scene narration using the locally installed Piper TTS voice model (no paid TTS fallback), save it to the private job audio artifact, and attach it to the selected scene.",
-    inputSchema:{jobId:z.string().uuid(),sceneNumber:z.number().int().positive(),language:z.enum(["Marathi","Hindi","English"]).optional(),style:z.enum(["default","warm","formal"]).default("default"),text:z.string().trim().min(1).max(5000)},
-  },async({jobId,sceneNumber,language,style,text})=>{
+    inputSchema:{jobId:z.string().uuid(),sceneNumber:z.number().int().positive(),language:z.enum(["Marathi","Hindi","English"]).optional(),style:z.enum(["default","warm","formal"]).default("default"),characterId:z.string().regex(/^[a-z0-9_-]{1,64}$/i).optional(),startSeconds:z.number().min(0).max(30).default(0),text:z.string().trim().min(1).max(5000)},
+  },async({jobId,sceneNumber,language,style,characterId,startSeconds,text})=>{
     try{
       const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");
       const rawJob=await env.OAUTH_KV.get(jobKey(userId,jobId));if(!rawJob)throw new Error("Video job not found or expired.");
@@ -128,12 +129,48 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const manifest=JSON.parse(rawManifest) as Manifest;const track=manifest.voiceoverTracks.find(t=>t.sceneNumber===sceneNumber);if(!track)throw new Error("Scene not found in video manifest.");
       const endpoint=rendererBase(env);const upstream=await fetch(new URL("/v1/audio/local-speech",endpoint),{method:"POST",headers:{Authorization:`Bearer ${rendererApiKey(env)}`,"Content-Type":"application/json"},body:JSON.stringify({text,language:language??manifest.language,style}),signal:AbortSignal.timeout(300000)});
       if(!upstream.ok)throw await rendererFailure(upstream,"Local Piper TTS returned");
-      const bytes=new Uint8Array(await upstream.arrayBuffer());if(!bytes.length||bytes.length>15*1024*1024)throw new Error("Local TTS audio is empty or exceeds the private KV artifact limit.");
+      const bytes=new Uint8Array(await upstream.arrayBuffer());if(!bytes.length||bytes.length>(characterId?4:15)*1024*1024)throw new Error("Local TTS audio is empty or exceeds the private artifact limit.");
+      let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));
+      const encodedAudio=btoa(binary),audioMimeType=upstream.headers.get("x-audio-mime-type")||upstream.headers.get("content-type")||"audio/mpeg";
+      if(characterId){
+        if(!track.sceneSpec||!Array.isArray((track.sceneSpec as Record<string,unknown>).characters))throw new Error("Speaker-specific TTS requires a multi-character scene.");
+        const cast=(track.sceneSpec as {characters:Array<Record<string,unknown>>}).characters;const actor=cast.find(item=>item.id===characterId||item.character&&typeof item.character==="object"&&(item.character as Record<string,unknown>).id===characterId);if(!actor)throw new Error("The selected character is not in this scene cast.");
+        await env.OAUTH_KV.put(speakerAudioKey(userId,jobId,sceneNumber,characterId),encodedAudio,{expirationTtl:30*24*60*60});
+        const dialogueTracks=Array.isArray(track.dialogueAudioTracks)?track.dialogueAudioTracks as Array<Record<string,unknown>>:[];
+        const next={characterId,audioMimeType,startSeconds,text,provider:upstream.headers.get("x-audio-provider")||"local-tts"};
+        const prior=dialogueTracks.findIndex(item=>item.characterId===characterId);if(prior>=0)dialogueTracks[prior]=next;else dialogueTracks.push(next);
+        track.dialogueAudioTracks=dialogueTracks;
+      }else{
+        await env.OAUTH_KV.put(audioKey(userId,jobId,sceneNumber),encodedAudio,{expirationTtl:30*24*60*60});
+        track.audioArtifactRef="local-tts";track.audioMimeType=audioMimeType;track.narrationText=text;
+      }
+      manifest.programmaticAudioMode="narration_with_music";
+      await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(manifest),{expirationTtl:30*24*60*60});
+      return response({jobId,sceneNumber,characterId:characterId??null,provider:upstream.headers.get("x-audio-provider")||"local-tts",audioMimeType,audioBytes:bytes.length,status:"saved",nextAction:characterId?"Call mix_video_scene_dialogue after generating all speaker tracks.":"Scene narration is ready for a private render.",paidFallback:false});
+    }catch(e){return failure(e);}
+  });
+
+  server.registerTool("mix_video_scene_dialogue",{
+    description:"Mix the saved per-character local TTS tracks for a multi-character scene into one synchronized private scene audio artifact. Call after synthesize_video_scene_voice with characterId for each speaker.",
+    inputSchema:{jobId:z.string().uuid(),sceneNumber:z.number().int().positive()},
+  },async({jobId,sceneNumber})=>{
+    try{
+      const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");
+      const rawJob=await env.OAUTH_KV.get(jobKey(userId,jobId));if(!rawJob)throw new Error("Video job not found or expired.");
+      const job=JSON.parse(rawJob) as Job;if(job.userId!==userId)throw new Error("Video job does not belong to this account.");
+      const rawManifest=await env.OAUTH_KV.get(manifestKey(userId,jobId));if(!rawManifest)throw new Error("Video manifest not found.");
+      const manifest=JSON.parse(rawManifest) as Manifest;const track=manifest.voiceoverTracks.find(t=>t.sceneNumber===sceneNumber);if(!track)throw new Error("Scene not found.");
+      const dialogueTracks=Array.isArray(track.dialogueAudioTracks)?track.dialogueAudioTracks as Array<Record<string,unknown>>:[];
+      if(!dialogueTracks.length||dialogueTracks.length>4)throw new Error("Generate 1 to 4 character-specific voice tracks before mixing.");
+      const inputs=[];for(const item of dialogueTracks){const characterId=String(item.characterId||"");const encoded=await env.OAUTH_KV.get(speakerAudioKey(userId,jobId,sceneNumber,characterId));if(!encoded)throw new Error("Speaker audio is missing for "+characterId+".");inputs.push({characterId,audioBase64:encoded,mimeType:String(item.audioMimeType||"audio/mpeg"),startSeconds:Number(item.startSeconds)||0});}
+      const endpoint=rendererBase(env);const upstream=await fetch(new URL("/v1/audio/mix",endpoint),{method:"POST",headers:{Authorization:`Bearer ${rendererApiKey(env)}`,"Content-Type":"application/json"},body:JSON.stringify({tracks:inputs}),signal:AbortSignal.timeout(240000)});
+      if(!upstream.ok)throw await rendererFailure(upstream,"Local dialogue mixer returned");
+      const bytes=new Uint8Array(await upstream.arrayBuffer());if(!bytes.length||bytes.length>15*1024*1024)throw new Error("Mixed dialogue audio is empty or exceeds the private artifact limit.");
       let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));
       await env.OAUTH_KV.put(audioKey(userId,jobId,sceneNumber),btoa(binary),{expirationTtl:30*24*60*60});
-      track.audioArtifactRef="local-tts";track.audioMimeType=upstream.headers.get("x-audio-mime-type")||upstream.headers.get("content-type")||"audio/mpeg";track.narrationText=text;manifest.programmaticAudioMode="narration_with_music";
-      await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(manifest),{expirationTtl:30*24*60*60});
-      return response({jobId,sceneNumber,provider:upstream.headers.get("x-audio-provider")||"local-tts",audioMimeType:track.audioMimeType,audioBytes:bytes.length,status:"saved",paidFallback:false});
+      track.audioArtifactRef="local-tts-mix";track.audioMimeType=upstream.headers.get("x-audio-mime-type")||"audio/mpeg";track.narrationText=dialogueTracks.map(item=>String(item.text||"")).join(" ");
+      manifest.programmaticAudioMode="narration_with_music";await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(manifest),{expirationTtl:30*24*60*60});
+      return response({jobId,sceneNumber,speakerCount:inputs.length,audioBytes:bytes.length,provider:"ffmpeg-local-mix",status:"saved",nextAction:"Call align_video_scene_lipsync once per character, then revise_video_scene to queue the updated private render."});
     }catch(e){return failure(e);}
   });
   server.registerTool("align_video_scene_lipsync",{
