@@ -15,6 +15,7 @@ import { encodeRenderManifest, decodeRenderManifest } from "./render-job-manifes
 import { reconcileCloudRunResult } from "./cloud-run-reconcile.mjs";
 import { generateImageToVideo, imageToVideoPrompt, isAiMotionProviderUnavailable, resolveAiMotionPolicy } from "./ai-motion.mjs";
 import { resolveGoogleFlowAssetPath } from "./google-flow-assets.mjs";
+import { saveCharacter, listCharacters, getCharacter, deleteCharacter, listCharacterVersions, getCharacterVersion } from "./character-library.mjs";
 
 const PORT = Number(process.env.PORT || 8787);
 const SECRET = process.env.RENDERER_SHARED_SECRET;
@@ -618,6 +619,16 @@ const app = http.createServer(async (req,res) => {
     if (req.method === "GET" && characterMatch) {
       const record = await getCharacter({ dataDir: DATA_DIR, owner: url.searchParams.get("owner"), id: characterMatch[1] });
       return record ? send(res, 200, record) : send(res, 404, { error: "Character not found." });
+    }
+    const characterVersionMatch = url.pathname.match(/^\/v1\/characters\/([a-z0-9_-]{1,64})\/versions\/(\d+)$/i);
+    if (req.method === "GET" && characterVersionMatch) {
+      const record = await getCharacterVersion({ dataDir: DATA_DIR, owner: url.searchParams.get("owner"), id: characterVersionMatch[1], version: Number(characterVersionMatch[2]) });
+      return record ? send(res, 200, record) : send(res, 404, { error: "Character version not found." });
+    }
+    const characterVersionsMatch = url.pathname.match(/^\/v1\/characters\/([a-z0-9_-]{1,64})\/versions$/i);
+    if (req.method === "GET" && characterVersionsMatch) {
+      const versions = await listCharacterVersions({ dataDir: DATA_DIR, owner: url.searchParams.get("owner"), id: characterVersionsMatch[1] });
+      return send(res, 200, { characterId: characterVersionsMatch[1], versions });
     }
     if (req.method === "DELETE" && characterMatch) {
       return send(res, 200, await deleteCharacter({ dataDir: DATA_DIR, owner: url.searchParams.get("owner"), id: characterMatch[1] }));
