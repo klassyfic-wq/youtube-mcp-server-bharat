@@ -28,7 +28,7 @@ async function synthesizeIndicParler({text,language,style="default"}){
  }
  throw new Error("Self-hosted Indic TTS timed out after 4 minutes.");
 }
-\nfunction execute(command,args,{input,timeoutMs=90000}={}){
+function execute(command,args,{input,timeoutMs=90000}={}){
  return new Promise((resolve,reject)=>{
   const child=spawn(command,args,{stdio:["pipe","ignore","pipe"]});let stderr="";
   const timer=setTimeout(()=>{child.kill("SIGKILL");reject(new Error(command+" timed out."));},timeoutMs);
