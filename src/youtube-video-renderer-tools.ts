@@ -407,9 +407,10 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       if(patch.sceneSpec&&Array.isArray(track.dialogueAudioTracks)&&track.dialogueAudioTracks.length){
         const oldCast=Array.isArray((track.sceneSpec as Record<string,unknown>)?.characters)?(track.sceneSpec as {characters:Array<Record<string,unknown>>}).characters:[];
         const newCast=Array.isArray((patch.sceneSpec as Record<string,unknown>).characters)?(patch.sceneSpec as {characters:Array<Record<string,unknown>>}).characters:[];
-        const oldDialogue=new Map(oldCast.map(actor=>[String(actor.id??""),String(actor.dialogue??"")]));
-        const changedDialogue=newCast.some(actor=>oldDialogue.get(String(actor.id??""))!==String(actor.dialogue??""))||oldDialogue.size!==newCast.length;
-        if(changedDialogue)throw new Error("Character dialogue changed but saved speaker audio is now stale. Re-synthesize each changed speaker, mix the dialogue tracks, align lip sync, then call revise_video_scene again.");
+        const expectedSpeakers=new Map(newCast.filter(actor=>String(actor.dialogue??"").trim()).map(actor=>[String(actor.id??""),String(actor.dialogue??"")]));
+        const savedSpeakers=new Map((track.dialogueAudioTracks as Array<Record<string,unknown>>).map(item=>[String(item.characterId??""),String(item.text??"")]));
+        const changedDialogue=expectedSpeakers.size!==savedSpeakers.size||[...expectedSpeakers].some(([id,text])=>savedSpeakers.get(id)!==text);
+        if(changedDialogue)throw new Error("Character dialogue does not match the saved speaker audio. Synthesize each changed speaker using its revised text, mix the dialogue tracks, align lip sync, then call revise_video_scene again.");
       }
       Object.assign(track,patch);
       let cursor=0;for(const item of [...manifest.voiceoverTracks].sort((a,b)=>a.sceneNumber-b.sceneNumber)){item.startSeconds=cursor;cursor+=item.durationSeconds;}
