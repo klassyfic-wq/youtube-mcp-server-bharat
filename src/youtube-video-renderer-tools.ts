@@ -176,9 +176,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const singleCharacterId=sceneCast.length===1?String(sceneCast[0].id??""):"";
       const nextAction=characterId
         ? (singleCharacterId&&startSeconds===0 ? "Call align_video_scene_lipsync with characterId "+singleCharacterId+", then call revise_video_scene to queue the private audio-backed render." : "Call mix_video_scene_dialogue after generating all speaker tracks, then align lip sync for each speaker.")
-        : singleCharacterId
-          ? "Call align_video_scene_lipsync with characterId "+singleCharacterId+", then call revise_video_scene to queue the private audio-backed render."
-          : "Call revise_video_scene to queue the private narration-backed render.";
+        : "Call revise_video_scene to queue the private narration-backed render.";
       return response({jobId,sceneNumber,characterId:characterId??null,provider:upstream.headers.get("x-audio-provider")||"local-tts",audioMimeType,audioBytes:bytes.length,status:"saved",nextAction,paidFallback:false});
     }catch(e){return failure(e);}
   });
