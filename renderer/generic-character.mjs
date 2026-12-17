@@ -1,5 +1,5 @@
 import { renderCharacterFrame as renderVectorCharacterFrame, validateCharacterSpec as validateVectorCharacterSpec } from "./character-engine.mjs";
-const ACTIONS = new Set(["idle","wave","talk","walk","run","jump","dance","point"]);
+const ACTIONS = new Set(["idle","wave","talk","walk","run","jump","dance","point","turn","sit"]);
 const EXPRESSIONS = new Set(["happy","sad","surprised","angry","thinking","neutral"]);
 const clamp = (n,a,b) => Math.min(b,Math.max(a,n));
 const esc = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]));
