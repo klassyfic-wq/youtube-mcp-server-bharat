@@ -74,7 +74,7 @@ export async function listCharacterVersions({dataDir,owner,id}){
   const dir=path.join(base,"versions",safe);
   let names=[];try{names=await readdir(dir);}catch(error){if(error?.code==="ENOENT")return [];throw error;}
   const versions=[];
-  for(const name of names){if(!/^\\d{8}\\.json$/.test(name))continue;const version=Number(name.slice(0,8));const record=await getCharacterVersion({dataDir,owner,id:safe,version});if(record)versions.push({version:record.version,updatedAt:record.updatedAt,name:record.character.name});}
+  for(const name of names){if(!/^\d{8}\.json$/.test(name))continue;const version=Number(name.slice(0,8));const record=await getCharacterVersion({dataDir,owner,id:safe,version});if(record)versions.push({version:record.version,updatedAt:record.updatedAt,name:record.character.name});}
   return versions.sort((a,b)=>a.version-b.version);
 }
 export async function getCharacterVersion({dataDir,owner,id,version}){
