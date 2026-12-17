@@ -189,7 +189,8 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
       const topic = (input.topic?.trim() || scriptText.slice(0, 300)).replace(/\s+/g, " ");
       const title = input.title.trim();
       const language = input.language.trim();
-      const research = input.research ? await researchPublicSources(input.topic?.trim() || input.characterName || title) : { sources: [], context: "Research was disabled by the user." };
+      const researchQuery = [input.characterName, input.topic?.trim() || topic, title].filter(Boolean).join(" ");
+      const research = input.research ? await researchPublicSources(researchQuery) : { sources: [], context: "Research was disabled by the user." };
       const userPrompt = {
         topic, title, language, targetSeconds, audience: input.audience, tone: input.tone,
         userScript: scriptText || null,
