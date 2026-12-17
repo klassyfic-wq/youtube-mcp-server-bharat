@@ -1,6 +1,6 @@
 FROM node:22-bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg ca-certificates fontconfig fonts-noto-core librsvg2-bin python3 python3-venv && fc-cache -f && rm -rf /var/lib/apt/lists/*
-RUN python3 -m venv /opt/piper && /opt/piper/bin/pip install --no-cache-dir --upgrade pip && /opt/piper/bin/pip install --no-cache-dir piper-tts && ln -s /opt/piper/bin/piper /usr/local/bin/piper
+RUN python3 -m venv /opt/piper && /opt/piper/bin/pip install --no-cache-dir --upgrade pip && /opt/piper/bin/pip install --no-cache-dir piper-tts==1.9.2 && ln -s /opt/piper/bin/piper /usr/local/bin/piper
 WORKDIR /app
 COPY server.mjs ./server.mjs
 COPY google-media.mjs ./google-media.mjs
