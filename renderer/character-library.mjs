@@ -36,6 +36,12 @@ async function saveCharacterUnlocked({dataDir,owner,character,metadata={},refere
   const target=path.join(dir,id+".json"), temp=target+"."+randomUUID()+".tmp";
   await writeFile(temp,JSON.stringify(record,null,2),{encoding:"utf8",mode:0o600});
   await rename(temp,target);
+  const versionDir=path.join(dir,"versions",id);
+  await mkdir(versionDir,{recursive:true});
+  const versionTarget=path.join(versionDir,String(record.version).padStart(8,"0")+".json");
+  const versionTemp=versionTarget+"."+randomUUID()+".tmp";
+  await writeFile(versionTemp,JSON.stringify(record,null,2),{encoding:"utf8",mode:0o600});
+  await rename(versionTemp,versionTarget);
   return record;
 }
 export async function saveCharacter(args){
@@ -59,7 +65,24 @@ async function deleteCharacterUnlocked({dataDir,owner,id}){
   const dir=ownerDir(dataDir,owner),file=path.join(dir,safeId(id)+".json");
   const referenceFile=record?.metadata?.referenceImageFile;
   if(referenceFile===id+".reference.png"||referenceFile===id+".reference.jpg"||referenceFile===id+".reference.webp")await rm(path.join(dir,referenceFile),{force:true});
-  await rm(file,{force:true});return {id,deleted:true};
+  await rm(file,{force:true});await rm(path.join(dir,"versions",safeId(id)),{recursive:true,force:true});return {id,deleted:true};
+}
+
+
+export async function listCharacterVersions({dataDir,owner,id}){
+  const base=ownerDir(dataDir,owner),safe=safeId(id);
+  const dir=path.join(base,"versions",safe);
+  let names=[];try{names=await readdir(dir);}catch(error){if(error?.code==="ENOENT")return [];throw error;}
+  const versions=[];
+  for(const name of names){if(!/^\\d{8}\\.json$/.test(name))continue;const version=Number(name.slice(0,8));const record=await getCharacterVersion({dataDir,owner,id:safe,version});if(record)versions.push({version:record.version,updatedAt:record.updatedAt,name:record.character.name});}
+  return versions.sort((a,b)=>a.version-b.version);
+}
+export async function getCharacterVersion({dataDir,owner,id,version}){
+  const safe=safeId(id);
+  if(!Number.isSafeInteger(version)||version<1)throw new Error("Invalid character version.");
+  const file=path.join(ownerDir(dataDir,owner),"versions",safe,String(version).padStart(8,"0")+".json");
+  try{const record=JSON.parse(await readFile(file,"utf8"));if(record.owner!==owner||record.id!==safe||record.version!==version)throw new Error("Character version ownership or identity mismatch.");return record;}
+  catch(error){if(error?.code==="ENOENT")return null;throw error;}
 }
 
 export async function deleteCharacter(args){
