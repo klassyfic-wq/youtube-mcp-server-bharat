@@ -41,3 +41,15 @@ test("rejects cyclic parent rigs",()=>{
   {id:"b",shape:"circle",cx:0,cy:0,r:5,parent:"a"}
  ]}),/cycle/);
 });
+
+test("supports layered motion channels and gaze offsets on editable pupils",()=>{
+ const rig={name:"Gaze actor",parts:[
+  {id:"head",shape:"ellipse",cx:960,cy:470,rx:150,ry:170,fill:"#e2aa77",z:1,motions:["bob","jump"]},
+  {id:"pupil",shape:"circle",cx:960,cy:440,r:12,fill:"#222222",z:2,parent:"head",gaze:true,motions:["blink","sway"]}
+ ]};
+ const svg=renderCharacterFrame({spec:rig,action:"wave",timeSeconds:.25,gazeX:7,gazeY:-5,includeBackground:false,background:null});
+ assert.match(svg,/part-pupil/);
+ assert.match(svg,/translate\(7\.000 -5\.000\)/);
+ assert.throws(()=>validateCharacterSpec({name:"bad",parts:[{id:"x",shape:"circle",cx:0,cy:0,r:-2}]}),/positive r/);
+ assert.throws(()=>validateCharacterSpec({name:"bad",parts:[{id:"x",shape:"circle",cx:0,cy:0,r:2,motions:["wave","wave"]}]}),/Invalid motion channels/);
+});
