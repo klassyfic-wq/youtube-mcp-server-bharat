@@ -32,18 +32,28 @@ export function buildMultiCharacterFrames({scene,durationSeconds,fps=24,width=19
   if (!Number.isFinite(durationSeconds) || durationSeconds <= 0 || durationSeconds > 30) throw new Error("Multi-character scene duration must be greater than 0 and no more than 30 seconds.");
   if (!Number.isInteger(fps) || fps < 1 || fps > 30) throw new Error("Multi-character frame rate must be between 1 and 30 fps.");
   const spec=validateMultiCharacterScene(scene);
+  const compactStage=width/height<1.2;
+  const viewWidth=1080*width/height,viewHeight=1080;
+  const stagePositions=spec.characters.map((actor,index)=>compactStage
+    ? {x:960,y:1080*(index+1)/(spec.characters.length+1),scale:Math.min(actor.scale,.82/Math.sqrt(spec.characters.length))}
+    : {x:actor.positionX,y:actor.positionY,scale:actor.scale});
   return Array.from({length:Math.ceil(durationSeconds*fps)},(_,frameIndex)=>{
     const timeSeconds=frameIndex/fps;
     const layers=spec.characters.map((actor,index)=>{
       const cue=actor.mouthCues.find(c=>timeSeconds>=c.start&&timeSeconds<c.end);
-      let positionX=actor.positionX, action=(cue||actor.dialogue)? "talk":actor.action, expression=actor.expression, gazeX=0;
-      const target=spec.characters.find(item=>item.id===actor.gazeTarget);
-      if(target)gazeX=target.positionX<actor.positionX?-7:7;
+      let positionX=stagePositions[index].x,positionY=stagePositions[index].y, action=(cue||actor.dialogue)? "talk":actor.action, expression=actor.expression, gazeX=0;
+      const targetIndex=spec.characters.findIndex(item=>item.id===actor.gazeTarget);
+      const target=targetIndex>=0?stagePositions[targetIndex]:null;
+      if(target&&!compactStage)gazeX=target.x<positionX?-7:7;
       for(const interaction of spec.interactions){
         if(interaction.actorId!==actor.id||timeSeconds<interaction.startSeconds||timeSeconds>interaction.endSeconds)continue;
-        const other=spec.characters.find(item=>item.id===interaction.targetId);if(!other)continue;
+        const otherIndex=spec.characters.findIndex(item=>item.id===interaction.targetId);if(otherIndex<0)continue;
+        const other=stagePositions[otherIndex];
         const progress=clamp((timeSeconds-interaction.startSeconds)/(interaction.endSeconds-interaction.startSeconds),0,1);
-        if(interaction.type==="approach")positionX=actor.positionX+(other.positionX-actor.positionX)*progress*.45;
+        if(interaction.type==="approach"){
+          if(compactStage)positionY=stagePositions[index].y+(other.y-stagePositions[index].y)*progress*.3;
+          else positionX=stagePositions[index].x+(other.x-stagePositions[index].x)*progress*.45;
+        }
         if(interaction.type==="wave_to")action="wave";
         if(interaction.type==="point_to"||interaction.type==="handoff")action="point";
         if(interaction.type==="react_to")expression="surprised";
@@ -51,14 +61,14 @@ export function buildMultiCharacterFrames({scene,durationSeconds,fps=24,width=19
       }
       const svg=renderGenericCharacterFrame({
         character:actor.character,width,height,timeSeconds,action,expression,
-        backgroundSpec:spec.backgroundSpec,includeBackground:index===0,positionX,positionY:actor.positionY,
-        actorScale:actor.scale,mouthShape:cue?.shape,gazeX,showTitle:false
+        backgroundSpec:spec.backgroundSpec,includeBackground:index===0,positionX,positionY,
+        actorScale:stagePositions[index].scale,mouthShape:cue?.shape,gazeX,showTitle:false
       });
       const inner=svg.replace(/^<svg[^>]*>/,"").replace(/<\/svg>\s*$/,"").replace(/<text x="960" y="90"[\s\S]*?<\/text>/g,"");
       return inner;
     });
     const heading=spec.title?'<text x="960" y="78" text-anchor="middle" font-family="sans-serif" font-size="36" font-weight="700" fill="#fff">'+spec.title.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]))+'</text>':"";
-    const viewWidth=1920/spec.camera.zoom,viewHeight=1080/spec.camera.zoom,viewX=(1920-viewWidth)/2+spec.camera.offsetX,viewY=(1080-viewHeight)/2+spec.camera.offsetY;
-    return '<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="'+viewX+' '+viewY+' '+viewWidth+' '+viewHeight+'">'+layers.join("")+heading+'</svg>';
+    const cameraWidth=viewWidth/spec.camera.zoom,cameraHeight=viewHeight/spec.camera.zoom,cameraX=(1920-cameraWidth)/2+spec.camera.offsetX,cameraY=(1080-cameraHeight)/2+spec.camera.offsetY;
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="'+cameraX+' '+cameraY+' '+cameraWidth+' '+cameraHeight+'">'+layers.join("")+heading+'</svg>';
   });
 }
