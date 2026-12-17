@@ -20,3 +20,12 @@ test("renders multiple animated character layers and a shot-level camera viewBox
  assert.match(frames[0],/viewBox=/);
  assert.match(frames[0],/Friends meet/);
 });
+
+test("renders a single-character scene centered on stage for narration lip-sync",()=>{
+ const single={title:"Solo hero",characters:[{id:"solo",character:character("solo","Mira"),action:"talk",expression:"happy",mouthCues:[{start:0,end:0.5,shape:"A"}]}]};
+ assert.equal(validateMultiCharacterScene(single).characters.length,1);
+ const frames=buildMultiCharacterFrames({scene:single,durationSeconds:1,fps:2});
+ assert.equal(frames.length,2);
+ assert.match(frames[0],/Mira/);
+ assert.match(frames[0],/viewBox=/);
+});
