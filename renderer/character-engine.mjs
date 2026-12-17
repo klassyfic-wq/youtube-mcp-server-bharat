@@ -1,6 +1,7 @@
 const ACTIONS = new Set(["idle","wave","talk","walk","run","jump","point","dance","turn","sit"]);
 const EXPRESSIONS = new Set(["neutral","happy","surprised","thinking","sad","angry"]);
 const SHAPES = new Set(["ellipse","circle","rect","path"]);
+const MOTIONS = new Set(["bob","sway","wave","walk","blink","talk","tail","jump","dance","turn","point","sit"]);
 const COLOR = /^#[0-9a-f]{6}$/i;
 const PATH = /^[MmLlHhVvCcSsQqTtAaZz0-9eE+.,\s-]+$/;
 
@@ -34,7 +35,8 @@ export function validateCharacterSpec(spec) {
     if (part.z !== undefined && (!Number.isFinite(part.z)||Math.abs(part.z)>1000)) throw new Error(`Invalid z-order for part ${part.id}.`);
     if (part.expressions !== undefined && (!Array.isArray(part.expressions)||part.expressions.some(value=>!EXPRESSIONS.has(value)))) throw new Error(`Invalid expression visibility for part ${part.id}.`);
     if (part.viseme !== undefined && !["A","B","C","D","E","F","G","H","X"].includes(part.viseme)) throw new Error(`Invalid viseme for part ${part.id}.`);
-    if (part.motion !== undefined && !["bob","sway","wave","walk","blink","talk","tail","jump","dance","turn","point","sit"].includes(part.motion)) throw new Error(`Unsupported motion channel for part ${part.id}.`);
+    if (part.motion !== undefined && !MOTIONS.has(part.motion)) throw new Error(`Unsupported motion channel for part ${part.id}.`);
+    if (part.motions !== undefined && (!Array.isArray(part.motions)||part.motions.length>6||new Set(part.motions).size!==part.motions.length||part.motions.some(channel=>!MOTIONS.has(channel)))) throw new Error(`Invalid motion channels for part ${part.id}.`);
   }
   const byId=new Map(spec.parts.map(part=>[part.id,part]));
   for (const part of spec.parts) {
@@ -72,8 +74,9 @@ function motionOffset(channel,t,action) {
 function renderPart(part, t, action, expression, mouthShape) {
   const x = finite(part.x, finite(part.cx));
   const y = finite(part.y, finite(part.cy));
-  const [dx,dy] = motionOffset(part.motion,t,action);
-  const rotation = finite(part.rotation) + (part.motion==="jump" ? 0 : motionFor(part.motion,t,action));
+  const channels=Array.isArray(part.motions)?part.motions:part.motion?[part.motion]:[];
+  const [dx,dy]=channels.reduce((total,channel)=>{const offset=motionOffset(channel,t,action);return [total[0]+offset[0],total[1]+offset[1]];},[0,0]);
+  const rotation=finite(part.rotation)+channels.reduce((total,channel)=>total+(channel==="jump"?0:motionFor(channel,t,action)),0);
   const px = finite(part.pivotX,x), py = finite(part.pivotY,y);
   const transform = `translate(${number(dx)} ${number(dy)}) rotate(${number(rotation)} ${number(px)} ${number(py)})`;
   const fill = part.fill || "none", stroke = part.stroke || "none", sw = number(finite(part.strokeWidth,0));
@@ -83,7 +86,7 @@ function renderPart(part, t, action, expression, mouthShape) {
   if (part.shape === "rect") shape = `<rect x="${number(x)}" y="${number(y)}" width="${number(part.width)}" height="${number(part.height)}" rx="${number(finite(part.rx,0))}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`;
   if (part.shape === "path") shape = `<path d="${escapeXml(part.d)}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`;
   const visible = (!Array.isArray(part.expressions) || part.expressions.includes(expression)) && (!part.viseme || part.viseme===mouthShape);
-  const opacity = visible ? (part.motion === "blink" ? Math.max(0.05,1-motionFor("blink",t,action)) : 1) : 0;
+  const opacity = visible ? (channels.includes("blink") ? Math.max(0.05,1-motionFor("blink",t,action)) : 1) : 0;
   return `<g id="part-${part.id}" transform="${transform}" opacity="${number(opacity)}">${shape}</g>`;
 }
 
@@ -101,8 +104,9 @@ export function renderCharacterFrame({spec,width=1920,height=1080,timeSeconds=0,
     while(parent&&depth++<100){
       const ancestor=byId.get(parent);if(!ancestor)break;
       const ax=finite(ancestor.x,finite(ancestor.cx)),ay=finite(ancestor.y,finite(ancestor.cy));
-      const [dx,dy]=motionOffset(ancestor.motion,timeSeconds,action);
-      const rotation=finite(ancestor.rotation)+(ancestor.motion==="jump"?0:motionFor(ancestor.motion,timeSeconds,action));
+      const channels=Array.isArray(ancestor.motions)?ancestor.motions:ancestor.motion?[ancestor.motion]:[];
+      const [dx,dy]=channels.reduce((total,channel)=>{const offset=motionOffset(channel,timeSeconds,action);return [total[0]+offset[0],total[1]+offset[1]];},[0,0]);
+      const rotation=finite(ancestor.rotation)+channels.reduce((total,channel)=>total+(channel==="jump"?0:motionFor(channel,timeSeconds,action)),0);
       const px=finite(ancestor.pivotX,ax),py=finite(ancestor.pivotY,ay);
       rendered='<g transform="translate('+number(dx)+' '+number(dy)+') rotate('+number(rotation)+' '+number(px)+' '+number(py)+')">'+rendered+'</g>';
       parent=ancestor.parent;
