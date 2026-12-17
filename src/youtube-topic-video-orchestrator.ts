@@ -113,21 +113,41 @@ async function generateAudio(env: OrchestratorEnv, textValue: string, voice: str
   return { bytes, contentType };
 }
 async function researchPublicSources(query: string) {
-  const endpoint = new URL("https://en.wikipedia.org/w/api.php");
-  endpoint.search = new URLSearchParams({ action: "query", list: "search", srsearch: query.slice(0, 240), srlimit: "3", format: "json", origin: "*" }).toString();
-  try {
-    const response = await fetch(endpoint, { headers: { "Accept": "application/json", "User-Agent": "KlassyficStudio/1.0 (public educational research)" }, signal: AbortSignal.timeout(8000) });
-    if (!response.ok) return { sources: [], context: "Public research lookup unavailable; do not invent factual claims." };
-    const payload = await response.json() as { query?: { search?: Array<{ title?: string; snippet?: string }> } };
-    const sources = (payload.query?.search ?? []).slice(0, 3).map(item => ({
-      title: String(item.title ?? "").slice(0, 200),
-      url: "https://en.wikipedia.org/wiki/" + encodeURIComponent(String(item.title ?? "").replace(/ /g, "_")),
-      snippet: String(item.snippet ?? "").replace(/<[^>]+>/g, " ").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim().slice(0, 700),
-    })).filter(item => item.title && item.snippet);
-    return { sources, context: sources.length ? sources.map((item, i) => "[" + (i + 1) + "] " + item.title + ": " + item.snippet + " Source: " + item.url).join("\\n") : "No reliable public research result found. Avoid unsupported factual details." };
-  } catch {
-    return { sources: [], context: "Public research lookup unavailable; do not invent factual claims." };
-  }
+  const headers = { "Accept": "application/json", "User-Agent": "KlassyficStudio/1.0 (public educational research)" };
+  const safeQuery = query.trim().slice(0, 240);
+  const clean = (value: unknown) => String(value ?? "").replace(/<[^>]+>/g, " ").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/&#91;/g, "[").replace(/&#93;/g, "]").replace(/\s+/g, " ").trim().slice(0, 700);
+  const requests = await Promise.allSettled([
+    (async () => {
+      const url = new URL("https://en.wikipedia.org/w/api.php");
+      url.search = new URLSearchParams({ action:"query",list:"search",srsearch:safeQuery,srlimit:"3",format:"json",origin:"*" }).toString();
+      const response = await fetch(url,{headers,signal:AbortSignal.timeout(9000)});
+      if(!response.ok)throw new Error("Wikipedia HTTP "+response.status);
+      const data = await response.json() as {query?:{search?:Array<{title?:string;snippet?:string}>}};
+      return (data.query?.search??[]).map(item=>({sourceType:"encyclopedia",title:clean(item.title),url:"https://en.wikipedia.org/wiki/"+encodeURIComponent(String(item.title??"").replace(/ /g,"_")),snippet:clean(item.snippet)}));
+    })(),
+    (async () => {
+      const url = new URL("https://www.wikidata.org/w/api.php");
+      url.search = new URLSearchParams({action:"wbsearchentities",search:safeQuery,language:"en",format:"json",limit:"3"}).toString();
+      const response = await fetch(url,{headers,signal:AbortSignal.timeout(9000)});
+      if(!response.ok)throw new Error("Wikidata HTTP "+response.status);
+      const data = await response.json() as {search?:Array<{label?:string;description?:string;concepturi?:string}>};
+      return (data.search??[]).map(item=>({sourceType:"knowledge_graph",title:clean(item.label),url:String(item.concepturi??""),snippet:clean(item.description)})).filter(item=>item.url.startsWith("https://www.wikidata.org/entity/"));
+    })(),
+    (async () => {
+      const url = new URL("https://commons.wikimedia.org/w/api.php");
+      url.search = new URLSearchParams({action:"query",generator:"search",gsrsearch:safeQuery,gsrnamespace:"6",gsrlimit:"3",prop:"imageinfo",iiprop:"extmetadata",format:"json",origin:"*"}).toString();
+      const response = await fetch(url,{headers,signal:AbortSignal.timeout(9000)});
+      if(!response.ok)throw new Error("Wikimedia Commons HTTP "+response.status);
+      const data = await response.json() as {query?:{pages?:Record<string,{title?:string;imageinfo?:Array<{extmetadata?:Record<string,{value?:string}>}>}>}};
+      return Object.values(data.query?.pages??{}).map(item=>{
+        const meta=item.imageinfo?.[0]?.extmetadata??{};
+        return {sourceType:"media_catalog",title:clean(item.title),url:"https://commons.wikimedia.org/wiki/"+encodeURIComponent(String(item.title??"").replace(/ /g,"_")),snippet:clean(meta.LicenseShortName?.value||meta.UsageTerms?.value||"License metadata requires manual review.")};
+      });
+    })()
+  ]);
+  const sources=requests.flatMap(result=>result.status==="fulfilled"?result.value:[]);
+  const unique=sources.filter((item,index)=>item.title&&item.url&&sources.findIndex(other=>other.url===item.url)===index).slice(0,8);
+  return {sources:unique,context:unique.length?unique.map((item,i)=>"["+(i+1)+"] ["+item.sourceType+"] "+item.title+": "+item.snippet+" Source: "+item.url).join("\\n"):"Public research adapters unavailable; do not invent factual claims. Research coverage is incomplete."};
 }
 const StudioPlanSchema = z.object({
   character: z.object({
