@@ -37,3 +37,15 @@ test("rejects reference-image bytes that do not match their declared MIME type",
   }),/does not match its declared image type/);
  }finally{await rm(dataDir,{recursive:true,force:true});}
 });
+
+test("keeps reference image assets distinct across immutable character versions",async()=>{
+ const dataDir=await mkdtemp(path.join(tmpdir(),"klassyfic-character-image-versions-"));
+ try{
+  const character={id:"mira",name:"Mira",parts:[{id:"head",shape:"circle",cx:960,cy:400,r:100}]};
+  const image="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/FxoAAAAASUVORK5CYII=";
+  const first=await saveCharacter({dataDir,owner:"owner-a",character,referenceImageDataUrl:image});
+  const second=await saveCharacter({dataDir,owner:"owner-a",character:{...character,name:"Mira revised"},referenceImageDataUrl:image});
+  assert.notEqual(first.metadata.referenceImageFile,second.metadata.referenceImageFile);
+  assert.equal((await getCharacterVersion({dataDir,owner:"owner-a",id:"mira",version:1})).metadata.referenceImageFile,first.metadata.referenceImageFile);
+ }finally{await rm(dataDir,{recursive:true,force:true});}
+});
