@@ -218,7 +218,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");
       const rawJob=await env.OAUTH_KV.get(jobKey(userId,jobId));if(!rawJob)throw new Error("Video job not found or expired.");
       const job=JSON.parse(rawJob) as Job;if(job.userId!==userId)throw new Error("Video job does not belong to this account.");
-      const speakerEncoded=await env.OAUTH_KV.get(speakerAudioKey(userId,jobId,sceneNumber,characterId));const encoded=speakerEncoded??await env.OAUTH_KV.get(audioKey(userId,jobId,sceneNumber));if(!encoded)throw new Error("Character or scene audio is not available; synthesize the voice first.");
+      const encoded=await env.OAUTH_KV.get(speakerAudioKey(userId,jobId,sceneNumber,characterId));if(!encoded)throw new Error("Speaker-specific audio is not available for this character; synthesize this character\u2019s voice first. Mixed scene audio is never assigned to an individual character.");
       const rawManifest=await env.OAUTH_KV.get(manifestKey(userId,jobId));if(!rawManifest)throw new Error("Video manifest not found.");
       const manifest=JSON.parse(rawManifest) as Manifest;const track=manifest.voiceoverTracks.find(t=>t.sceneNumber===sceneNumber);if(!track)throw new Error("Scene not found in video manifest.");
       const speakerMeta=Array.isArray(track.dialogueAudioTracks)?(track.dialogueAudioTracks as Array<Record<string,unknown>>).find(item=>item.characterId===characterId):undefined;
