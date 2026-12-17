@@ -3,13 +3,13 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
 
-async function synthesizeIndicParler({text,language,style="default"}){
+async function synthesizeIndicParler({text,language,style="default",description}){
  const base=process.env.INDIC_TTS_API_URL;
  if(!base)throw new Error("INDIC_TTS_API_URL is not configured.");
  const langMap={Marathi:"mr-IN",Hindi:"hi-IN",English:"en-IN"};
  const lang=langMap[language];if(!lang)throw new Error("Unsupported Indic TTS language: "+language);
  const headers={"Content-Type":"application/json",...(process.env.INDIC_TTS_API_KEY?{"X-API-Key":process.env.INDIC_TTS_API_KEY}:{})};
- const submit=await fetch(new URL("/batch/synthesize",base),{method:"POST",headers,body:JSON.stringify({text,lang,style}),signal:AbortSignal.timeout(30000)});
+ const submit=await fetch(new URL("/batch/synthesize",base),{method:"POST",headers,body:JSON.stringify({text,lang,style,...(typeof description==="string"&&description.trim()?{description:description.trim().slice(0,300)}:{})}),signal:AbortSignal.timeout(30000)});
  if(!submit.ok)throw new Error("Self-hosted Indic TTS submit failed: HTTP "+submit.status);
  const queued=await submit.json();if(typeof queued.job_id!=="string")throw new Error("Indic TTS did not return a batch job ID.");
  const deadline=Date.now()+240000;let wait=1000;
@@ -38,9 +38,9 @@ function execute(command,args,{input,timeoutMs=90000}={}){
   child.stdin.end(input);
  });
 }
-export async function synthesizeLocalSpeech({text,voiceModel,language,style="default",outputDir=tmpdir(),piperBin=process.env.PIPER_BIN||"piper",ffmpegBin=process.env.FFMPEG_BIN||"ffmpeg"}={}){
+export async function synthesizeLocalSpeech({text,voiceModel,language,style="default",description,outputDir=tmpdir(),piperBin=process.env.PIPER_BIN||"piper",ffmpegBin=process.env.FFMPEG_BIN||"ffmpeg"}={}){
  if(typeof text!=="string"||!text.trim()||text.length>5000)throw new Error("TTS text must contain 1 to 5000 characters.");
- if(process.env.INDIC_TTS_API_URL){return synthesizeIndicParler({text,language,style});}
+ if(process.env.INDIC_TTS_API_URL){return synthesizeIndicParler({text,language,style,description});}
  const model=voiceModel||process.env.PIPER_VOICE_MODEL;
  if(typeof model!=="string"||!path.isAbsolute(model))throw new Error("Local Piper voice model is not configured. Set PIPER_VOICE_MODEL to an absolute path; paid TTS fallback is disabled.");
  const prefixes={Marathi:["mr_IN-"],Hindi:["hi_IN-"],English:["en_US-","en_GB-"]};if(language&&prefixes[language]&&!prefixes[language].some(prefix=>path.basename(model).startsWith(prefix)))throw new Error("Configured Piper model does not match "+language+". Install a licensed "+language+" voice model; paid TTS fallback is disabled.");
