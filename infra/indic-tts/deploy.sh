@@ -25,7 +25,7 @@ ensure_secret() {
 }
 
 ensure_secret "$HF_SECRET"
-printf '%s' "$HF_TOKEN" | gcloud secrets versions add "$HF_SECRET" --data-file=- --project "$GCP_PROJECT_ID" >/dev/null
+HF_VERSION="$(printf '%s' "$HF_TOKEN" | gcloud secrets versions add "$HF_SECRET" --data-file=- --project "$GCP_PROJECT_ID" --format='value(name)')"
 
 ensure_secret "$API_SECRET"
 if ! gcloud secrets versions list "$API_SECRET" --project "$GCP_PROJECT_ID" --limit=1 --format='value(name)' | grep -q .; then
@@ -92,8 +92,8 @@ gcloud builds submit "$TMP_DIR/vexyl-tts" \
   --timeout=2h \
   --project "$GCP_PROJECT_ID"
 
-# The model is baked into the image; the Hugging Face token is not needed at runtime.
-gcloud secrets delete "$HF_SECRET" --project "$GCP_PROJECT_ID" --quiet
+# The model is baked into the image; destroy only the temporary version added by this run.
+gcloud secrets versions destroy "$HF_VERSION" --project "$GCP_PROJECT_ID" --quiet
 
 gcloud run deploy "$TTS_SERVICE" \
   --image "$IMAGE" \
