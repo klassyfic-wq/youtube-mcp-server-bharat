@@ -86,7 +86,7 @@ export function renderCharacterFrame({spec,width=1920,height=1080,timeSeconds=0,
   if (!Number.isFinite(positionX)||!Number.isFinite(positionY)||!Number.isFinite(scale)||scale<0.25||scale>2) throw new Error("Character stage transform is invalid.");
   const byId=new Map(spec.parts.map(part=>[part.id,part]));
   const parts=[...spec.parts].sort((a,b)=>finite(a.z,0)-finite(b.z,0)).map(part=>{
-    let rendered=renderPart(part,timeSeconds,action,expression),parent=part.parent,depth=0;
+    let rendered=renderPart(part,timeSeconds,action,expression,mouthShape),parent=part.parent,depth=0;
     while(parent&&depth++<100){
       const ancestor=byId.get(parent);if(!ancestor)break;
       const ax=finite(ancestor.x,finite(ancestor.cx)),ay=finite(ancestor.y,finite(ancestor.cy));
