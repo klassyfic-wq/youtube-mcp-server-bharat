@@ -458,7 +458,7 @@ async function render(jobId, manifest, edits = {}) {
         }
       }
       if (multiCharacterMode) {
-        const frames = buildMultiCharacterFrames({ scene: track.sceneSpec, durationSeconds: durationForScene, width: 1920, height: 1080, fps: 24 });
+        const frames = buildMultiCharacterFrames({ scene: track.sceneSpec, durationSeconds: durationForScene, width, height, fps: 24 });
         const frameDir = path.join(work, `multi-character-${index}`);
         await mkdir(frameDir, { recursive: true });
         const frameFiles = [];
