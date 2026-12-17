@@ -181,7 +181,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");
       const rawJob=await env.OAUTH_KV.get(jobKey(userId,jobId));if(!rawJob)throw new Error("Video job not found or expired.");
       const job=JSON.parse(rawJob) as Job;if(job.userId!==userId)throw new Error("Video job does not belong to this account.");
-      const encoded=await env.OAUTH_KV.get(audioKey(userId,jobId,sceneNumber));if(!encoded)throw new Error("Scene audio is not available; synthesize or upload the voice first.");
+      const speakerEncoded=await env.OAUTH_KV.get(speakerAudioKey(userId,jobId,sceneNumber,characterId));const encoded=speakerEncoded??await env.OAUTH_KV.get(audioKey(userId,jobId,sceneNumber));if(!encoded)throw new Error("Character or scene audio is not available; synthesize the voice first.");
       const rawManifest=await env.OAUTH_KV.get(manifestKey(userId,jobId));if(!rawManifest)throw new Error("Video manifest not found.");
       const manifest=JSON.parse(rawManifest) as Manifest;const track=manifest.voiceoverTracks.find(t=>t.sceneNumber===sceneNumber);if(!track)throw new Error("Scene not found in video manifest.");
       const endpoint=rendererBase(env);const upstream=await fetch(new URL("/v1/audio/lip-sync",endpoint),{method:"POST",headers:{Authorization:`Bearer ${rendererApiKey(env)}`,"Content-Type":"application/json"},body:JSON.stringify({audioBase64:encoded,dialogue:dialogue??track.narrationText??"",language,mimeType:track.audioMimeType||"audio/mpeg"}),signal:AbortSignal.timeout(180000)});
@@ -189,7 +189,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const cues=await upstream.json() as {cues?:Array<{start:number;end:number;shape:string}>};
       if(!track.sceneSpec||!Array.isArray((track.sceneSpec as Record<string,unknown>).characters))throw new Error("Scene does not contain a multi-character cast to receive lip-sync cues.");
       const cast=(track.sceneSpec as {characters:Array<Record<string,unknown>>}).characters;const actor=cast.find(item=>item.id===characterId||item.character&&typeof item.character==="object"&&(item.character as Record<string,unknown>).id===characterId);if(!actor)throw new Error("The requested character is not in this scene cast.");
-      actor.mouthCues=cues.cues??[];
+      const dialogueTracks=Array.isArray(track.dialogueAudioTracks)?track.dialogueAudioTracks as Array<Record<string,unknown>>:[];const offset=Number(dialogueTracks.find(item=>item.characterId===characterId)?.startSeconds)||0;actor.mouthCues=(cues.cues??[]).map(cue=>({...cue,start:cue.start+offset,end:cue.end+offset}));
       await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(manifest),{expirationTtl:30*24*60*60});
       return response({jobId,sceneNumber,...cues});
     }catch(e){return failure(e);}
