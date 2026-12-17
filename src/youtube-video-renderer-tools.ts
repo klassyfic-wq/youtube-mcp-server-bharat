@@ -159,7 +159,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
         if(!track.sceneSpec||!Array.isArray((track.sceneSpec as Record<string,unknown>).characters))throw new Error("Speaker-specific TTS requires a multi-character scene.");
         const cast=(track.sceneSpec as {characters:Array<Record<string,unknown>>}).characters;const actor=cast.find(item=>item.id===characterId||item.character&&typeof item.character==="object"&&(item.character as Record<string,unknown>).id===characterId);if(!actor)throw new Error("The selected character is not in this scene cast.");
         await env.OAUTH_KV.put(speakerAudioKey(userId,jobId,sceneNumber,characterId),encodedAudio,{expirationTtl:30*24*60*60});
-        if(cast.length===1){await env.OAUTH_KV.put(audioKey(userId,jobId,sceneNumber),encodedAudio,{expirationTtl:30*24*60*60});track.audioArtifactRef="local-tts-speaker";track.audioMimeType=audioMimeType;track.narrationText=speechText;}else{track.audioArtifactRef="pending-dialogue-mix";delete track.audioMimeType;}
+        if(cast.length===1&&startSeconds===0){await env.OAUTH_KV.put(audioKey(userId,jobId,sceneNumber),encodedAudio,{expirationTtl:30*24*60*60});track.audioArtifactRef="local-tts-speaker";track.audioMimeType=audioMimeType;track.narrationText=speechText;}else{track.audioArtifactRef="pending-dialogue-mix";delete track.audioMimeType;}
         const dialogueTracks=Array.isArray(track.dialogueAudioTracks)?track.dialogueAudioTracks as Array<Record<string,unknown>>:[];
         const next={characterId,audioMimeType,startSeconds,text:speechText,voiceDescription,provider:upstream.headers.get("x-audio-provider")||"local-tts"};
         const prior=dialogueTracks.findIndex(item=>item.characterId===characterId);if(prior>=0)dialogueTracks[prior]=next;else dialogueTracks.push(next);
@@ -173,7 +173,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const sceneCast=track.sceneSpec&&Array.isArray((track.sceneSpec as Record<string,unknown>).characters)?(track.sceneSpec as {characters:Array<Record<string,unknown>>}).characters:[];
       const singleCharacterId=sceneCast.length===1?String(sceneCast[0].id??""):"";
       const nextAction=characterId
-        ? "Call mix_video_scene_dialogue after generating all speaker tracks."
+        ? (singleCharacterId&&startSeconds===0 ? "Call align_video_scene_lipsync with characterId "+singleCharacterId+", then call revise_video_scene to queue the private audio-backed render." : "Call mix_video_scene_dialogue after generating all speaker tracks, then align lip sync for each speaker.")
         : singleCharacterId
           ? "Call align_video_scene_lipsync with characterId "+singleCharacterId+", then call revise_video_scene to queue the private audio-backed render."
           : "Call revise_video_scene to queue the private narration-backed render.";
