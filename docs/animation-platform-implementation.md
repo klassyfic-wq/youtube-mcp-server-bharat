@@ -35,7 +35,8 @@ This document records the code paths added to the instruction-driven Studio bran
 ### Local voice and lip sync
 - Docker image installs Piper TTS 1.9.2 (GPL-3.0-or-later runtime). Include its license notices when distributing the image.
 - The adapter can also call a self-hosted VEXYL-TTS / Indic Parler service through INDIC_TTS_API_URL and optional INDIC_TTS_API_KEY. It supports Marathi (mr-IN), Hindi (hi-IN), and Indian English (en-IN) in this integration, returning WAV audio; the service is self-hosted and has no per-request API fee.
-- synthesize_video_scene_voice writes locally generated audio into the private scene artifact and switches the scene to narration-with-music mode.
+- synthesize_video_scene_voice writes locally generated narration or character-specific dialogue into private scene artifacts. For cast members, it stores separate speaker audio with per-speaker start offsets.
+- mix_video_scene_dialogue mixes up to four character voice tracks into one scene soundtrack with FFmpeg. align_video_scene_lipsync can generate mouth cues separately for each character and maps them to viseme layers.
 - Voice-model files are not bundled. Configure PIPER_VOICE_MODEL with an absolute model path and review that voice's own MODEL_CARD/license.
 - The model filename is checked against the requested language to avoid silently using a mismatched voice.
 - Standard Piper voice catalogue does not list a standard Marathi voice. For Marathi, configure the self-hosted Indic Parler adapter. The model is Apache-2.0, but Hugging Face requires accepting its access conditions before downloading weights. The VEXYL wrapper is Apache-2.0; it needs about 6 GB disk and roughly 4–6 GB RAM for CPU inference, so Cloud Run resource cost and cold starts must be budgeted.
@@ -65,7 +66,7 @@ This document records the code paths added to the instruction-driven Studio bran
 
 1. Record and verify the Rhubarb release archive checksum in the supply-chain build; the Dockerfile currently pins the official v1.14.0 release URL but does not yet verify a SHA-256 digest.
 2. Provision the self-hosted Indic Parler/VEXYL TTS service, accept the model access conditions, configure its API key on both services, and validate CPU/RAM/cold-start budgets. Piper remains the lightweight fallback for languages with compatible voice models.
-3. Add multi-speaker dialogue mixing and separate per-character voice timelines; current TTS tool creates one voice track per scene.
+3. Add distinct per-character voice identities/voice profiles and richer prosody; the current mixer supports separate timed speaker tracks but voice selection is currently style-based per TTS call.
 4. Improve arbitrary reference-image reconstruction with layered segmentation and multi-view consistency; current output remains stylized vector approximation.
 5. Add richer character-specific rig profiles, hand/finger poses, contact-aware prop interaction, and advanced facial acting.
 6. Add a true Blender 3D rig/render path. Current production renderer remains 2D SVG frame generation plus FFmpeg.
