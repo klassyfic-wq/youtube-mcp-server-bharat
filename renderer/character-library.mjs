@@ -1,0 +1,33 @@
+import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import { validateCharacterSpec } from "./generic-character.mjs";
+
+const SAFE_ID=/^[a-z0-9_-]{1,64}$/i;
+function safeOwner(owner){if(typeof owner!=="string"||!/^[a-zA-Z0-9_-]{1,128}$/.test(owner))throw new Error("Invalid character-library owner.");return owner;}
+function safeId(id){if(typeof id!=="string"||!SAFE_ID.test(id))throw new Error("Invalid character ID.");return id;}
+function ownerDir(root,owner){return path.join(path.resolve(root),"characters",safeOwner(owner));}
+export async function saveCharacter({dataDir,owner,character,metadata={}}){
+  const spec=validateCharacterSpec(character), id=safeId(spec.id), dir=ownerDir(dataDir,owner);
+  await mkdir(dir,{recursive:true});
+  const record={id,owner,version:Number.isInteger(metadata.version)&&metadata.version>0?metadata.version:1,character:spec,metadata:{sourceUrls:Array.isArray(metadata.sourceUrls)?metadata.sourceUrls.filter(v=>typeof v==="string").slice(0,30):[],license:typeof metadata.license==="string"?metadata.license.slice(0,300):"unknown",referenceAssetId:typeof metadata.referenceAssetId==="string"?metadata.referenceAssetId.slice(0,128):null},updatedAt:new Date().toISOString()};
+  const target=path.join(dir,id+".json"), temp=target+"."+randomUUID()+".tmp";
+  await writeFile(temp,JSON.stringify(record,null,2),{encoding:"utf8",mode:0o600});
+  await rename(temp,target);
+  return record;
+}
+export async function getCharacter({dataDir,owner,id}){
+  const file=path.join(ownerDir(dataDir,owner),safeId(id)+".json");
+  try{const record=JSON.parse(await readFile(file,"utf8"));if(record.owner!==owner)throw new Error("Character ownership mismatch.");return record;}
+  catch(error){if(error?.code==="ENOENT")return null;throw error;}
+}
+export async function listCharacters({dataDir,owner}){
+  const dir=ownerDir(dataDir,owner);await mkdir(dir,{recursive:true});
+  const names=await readdir(dir);const records=[];
+  for(const name of names){if(!name.endsWith(".json")||!SAFE_ID.test(name.slice(0,-5)))continue;const record=await getCharacter({dataDir,owner,id:name.slice(0,-5)});if(record)records.push(record);}
+  return records.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
+}
+export async function deleteCharacter({dataDir,owner,id}){
+  const file=path.join(ownerDir(dataDir,owner),safeId(id)+".json");
+  await rm(file,{force:true});return {id,deleted:true};
+}
