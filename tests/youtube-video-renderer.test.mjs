@@ -283,3 +283,20 @@ test("scene revisions retain locally synthesized audio through a short-lived wor
   assert.equal(JSON.parse(kv.values.get(manifestKey)).voiceoverTracks[0].audioUrl,sent.manifest.voiceoverTracks[0].audioUrl);
  }finally{globalThis.fetch=originalFetch;}
 });
+
+test("speaker-specific TTS refuses to reuse scene narration for a silent cast member",async()=>{
+ const kv=fakeKv();seed(kv);
+ const manifestKey=`youtube:video-media-manifest:${userId}:${jobId}`;
+ const manifest=JSON.parse(kv.values.get(manifestKey));
+ manifest.voiceoverTracks[0].sceneSpec={characters:[{id:"hero",character:{id:"hero",name:"Mira",archetype:"human"}}]};
+ kv.values.set(manifestKey,JSON.stringify(manifest));
+ const server=fakeServer();registerVideoRendererTools(server,auth,{...env,OAUTH_KV:kv});
+ const originalFetch=globalThis.fetch;let called=false;
+ globalThis.fetch=async()=>{called=true;throw new Error("TTS must not be called without character dialogue");};
+ try{
+  const result=await server.handlers.get("synthesize_video_scene_voice")({jobId,sceneNumber:1,characterId:"hero"});
+  assert.equal(result.isError,true);
+  assert.match(result.content[0].text,/has no dialogue in this scene/);
+  assert.equal(called,false);
+ }finally{globalThis.fetch=originalFetch;}
+});
