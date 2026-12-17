@@ -135,7 +135,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
         if(typeof actor.dialogue==="string")speechText=actor.dialogue;
         if(!speechText?.trim())throw new Error("The selected character has no dialogue in this scene. Supply explicit text or choose a speaking character.");
       }else if(!speechText){
-        speechText=track.narrationText;
+        speechText=typeof track.narrationText==="string"?track.narrationText:undefined;
       }
       if(typeof speechText!=="string"||!speechText.trim())throw new Error("No dialogue text is available for this scene or character.");
       const endpoint=rendererBase(env);const upstream=await fetch(new URL("/v1/audio/local-speech",endpoint),{method:"POST",headers:{Authorization:`Bearer ${rendererApiKey(env)}`,"Content-Type":"application/json"},body:JSON.stringify({text:speechText,language:language??manifest.language,style,voiceDescription}),signal:AbortSignal.timeout(300000)});
@@ -421,7 +421,8 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const prefix=`youtube:video-revision:${userId}:${jobId}:`;
       const listed=await env.OAUTH_KV.list({prefix,limit:50});
       const revisions=await Promise.all(listed.keys.map(async key=>{const raw=await env.OAUTH_KV.get(key.name);if(!raw)return null;const item=JSON.parse(raw) as {revision:number;sceneNumber:number;createdAt:string;patch:Record<string,unknown>};return {revision:item.revision,sceneNumber:item.sceneNumber,createdAt:item.createdAt,changedFields:Object.keys(item.patch||{})};}));
-      return response({jobId,revisions:revisions.filter(Boolean).sort((a,b)=>a.revision-b.revision)});
+      const presentRevisions=revisions.filter((item):item is {revision:number;sceneNumber:number;createdAt:string;changedFields:string[]}=>item!==null);
+      return response({jobId,revisions:presentRevisions.sort((a,b)=>a.revision-b.revision)});
     }catch(e){return failure(e);}
   });
   server.registerTool("get_video_revision",{
