@@ -34,7 +34,11 @@ fi
 
 PROJECT_NUMBER="$(gcloud projects describe "$GCP_PROJECT_ID" --format='value(projectNumber)')"
 BUILD_SAS=("${PROJECT_NUMBER}@cloudbuild.gserviceaccount.com" "${PROJECT_NUMBER}-compute@developer.gserviceaccount.com" "service-${PROJECT_NUMBER}@gcp-sa-cloudbuild.iam.gserviceaccount.com")
-RENDERER_SA="$(gcloud run services describe "$RENDERER_SERVICE" --region "$REGION" --project "$GCP_PROJECT_ID" --format='value(spec.template.spec.serviceAccountName)' 2>/dev/null || true)"
+if ! gcloud run services describe "$RENDERER_SERVICE" --region "$REGION" --project "$GCP_PROJECT_ID" >/dev/null 2>&1; then
+  echo "Renderer Cloud Run service '$RENDERER_SERVICE' must exist before deploying Indic TTS." >&2
+  exit 1
+fi
+RENDERER_SA="$(gcloud run services describe "$RENDERER_SERVICE" --region "$REGION" --project "$GCP_PROJECT_ID" --format='value(spec.template.spec.serviceAccountName)')"
 if [[ -z "$RENDERER_SA" ]]; then
   RENDERER_SA="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
 fi
