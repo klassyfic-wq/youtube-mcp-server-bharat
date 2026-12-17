@@ -145,6 +145,44 @@ const jobControls=document.getElementById('job-controls');
 const jobStatus=document.getElementById('job-status');
 const createJobButton=document.getElementById('create-job');
 const refreshJobButton=document.getElementById('refresh-job');
+async function waitForInitialPreview(jobId){
+ for(let attempt=0;attempt<90;attempt++){
+  const status=await callStudioTool('get_video_render_status',{jobId});
+  if(status.status==='preview_ready')return status;
+  if(status.status==='failed')throw new Error('Initial private render failed: '+(status.error||'renderer error'));
+  jobStatus.textContent='Initial animation render is running · '+status.status+' · waiting before adding voice…';
+  await new Promise(resolve=>setTimeout(resolve,10000));
+ }
+ throw new Error('Initial render is still running. Use Refresh render status, then continue voice work from Claude with this job ID: '+jobId);
+}
+async function addSelfHostedVoice(created,language,style){
+ const scenes=created.scenePlan&&Array.isArray(created.scenePlan.scenes)?created.scenePlan.scenes:[];
+ if(!scenes.length)throw new Error('Storyboard scenes were not returned; cannot attach self-hosted voice.');
+ await waitForInitialPreview(created.jobId);
+ for(let index=0;index<scenes.length;index++){
+  const scene=scenes[index],cast=Array.isArray(scene.sceneCast)?scene.sceneCast:[];
+  const speakers=cast.filter(actor=>typeof actor.dialogue==='string'&&actor.dialogue.trim()).sort((a,b)=>(Number(a.dialogueStartSeconds)||0)-(Number(b.dialogueStartSeconds)||0));
+  const dialogueText=speakers.map(actor=>actor.dialogue.trim()).join(' ').replace(/\s+/g,' ').trim();
+  const narration=String(scene.narration||'').replace(/\s+/g,' ').trim();
+  const speakerDialogueMatches=!!speakers.length&&dialogueText===narration;
+  if(speakerDialogueMatches){
+   for(const actor of speakers){
+    await callStudioTool('synthesize_video_scene_voice',{jobId:created.jobId,sceneNumber:scene.sceneNumber,language,style,characterId:actor.id,startSeconds:Number(actor.dialogueStartSeconds)||0});
+   }
+   if(cast.length>1||speakers.some(actor=>(Number(actor.dialogueStartSeconds)||0)>0)){
+    await callStudioTool('mix_video_scene_dialogue',{jobId:created.jobId,sceneNumber:scene.sceneNumber});
+   }
+   for(const actor of speakers){
+    await callStudioTool('align_video_scene_lipsync',{jobId:created.jobId,sceneNumber:scene.sceneNumber,characterId:actor.id,language});
+   }
+  }else{
+   await callStudioTool('synthesize_video_scene_voice',{jobId:created.jobId,sceneNumber:scene.sceneNumber,language,style,text:String(scene.narration||'')});
+  }
+  jobStatus.textContent='Self-hosted voice processed · scene '+(index+1)+' of '+scenes.length+'…';
+ }
+ await callStudioTool('revise_video_scene',{jobId:created.jobId,sceneNumber:scenes[0].sceneNumber,patch:{}});
+ jobStatus.textContent='Self-hosted voice and eligible speaker lip-sync are attached. Audio-backed private re-render queued; refresh status to view it.';
+}
 createJobButton.addEventListener('click',async()=>{
  if(!studioAccessToken){jobStatus.textContent='Connect Google / YouTube before generating a video.';return;}
  const script=document.getElementById('topic').value.trim();
