@@ -299,10 +299,11 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
       const plannerCharacters = [plan.character, ...(plan.characters ?? [])];
       const plannerIds = plannerCharacters.map((character,index) => typeof character.id === "string" && /^[a-z0-9_-]{1,64}$/i.test(character.id) ? character.id : (index === 0 ? "main" : "character-" + (index + 1)));
       if (new Set(plannerIds).size !== plannerIds.length) throw new Error("Storyboard character IDs must be unique before they can be saved.");
-      const rawCharacters = [savedCharacter ?? plan.character, ...(plan.characters ?? []).filter(character => !savedCharacter || character.id !== savedCharacter.id)];
+      const mainCharacter = savedCharacter ? (input.referenceImageDataUrl ? { ...plan.character, id: savedCharacter.id } : savedCharacter) : plan.character;
+      const rawCharacters = [mainCharacter, ...(plan.characters ?? []).filter(character => !savedCharacter || character.id !== savedCharacter.id)];
       const characterSpecs = rawCharacters.map((character, index) => ({
         ...character, id: index === 0 && savedCharacter ? savedCharacter.id : "character-" + jobId + "-" + (index + 1),
-        source: index === 0 && savedCharacter ? { kind: "text", notes: "Reused saved character: " + character.name } : { kind: index === 0 && input.referenceImageDataUrl ? "reference_image" : input.research ? "mixed" : "text", referenceId: index === 0 && input.referenceImageDataUrl ? jobId : undefined, notes: character.name },
+        source: index === 0 && input.referenceImageDataUrl ? { kind: "reference_image", referenceId: jobId, notes: savedCharacter ? "Updated saved character from a new reference image: " + character.name : character.name } : index === 0 && savedCharacter ? { kind: "text", notes: "Reused saved character: " + character.name } : { kind: input.research ? "mixed" : "text", notes: character.name },
       }));
       const characterSpec = characterSpecs[0];
       const characterById = new Map(characterSpecs.map(character => [character.id, character]));
@@ -345,7 +346,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
             metadata: {
               sourceUrls: index === 0 && savedCharacter ? [...(savedCharacterMetadata?.sourceUrls ?? []), ...research.sources.map(source => source.url)].filter((value,index,all) => all.indexOf(value) === index).slice(0,30) : research.sources.map(source => source.url),
               license: index === 0 && savedCharacter ? (savedCharacterMetadata?.license ?? "Generated procedural character specification; reference and external assets retain their own licenses.") : "Generated procedural character specification; reference and external assets retain their own licenses.",
-              referenceAssetId: index === 0 && savedCharacter ? savedCharacterMetadata?.referenceAssetId ?? null : null,
+              referenceAssetId: index === 0 && input.referenceImageDataUrl ? jobId : index === 0 && savedCharacter ? savedCharacterMetadata?.referenceAssetId ?? null : null,
             },
             ...(index === 0 && input.referenceImageDataUrl ? { referenceImageDataUrl: input.referenceImageDataUrl } : {}),
           }),
@@ -354,7 +355,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
         if (!saved.ok) throw new Error("Persistent character library save failed with HTTP " + saved.status + ".");
       }));
       const sceneTexts = scenes.map(scene => scene.narration);
-      const brief = { topic, title, language, durationMinutes: input.durationMinutes, audience: input.audience, aspectRatio: input.aspectRatio, tone: input.tone, characterName: savedCharacter?.name ?? input.characterName, savedCharacterId: input.savedCharacterId ?? null, userScriptProvided: Boolean(scriptText), visualEngine: "generic-code-character-rig", mediaProviderCost: null, aiProvider: { tier: planned.provider, model: planned.model, estimatedMaxCostUsd: planned.estimatedMaxCostUsd } };
+      const brief = { topic, title, language, durationMinutes: input.durationMinutes, audience: input.audience, aspectRatio: input.aspectRatio, tone: input.tone, characterName: characterSpec.name ?? input.characterName, savedCharacterId: input.savedCharacterId ?? null, userScriptProvided: Boolean(scriptText), visualEngine: "generic-code-character-rig", mediaProviderCost: null, aiProvider: { tier: planned.provider, model: planned.model, estimatedMaxCostUsd: planned.estimatedMaxCostUsd } };
       const now = new Date().toISOString();
       const script = { title, hook: sceneTexts[0], outline: scenes.map(scene => scene.onScreenText), narration: scriptText || sceneTexts.join(" "), description: title + " — code-generated character animation.", tags: ["Klassyfic", "Animation"], factCheckNotes: research.sources.length ? [] : ["No public research sources were found; verify factual claims before publishing."], researchSources: research.sources };
       const scenePlan = { scenes, totalDurationSeconds: total };
