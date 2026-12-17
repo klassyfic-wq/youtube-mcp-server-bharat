@@ -240,13 +240,15 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
       if (input.referenceImageDataUrl && input.referenceImageDataUrl.length > 6_800_000) throw new Error("Reference image exceeds the 5 MiB encoded upload limit.");
       if (input.savedCharacterId && input.referenceImageDataUrl) throw new Error("Choose either a saved character or a new reference image for this creation request, not both.");
       let savedCharacter: z.infer<typeof CharacterPlanSchema> | undefined;
+      let savedCharacterMetadata: { sourceUrls?: string[]; license?: string; referenceAssetId?: string | null } | undefined;
       if (input.savedCharacterId) {
         const savedResponse = await fetch(new URL("/v1/characters/" + encodeURIComponent(input.savedCharacterId) + "?owner=" + encodeURIComponent(userId), rendererBase), {
           headers: { Authorization: "Bearer " + rendererKey }, signal: AbortSignal.timeout(30000),
         });
         if (!savedResponse.ok) throw new Error(savedResponse.status === 404 ? "Saved character was not found in this account's private library." : "Saved character lookup failed with HTTP " + savedResponse.status + ".");
-        const savedRecord = await savedResponse.json() as { character?: unknown };
+        const savedRecord = await savedResponse.json() as { character?: unknown; metadata?: { sourceUrls?: string[]; license?: string; referenceAssetId?: string | null } };
         savedCharacter = CharacterPlanSchema.parse(savedRecord.character);
+        savedCharacterMetadata = savedRecord.metadata;
       }
       const scriptText = input.script?.trim() ?? "";
       const topic = (input.topic?.trim() || scriptText.slice(0, 300)).replace(/\s+/g, " ");
@@ -332,7 +334,11 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
           body: JSON.stringify({
             owner: userId,
             character,
-            metadata: { sourceUrls: research.sources.map(source => source.url), license: "Generated procedural character specification; reference and external assets retain their own licenses." },
+            metadata: {
+              sourceUrls: index === 0 && savedCharacter ? [...(savedCharacterMetadata?.sourceUrls ?? []), ...research.sources.map(source => source.url)].filter((value,index,all) => all.indexOf(value) === index).slice(0,30) : research.sources.map(source => source.url),
+              license: index === 0 && savedCharacter ? (savedCharacterMetadata?.license ?? "Generated procedural character specification; reference and external assets retain their own licenses.") : "Generated procedural character specification; reference and external assets retain their own licenses.",
+              referenceAssetId: index === 0 && savedCharacter ? savedCharacterMetadata?.referenceAssetId ?? null : null,
+            },
             ...(index === 0 && input.referenceImageDataUrl ? { referenceImageDataUrl: input.referenceImageDataUrl } : {}),
           }),
           signal: AbortSignal.timeout(60000),
