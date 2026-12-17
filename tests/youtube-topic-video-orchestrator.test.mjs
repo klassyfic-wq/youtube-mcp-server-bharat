@@ -130,7 +130,10 @@ test("Studio reuses a saved character ID and its existing vector appearance",asy
    const body=JSON.parse(init.body),prompt=JSON.parse(body.messages[1].content);
    assert.equal(prompt.existingCharacter.id,"saved-hero");
    assert.equal(prompt.characterDirection,"Saved Mira");
-   return aiResponse();
+   const generatedPlan=structuredClone(plan);
+   generatedPlan.character.id="generated-main";
+   generatedPlan.scenes=generatedPlan.scenes.map(scene=>({...scene,cast:[{characterId:"generated-main"}]}));
+   return Response.json({choices:[{message:{content:JSON.stringify(generatedPlan)}}]});
   }
   if(url.hostname==="renderer.example"&&url.pathname==="/v1/characters"&&init.method==="POST"){
    savedPayload=JSON.parse(init.body);
@@ -150,6 +153,7 @@ test("Studio reuses a saved character ID and its existing vector appearance",asy
   assert.equal(savedPayload.character.id,"saved-hero");
   assert.equal(renderManifest.renderMode,"multi_character");
   assert.ok(renderManifest.voiceoverTracks.every(track=>track.sceneSpec.characters[0].id==="saved-hero"));
+  assert.ok(renderManifest.voiceoverTracks.every(track=>track.sceneSpec.characters[0].character.id==="saved-hero"));
   assert.ok(renderManifest.voiceoverTracks.every(track=>track.sceneSpec.characters[0].character.name==="Saved Mira"));
  }finally{globalThis.fetch=originalFetch;}
 });
