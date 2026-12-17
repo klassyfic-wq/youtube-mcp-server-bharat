@@ -169,6 +169,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
         if(Array.isArray(track.dialogueAudioTracks)&&track.dialogueAudioTracks.length)throw new Error("This scene already has character-specific dialogue tracks. Remove those speaker tracks before replacing them with narration-only audio.");
         await env.OAUTH_KV.put(audioKey(userId,jobId,sceneNumber),encodedAudio,{expirationTtl:30*24*60*60});
         track.audioArtifactRef="local-tts";track.audioMimeType=audioMimeType;track.narrationText=speechText;
+        const cast=track.sceneSpec&&Array.isArray((track.sceneSpec as Record<string,unknown>).characters)?(track.sceneSpec as {characters:Array<Record<string,unknown>>}).characters:[];for(const actor of cast){actor.mouthCues=[];if(actor.action==="talk")actor.action="idle";}
       }
       if(subtitlesFollowNarration)manifest.subtitles.content=buildNarrationSrt(manifest.voiceoverTracks);
       manifest.programmaticAudioMode="narration_with_music";
