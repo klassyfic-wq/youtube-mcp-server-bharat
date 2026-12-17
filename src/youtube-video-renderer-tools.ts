@@ -198,17 +198,18 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const dialogueTracks=Array.isArray(track.dialogueAudioTracks)?track.dialogueAudioTracks as Array<Record<string,unknown>>:[];
       if(!dialogueTracks.some(item=>item.characterId===characterId))throw new Error("No saved speaker audio exists for this character.");
       await env.OAUTH_KV.delete(speakerAudioKey(userId,jobId,sceneNumber,characterId));
-      track.dialogueAudioTracks=dialogueTracks.filter(item=>item.characterId!==characterId);
-      track.narrationText=track.dialogueAudioTracks.map(item=>String(item.text||"")).join(" ");
+      const remainingDialogueTracks=dialogueTracks.filter(item=>item.characterId!==characterId);
+      track.dialogueAudioTracks=remainingDialogueTracks;
+      track.narrationText=remainingDialogueTracks.map(item=>String(item.text||"")).join(" ");
       actor.dialogue="";actor.mouthCues=[];if(actor.action==="talk")actor.action="idle";
-      if(track.dialogueAudioTracks.length){track.audioArtifactRef="pending-dialogue-mix";delete track.audioMimeType;}
+      if(remainingDialogueTracks.length){track.audioArtifactRef="pending-dialogue-mix";delete track.audioMimeType;}
       else{
         await env.OAUTH_KV.delete(audioKey(userId,jobId,sceneNumber));
         delete track.audioArtifactRef;delete track.audioMimeType;
       }
       if(subtitlesFollowNarration)manifest.subtitles.content=buildNarrationSrt(manifest.voiceoverTracks);
       await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(manifest),{expirationTtl:30*24*60*60});
-      return response({jobId,sceneNumber,characterId,remainingSpeakers:track.dialogueAudioTracks.length,status:"removed",nextAction:track.dialogueAudioTracks.length?"Call mix_video_scene_dialogue for the remaining speakers, then align their lip sync and revise the scene.":"Call revise_video_scene to render the scene without the removed speaker audio."});
+      return response({jobId,sceneNumber,characterId,remainingSpeakers:remainingDialogueTracks.length,status:"removed",nextAction:remainingDialogueTracks.length?"Call mix_video_scene_dialogue for the remaining speakers, then align their lip sync and revise the scene.":"Call revise_video_scene to render the scene without the removed speaker audio."});
     }catch(e){return failure(e);}
   });
   server.registerTool("mix_video_scene_dialogue",{
