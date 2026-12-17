@@ -448,7 +448,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
         const savedSpeakers=new Map<string,string>((track.dialogueAudioTracks as Array<Record<string,unknown>>).map(item=>[String(item.characterId??""),String(item.text??"")] as const));
         const changedIds=new Set([...oldDialogue.keys(),...nextDialogue.keys()].filter(id=>oldDialogue.get(id)!==nextDialogue.get(id)));
         const changedDialogue=[...changedIds].some(id=>{const expected=nextDialogue.get(id)??"";return expected?savedSpeakers.get(id)!==expected:savedSpeakers.has(id);});
-        if(changedDialogue)throw new Error("Character dialogue does not match the saved speaker audio. Synthesize each changed speaker using its revised text, mix the dialogue tracks, align lip sync, then call revise_video_scene again.");
+        if(changedDialogue)throw new Error("Character dialogue does not match saved speaker audio. Re-synthesize changed speakers with revised text; call remove_video_scene_speaker_voice for removed speakers; mix remaining dialogue, align lip sync, then call revise_video_scene again.");
       }
       const {subtitleSrt,...scenePatch}=patch;
       Object.assign(track,scenePatch);
