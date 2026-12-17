@@ -453,7 +453,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       }
       const {subtitleSrt,sceneSpec:sceneSpecPatch,...scenePatch}=patch;
       Object.assign(track,scenePatch);
-      if(sceneSpecPatch){const existing=track.sceneSpec&&typeof track.sceneSpec==="object"?track.sceneSpec as Record<string,unknown>:{};track.sceneSpec={...existing,...sceneSpecPatch};}
+      if(sceneSpecPatch){const existing=track.sceneSpec&&typeof track.sceneSpec==="object"?track.sceneSpec as Record<string,unknown>:{};const merged={...existing,...sceneSpecPatch};for(const key of ["cameraSpec","backgroundSpec"]){const incoming=sceneSpecPatch[key],prior=existing[key];if(incoming&&typeof incoming==="object"&&prior&&typeof prior==="object")merged[key]={...(prior as Record<string,unknown>),...(incoming as Record<string,unknown>)};}track.sceneSpec=merged;}
       const activeSceneSpec=track.sceneSpec&&typeof track.sceneSpec==="object"?track.sceneSpec as Record<string,unknown>:null;
       const activeCast=activeSceneSpec&&Array.isArray(activeSceneSpec.characters)?activeSceneSpec.characters as Array<Record<string,unknown>>:[];
       if(patch.backgroundSpec&&activeSceneSpec)activeSceneSpec.backgroundSpec=patch.backgroundSpec;
