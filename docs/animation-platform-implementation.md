@@ -19,7 +19,7 @@ This document records the code paths added to the instruction-driven Studio bran
 
 ### Multi-character scenes
 - Story planning can return a recurring cast of up to four characters and scene-specific cast actions, expressions, positions, gaze targets, dialogue notes, and interaction choreography.
-- Renderer supports two to four characters in one scene.
+- Renderer supports one to four characters in one scene, including a single speaking character with synchronized mouth cues.
 - Supported interaction cues: approach, wave-to, point-to, react-to, and handoff-style pointing.
 - Character gaze can target another cast member.
 - Existing procedural SVG rig actions include idle, wave, talk, walk, run, jump, dance, and point.
@@ -35,7 +35,7 @@ This document records the code paths added to the instruction-driven Studio bran
 ### Local voice and lip sync
 - Docker image installs Piper TTS 1.9.2 (GPL-3.0-or-later runtime). Include its license notices when distributing the image.
 - The adapter can also call a self-hosted VEXYL-TTS / Indic Parler service through INDIC_TTS_API_URL and optional INDIC_TTS_API_KEY. It supports Marathi (mr-IN), Hindi (hi-IN), and Indian English (en-IN) in this integration, returning WAV audio; the service is self-hosted and has no per-request API fee.
-- synthesize_video_scene_voice writes locally generated narration or character-specific dialogue into private scene artifacts. For cast members, it stores separate speaker audio with per-speaker start offsets.
+- synthesize_video_scene_voice writes locally generated narration or character-specific dialogue into private scene artifacts. The first Studio render uses instrumental audio; when speech is requested, Claude should synthesize scene narration or per-character dialogue, mix multiple speakers, align mouth cues, and call revise_video_scene so the private MP4 is rendered with the speech track. For cast members, it stores separate speaker audio with per-speaker start offsets.
 - mix_video_scene_dialogue mixes up to four character voice tracks into one scene soundtrack with FFmpeg. Each character can supply a natural-language voice description and style. align_video_scene_lipsync can generate mouth cues separately for each character and maps them to viseme layers.
 - Voice-model files are not bundled. Configure PIPER_VOICE_MODEL with an absolute model path and review that voice's own MODEL_CARD/license.
 - The model filename is checked against the requested language to avoid silently using a mismatched voice.
@@ -45,7 +45,7 @@ This document records the code paths added to the instruction-driven Studio bran
 - Lip-sync cues can be assigned to a selected character and mapped to mouth shapes A-H/X during multi-character frame rendering. Phonetic recognition is language-independent but less precise than English word recognition.
 
 ### Project revision workflow
-- revise_video_scene applies a targeted scene patch and queues a private re-render.
+- revise_video_scene applies a targeted scene patch and queues a private re-render. It also issues short-lived authenticated audio grants for locally synthesized scene audio so narration and multi-speaker mixes remain attached during revisions.
 - list_video_revisions and get_video_revision expose immutable revision records.
 - Revision manifests are kept in user-scoped KV with the current 30-day project TTL.
 - Revisions preserve the current character and scene specs unless explicitly changed.
