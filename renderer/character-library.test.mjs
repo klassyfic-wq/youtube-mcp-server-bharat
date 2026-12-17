@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
+import { createHash } from "node:crypto";
 import { deleteCharacter, getCharacter, getCharacterVersion, listCharacterVersions, listCharacters, saveCharacter } from "./character-library.mjs";
 
 test("serializes concurrent character saves and preserves owner-scoped versions",async()=>{
@@ -47,5 +48,18 @@ test("keeps reference image assets distinct across immutable character versions"
   const second=await saveCharacter({dataDir,owner:"owner-a",character:{...character,name:"Mira revised"},referenceImageDataUrl:image});
   assert.notEqual(first.metadata.referenceImageFile,second.metadata.referenceImageFile);
   assert.equal((await getCharacterVersion({dataDir,owner:"owner-a",id:"mira",version:1})).metadata.referenceImageFile,first.metadata.referenceImageFile);
+ }finally{await rm(dataDir,{recursive:true,force:true});}
+});
+
+test("recovers the latest saved character version when the GCSFuse current-record pointer is missing",async()=>{
+ const dataDir=await mkdtemp(path.join(tmpdir(),"klassyfic-character-recovery-"));
+ try{
+  const character={id:"mira",name:"Mira",parts:[{id:"head",shape:"circle",cx:960,cy:400,r:100}]};
+  await saveCharacter({dataDir,owner:"owner-a",character});
+  await saveCharacter({dataDir,owner:"owner-a",character:{...character,name:"Mira v2"}});
+  const ownerDir=path.join(dataDir,"characters",createHash("sha256").update("owner-a").digest("hex"));
+  await rm(path.join(ownerDir,"mira.json"));
+  assert.equal((await getCharacter({dataDir,owner:"owner-a",id:"mira"})).character.name,"Mira v2");
+  assert.equal((await listCharacters({dataDir,owner:"owner-a"}))[0].character.name,"Mira v2");
  }finally{await rm(dataDir,{recursive:true,force:true});}
 });
