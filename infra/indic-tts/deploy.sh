@@ -6,6 +6,7 @@ set -euo pipefail
 REGION="${GCP_REGION:-asia-south1}"
 RENDERER_SERVICE="${RENDERER_SERVICE:-klassyfic-video-renderer}"
 TTS_SERVICE="${TTS_SERVICE:-klassyfic-indic-tts}"
+TTS_RUNTIME_SA_NAME="${TTS_RUNTIME_SA_NAME:-klassyfic-indic-tts}"
 HF_SECRET="klassyfic-indic-tts-hf-token-$(date +%s)-${RANDOM}"
 API_SECRET="${API_SECRET:-klassyfic-indic-tts-api-key}"
 IMAGE="${REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/klassyfic/${TTS_SERVICE}:indic-parler-tts"
@@ -34,6 +35,10 @@ RENDERER_SA="$(gcloud run services describe "$RENDERER_SERVICE" --region "$REGIO
 if [[ -z "$RENDERER_SA" ]]; then
   RENDERER_SA="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
 fi
+TTS_RUNTIME_SA="${TTS_RUNTIME_SA_NAME}@${GCP_PROJECT_ID}.iam.gserviceaccount.com"
+if ! gcloud iam service-accounts describe "$TTS_RUNTIME_SA" --project "$GCP_PROJECT_ID" >/dev/null 2>&1; then
+  gcloud iam service-accounts create "$TTS_RUNTIME_SA_NAME" --display-name="Klassyfic Indic TTS runtime" --project "$GCP_PROJECT_ID" >/dev/null
+fi
 
 gcloud secrets create "$HF_SECRET" --replication-policy=automatic --project "$GCP_PROJECT_ID" >/dev/null
 HF_VERSION=""
@@ -59,6 +64,7 @@ for BUILD_SA in "${BUILD_SAS[@]}"; do
   gcloud artifacts repositories add-iam-policy-binding klassyfic --location "$REGION" --member="serviceAccount:$BUILD_SA" --role="roles/artifactregistry.writer" --project "$GCP_PROJECT_ID" >/dev/null || true
 done
 gcloud secrets add-iam-policy-binding "$API_SECRET" --member="serviceAccount:$RENDERER_SA" --role="roles/secretmanager.secretAccessor" --project "$GCP_PROJECT_ID" >/dev/null
+gcloud secrets add-iam-policy-binding "$API_SECRET" --member="serviceAccount:$TTS_RUNTIME_SA" --role="roles/secretmanager.secretAccessor" --project "$GCP_PROJECT_ID" >/dev/null
 
 TMP_DIR="$(mktemp -d)"
 git clone --quiet https://github.com/vexyl-ai/vexyl-tts.git "$TMP_DIR/vexyl-tts"
@@ -127,7 +133,7 @@ gcloud run deploy "$TTS_SERVICE" \
   --no-allow-unauthenticated \
   --set-env-vars="VEXYL_TTS_HOST=0.0.0.0,VEXYL_TTS_DEVICE=cpu" \
   --set-secrets="VEXYL_TTS_API_KEY=$API_SECRET:latest" \
-  --service-account "$RENDERER_SA"
+  --service-account "$TTS_RUNTIME_SA"
 
 TTS_URL="$(gcloud run services describe "$TTS_SERVICE" --region "$REGION" --project "$GCP_PROJECT_ID" --format='value(status.url)')"
 gcloud run services add-iam-policy-binding "$TTS_SERVICE" \
