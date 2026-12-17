@@ -579,8 +579,8 @@ const app = http.createServer(async (req,res) => {
     }
     if (req.method === "POST" && url.pathname === "/v1/audio/local-speech") {
       const payload = await body(req, 64 * 1024);
-      const audio = await synthesizeLocalSpeech({ text: payload.text, voiceModel: process.env.PIPER_VOICE_MODEL, language: payload.language });
-      res.writeHead(200, { "content-type": audio.mimeType, "content-length": audio.bytes.length, "cache-control": "private, no-store", "x-content-type-options": "nosniff", "x-audio-provider": audio.provider });
+      const audio = await synthesizeLocalSpeech({ text: payload.text, voiceModel: process.env.PIPER_VOICE_MODEL, language: payload.language, style: payload.style });
+      res.writeHead(200, { "content-type": audio.mimeType, "content-length": audio.bytes.length, "cache-control": "private, no-store", "x-content-type-options": "nosniff", "x-audio-provider": audio.provider, "x-audio-mime-type": audio.mimeType });
       return res.end(audio.bytes);
     }
     if (req.method === "POST" && url.pathname === "/v1/audio/lip-sync") {
@@ -590,7 +590,7 @@ const app = http.createServer(async (req,res) => {
       if (!bytes.length || bytes.length > 15 * 1024 * 1024) return send(res, 400, { error: "Lip-sync audio is empty or too large." });
       const dir = await mkdtemp(path.join(tmpdir(), "klassyfic-lipsync-input-"));
       try {
-        const audioPath = path.join(dir, "dialogue.mp3");
+        const audioPath = path.join(dir, payload.mimeType === "audio/wav" ? "dialogue.wav" : "dialogue.mp3");
         await writeFile(audioPath, bytes);
         const result = await createLipSyncCues({ audioPath, dialogue: typeof payload.dialogue === "string" ? payload.dialogue : "", language: payload.language === "English" ? "English" : "non-English", outputDir: dir });
         return send(res, 200, result);
