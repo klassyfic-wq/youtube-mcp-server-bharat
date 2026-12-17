@@ -6,7 +6,7 @@ set -euo pipefail
 REGION="${GCP_REGION:-asia-south1}"
 RENDERER_SERVICE="${RENDERER_SERVICE:-klassyfic-video-renderer}"
 TTS_SERVICE="${TTS_SERVICE:-klassyfic-indic-tts}"
-HF_SECRET="klassyfic-indic-tts-hf-token-$(date +%s)-$"
+HF_SECRET="klassyfic-indic-tts-hf-token-$(date +%s)-${RANDOM}"
 API_SECRET="${API_SECRET:-klassyfic-indic-tts-api-key}"
 IMAGE="${REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/klassyfic/${TTS_SERVICE}:indic-parler-tts"
 TTS_SOURCE_COMMIT="a275770a391a87bb6d3a130b0e4b283b5fa42e11"
