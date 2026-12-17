@@ -16,6 +16,9 @@ import { reconcileCloudRunResult } from "./cloud-run-reconcile.mjs";
 import { generateImageToVideo, imageToVideoPrompt, isAiMotionProviderUnavailable, resolveAiMotionPolicy } from "./ai-motion.mjs";
 import { resolveGoogleFlowAssetPath } from "./google-flow-assets.mjs";
 import { saveCharacter, listCharacters, getCharacter, deleteCharacter, listCharacterVersions, getCharacterVersion } from "./character-library.mjs";
+import { synthesizeLocalSpeech } from "./local-tts.mjs";
+import { mixDialogueTracks } from "./audio-mix.mjs";
+import { createLipSyncCues } from "./lip-sync.mjs";
 
 const PORT = Number(process.env.PORT || 8787);
 const SECRET = process.env.RENDERER_SHARED_SECRET;
