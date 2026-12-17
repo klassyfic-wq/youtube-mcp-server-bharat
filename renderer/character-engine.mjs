@@ -28,7 +28,12 @@ export function validateCharacterSpec(spec) {
     if (part.expressions !== undefined && (!Array.isArray(part.expressions)||part.expressions.some(value=>!EXPRESSIONS.has(value)))) throw new Error(`Invalid expression visibility for part ${part.id}.`);
     if (part.motion !== undefined && !["bob","sway","wave","walk","blink","talk","tail","jump","dance","turn","point","sit"].includes(part.motion)) throw new Error(`Unsupported motion channel for part ${part.id}.`);
   }
-  for (const part of spec.parts) if (part.parent && !ids.has(part.parent)) throw new Error(`Unknown parent part ${part.parent}.`);
+  const byId=new Map(spec.parts.map(part=>[part.id,part]));
+  for (const part of spec.parts) {
+    if (part.parent && !ids.has(part.parent)) throw new Error(`Unknown parent part ${part.parent}.`);
+    const seen=new Set([part.id]);let parent=part.parent;
+    while(parent){if(seen.has(parent))throw new Error("Character part parent hierarchy contains a cycle.");seen.add(parent);parent=byId.get(parent)?.parent;}
+  }
   return spec;
 }
 
@@ -76,7 +81,21 @@ export function renderCharacterFrame({spec,width=1920,height=1080,timeSeconds=0,
   if (!EXPRESSIONS.has(expression)) expression="neutral";
   if (!COLOR.test(background)) throw new Error("Character frame background must be a hex color.");
   if (!Number.isFinite(positionX)||!Number.isFinite(positionY)||!Number.isFinite(scale)||scale<0.25||scale>2) throw new Error("Character stage transform is invalid.");
-  const parts=[...spec.parts].sort((a,b)=>finite(a.z,0)-finite(b.z,0)).map(part=>renderPart(part,timeSeconds,action,expression)).join("");
+  const byId=new Map(spec.parts.map(part=>[part.id,part]));
+  const parts=[...spec.parts].sort((a,b)=>finite(a.z,0)-finite(b.z,0)).map(part=>{
+    let rendered=renderPart(part,timeSeconds,action,expression),parent=part.parent,depth=0;
+    while(parent&&depth++<100){
+      const ancestor=byId.get(parent);if(!ancestor)break;
+      const ax=finite(ancestor.x,finite(ancestor.cx)),ay=finite(ancestor.y,finite(ancestor.cy));
+      const dx=ancestor.motion==="walk"?motionFor("walk",timeSeconds,action):0;
+      const dy=ancestor.motion==="bob"?motionFor("bob",timeSeconds,action):0;
+      const rotation=finite(ancestor.rotation)+motionFor(ancestor.motion,timeSeconds,action);
+      const px=finite(ancestor.pivotX,ax),py=finite(ancestor.pivotY,ay);
+      rendered='<g transform="translate('+number(dx)+' '+number(dy)+') rotate('+number(rotation)+' '+number(px)+' '+number(py)+')">'+rendered+'</g>';
+      parent=ancestor.parent;
+    }
+    return rendered;
+  }).join("");
   const bg=includeBackground&&background?`<rect width="1920" height="1080" fill="${background}"/>`:"";
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 1920 1080" role="img" aria-label="${escapeXml(spec.name)} character animation">${bg}<g transform="translate(${number(positionX)} ${number(positionY)}) scale(${number(scale)}) translate(-960 -570)"><g id="character" data-expression="${expression}">${parts}</g></g></svg>`;
 }
