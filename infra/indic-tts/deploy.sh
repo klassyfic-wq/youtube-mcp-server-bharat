@@ -76,6 +76,9 @@ gcloud builds submit "$TMP_DIR/vexyl-tts" \
   --timeout=2h \
   --project "$GCP_PROJECT_ID"
 
+# The model is baked into the image; the Hugging Face token is not needed at runtime.
+gcloud secrets delete "$HF_SECRET" --project "$GCP_PROJECT_ID" --quiet
+
 gcloud run deploy "$TTS_SERVICE" \
   --image "$IMAGE" \
   --region "$REGION" \
@@ -88,10 +91,7 @@ gcloud run deploy "$TTS_SERVICE" \
   --max 1 \
   --no-cpu-throttling \
   --cpu-boost \
-  --startup-probe-path=/health \
-  --startup-probe-initial-delay=0 \
-  --startup-probe-period=10 \
-  --startup-probe-failure-threshold=60 \
+  --startup-probe="httpGet.path=/health,httpGet.port=8080,initialDelaySeconds=0,timeoutSeconds=5,periodSeconds=10,failureThreshold=60" \
   --allow-unauthenticated \
   --set-env-vars="VEXYL_TTS_HOST=0.0.0.0,VEXYL_TTS_DEVICE=cpu" \
   --set-secrets="VEXYL_TTS_API_KEY=$API_SECRET:latest" \
