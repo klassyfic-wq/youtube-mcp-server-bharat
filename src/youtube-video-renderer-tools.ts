@@ -200,7 +200,6 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const castIds=new Set(cast.map(actor=>String(actor.id??"")));
       const speakerIds=new Set(dialogueTracks.map(item=>String(item.characterId??"")));
       if([...speakerIds].some(id=>!castIds.has(id)))throw new Error("A saved speaker audio track does not belong to this scene cast.");
-      for(const actor of cast){const expected=String(actor.dialogue??"").trim();if(expected&&dialogueTracks.find(item=>item.characterId===actor.id)?.text!==expected)throw new Error("Generate or refresh the voice track for every character with dialogue before mixing.");}
       const inputs=[];for(const item of dialogueTracks){const characterId=String(item.characterId||"");const encoded=await env.OAUTH_KV.get(speakerAudioKey(userId,jobId,sceneNumber,characterId));if(!encoded)throw new Error("Speaker audio is missing for "+characterId+".");inputs.push({characterId,audioBase64:encoded,mimeType:String(item.audioMimeType||"audio/mpeg"),startSeconds:Number(item.startSeconds)||0});}
       const endpoint=rendererBase(env);const upstream=await fetch(new URL("/v1/audio/mix",endpoint),{method:"POST",headers:{Authorization:`Bearer ${rendererApiKey(env)}`,"Content-Type":"application/json"},body:JSON.stringify({tracks:inputs}),signal:AbortSignal.timeout(240000)});
       if(!upstream.ok)throw await rendererFailure(upstream,"Local dialogue mixer returned");
