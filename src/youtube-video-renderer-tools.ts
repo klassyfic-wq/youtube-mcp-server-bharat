@@ -396,14 +396,16 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
           renderTracks.push({...item,audioUrl:new URL("/media/audio/"+token,base).toString()});
         }else renderTracks.push(item);
       }
-      const renderManifest={...manifest,voiceoverTracks:renderTracks};
+      const persistedTracks=manifest.voiceoverTracks.map(({audioUrl,...item})=>item);
+      const persistedManifest={...manifest,voiceoverTracks:persistedTracks};
+      const renderManifest={...persistedManifest,voiceoverTracks:renderTracks};
       const endpoint=rendererBase(env);
       const upstream=await fetch(new URL(`/preview/${jobId}`,endpoint),{method:"POST",headers:{Authorization:`Bearer ${rendererApiKey(env)}`,"Content-Type":"application/json"},body:JSON.stringify({manifest:renderManifest,edits:{}}),signal:AbortSignal.timeout(30000)});
       if(upstream.status!==202)throw await rendererFailure(upstream,"Scene revision renderer returned");
       const queued=await upstream.json() as Record<string,unknown>;
       const revision=(job.revision??1)+1;
-      await env.OAUTH_KV.put(revisionKey(userId,jobId,revision),JSON.stringify({revision,parentRevision:revision-1,sceneNumber,patch,manifest:renderManifest,createdAt:new Date().toISOString()}),{expirationTtl:30*24*60*60});
-      await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(renderManifest),{expirationTtl:30*24*60*60});
+      await env.OAUTH_KV.put(revisionKey(userId,jobId,revision),JSON.stringify({revision,parentRevision:revision-1,sceneNumber,patch,manifest:persistedManifest,createdAt:new Date().toISOString()}),{expirationTtl:30*24*60*60});
+      await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(persistedManifest),{expirationTtl:30*24*60*60});
       job.stage="render";job.revision=revision;job.updatedAt=new Date().toISOString();
       await env.OAUTH_KV.put(jobKey(userId,jobId),JSON.stringify(job),{expirationTtl:30*24*60*60});
       return response({jobId,revision,sceneNumber,status:"rendering",rendererResult:queued,note:"Targeted scene revision queued. Poll get_video_render_status; previous project revision remains recorded. Private preview only."});
