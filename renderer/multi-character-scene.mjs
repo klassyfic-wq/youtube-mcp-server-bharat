@@ -5,8 +5,8 @@ const EXPRESSIONS = new Set(["happy","sad","surprised","angry","thinking","neutr
 const clamp = (n,a,b)=>Math.min(b,Math.max(a,n));
 
 export function validateMultiCharacterScene(input) {
-  if (!input || typeof input !== "object" || !Array.isArray(input.characters) || input.characters.length < 2 || input.characters.length > 4) {
-    throw new Error("Multi-character scenes require between 2 and 4 characters.");
+  if (!input || typeof input !== "object" || !Array.isArray(input.characters) || input.characters.length < 1 || input.characters.length > 4) {
+    throw new Error("Character scenes require between 1 and 4 characters.");
   }
   const ids = new Set();
   const characters = input.characters.map((actor,index)=>{
@@ -15,7 +15,7 @@ export function validateMultiCharacterScene(input) {
     const id = typeof actor.id === "string" && /^[a-z0-9_-]{1,64}$/i.test(actor.id) ? actor.id : character.id;
     if (ids.has(id)) throw new Error("Character IDs must be unique within a scene.");
     ids.add(id);
-    const x = Number.isFinite(actor.positionX) ? clamp(actor.positionX,180,1740) : [610,1310,850,1070][index];
+    const x = Number.isFinite(actor.positionX) ? clamp(actor.positionX,180,1740) : input.characters.length === 1 ? 960 : [610,1310,850,1070][index];
     const y = Number.isFinite(actor.positionY) ? clamp(actor.positionY,430,760) : 570;
     const scale = Number.isFinite(actor.scale) ? clamp(actor.scale,.35,.9) : input.characters.length > 2 ? .62 : .82;
     const action = ACTIONS.has(actor.action) ? actor.action : "idle";
