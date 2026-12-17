@@ -323,7 +323,7 @@ test("narration revisions update generated subtitles when no custom SRT was supp
 });
 
 test("speaker-specific TTS refuses to reuse scene narration for a silent cast member",async()=>{
- const kv=fakeKv();seed(kv);
+ const kv=fakeKv();seed(kv);kv.values.set(`youtube:video-job:${userId}:${jobId}`,JSON.stringify({jobId,userId,stage:"review",artifacts:{}}));
  const manifestKey=`youtube:video-media-manifest:${userId}:${jobId}`;
  const manifest=JSON.parse(kv.values.get(manifestKey));
  manifest.voiceoverTracks[0].sceneSpec={characters:[{id:"hero",character:{id:"hero",name:"Mira",archetype:"human"}}]};
