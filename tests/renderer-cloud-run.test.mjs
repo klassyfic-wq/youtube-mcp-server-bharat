@@ -76,7 +76,7 @@ test("render submission and revision edits are serialized per job in one rendere
 
 test("edit requests derive their manifest and revision from the latest persisted job", async () => {
   const source = await readFile("renderer/server.mjs", "utf8");
-  assert.match(source, /if \(isEdit\)[\s\S]*?manifest = existing\.manifest;[\s\S]*?revision = \(existing\.revision \|\| 0\) \+ 1/);
+  assert.match(source, /if \(isEdit\)[\s\S]*?manifest = manifest \|\| existing\.manifest;[\s\S]*?revision = \(existing\.revision \|\| 0\) \+ 1/);
   assert.match(source, /queueRender\(match\[1\], record\.manifest, payload\.edits \|\| \{\}, 0, true\)/);
 });
 
