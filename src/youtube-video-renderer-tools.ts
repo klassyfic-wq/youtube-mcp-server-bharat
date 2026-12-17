@@ -362,7 +362,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
         characterSpec:z.record(z.string(),z.unknown()).optional(),
         sceneSpec:z.record(z.string(),z.unknown()).optional(),
         backgroundSpec:z.record(z.string(),z.unknown()).optional(),
-      }).refine(value=>Object.keys(value).length>0,"At least one scene change is required."),
+      }).default({}),
     },
   },async({jobId,sceneNumber,patch})=>{
     try{
