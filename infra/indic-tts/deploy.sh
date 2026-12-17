@@ -81,6 +81,12 @@ text = path.read_text()
 if "ARG HF_TOKEN\nRUN HF_TOKEN=${HF_TOKEN} python -c" not in text:
     raise SystemExit("Pinned upstream Dockerfile no longer matches the expected secure-token patch.")
 text = text.replace("ARG HF_TOKEN\nRUN HF_TOKEN=${HF_TOKEN} python -c", 'RUN --mount=type=secret,id=hf_token HF_TOKEN="$(cat /run/secrets/hf_token)" HF_TOKEN_PATH=/tmp/hf-token python -c', 1)
+# sentencepiece 0.2.x ships generated protobuf code that imports runtime_version;
+# pin a compatible protobuf runtime after requirements install to avoid older transitive pins.
+needle = "RUN pip install --no-cache-dir -r requirements.txt"
+if needle not in text:
+    raise SystemExit("Pinned upstream Dockerfile requirements install line was not found; refusing an unsafe patch.")
+text = text.replace(needle, needle + '\\n\\n# Keep sentencepiece generated-code runtime compatible.\\nRUN pip install --no-cache-dir "protobuf==5.29.5"', 1)
 # Pin a known-compatible CPU PyTorch pair; floating latest torch removed APIs used by the upstream DAC dependency.
 import re
 text, replacements = re.subn(
