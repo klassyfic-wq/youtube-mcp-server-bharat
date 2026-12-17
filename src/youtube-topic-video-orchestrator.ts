@@ -316,6 +316,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
       const remapCharacterId = (id: string) => plannerIdMap.get(id) ?? id;
       const defaultEnvironments = ["meadow", "forest", "beach", "city", "mountain", "room", "space"] as const;
       const scenes = plan.scenes.map((scene, index) => {
+        if ((scene.cast ?? []).some(actor => actor.dialogue?.trim() && actor.dialogueStartSeconds !== undefined && actor.dialogueStartSeconds >= scene.durationSeconds)) throw new Error("A character dialogue start offset must be earlier than its scene end.");
         const mappedCast = scene.cast?.map(actor => ({ ...actor, characterId: remapCharacterId(actor.characterId), gazeTarget: actor.gazeTarget ? remapCharacterId(actor.gazeTarget) : undefined }));
         const castIds = (mappedCast?.length ? mappedCast : characterSpecs.map(character => ({ characterId: character.id }))).map(actor => actor.characterId);
         if (castIds.some(id => !characterById.has(id))) throw new Error("Storyboard scene cast references an unknown character ID.");
