@@ -131,9 +131,9 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const bytes=new Uint8Array(await upstream.arrayBuffer());if(!bytes.length||bytes.length>15*1024*1024)throw new Error("Local TTS audio is empty or exceeds the private KV artifact limit.");
       let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));
       await env.OAUTH_KV.put(audioKey(userId,jobId,sceneNumber),btoa(binary),{expirationTtl:30*24*60*60});
-      track.audioArtifactRef="local-piper";track.audioMimeType=upstream.headers.get("x-audio-mime-type")||upstream.headers.get("content-type")||"audio/mpeg";track.narrationText=text;manifest.programmaticAudioMode="narration_with_music";
+      track.audioArtifactRef="local-tts";track.audioMimeType=upstream.headers.get("x-audio-mime-type")||upstream.headers.get("content-type")||"audio/mpeg";track.narrationText=text;manifest.programmaticAudioMode="narration_with_music";
       await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(manifest),{expirationTtl:30*24*60*60});
-      return response({jobId,sceneNumber,provider:"piper-local",audioBytes:bytes.length,status:"saved",paidFallback:false});
+      return response({jobId,sceneNumber,provider:upstream.headers.get("x-audio-provider")||"local-tts",audioMimeType:track.audioMimeType,audioBytes:bytes.length,status:"saved",paidFallback:false});
     }catch(e){return failure(e);}
   });
   server.registerTool("align_video_scene_lipsync",{
