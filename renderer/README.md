@@ -61,6 +61,18 @@ The renderer creates 24-fps SVG character frames and per-scene procedural enviro
 
 The `characterSpec` is intentionally independent of any named character. A free-only multimodal planning model can produce it from a text description and an optional reference image; the renderer validates and animates the resulting structured rig. The built-in deterministic description helper is only a basic fallback/prototype: it selects a limited set of archetypes and appearance traits. It is not a general-purpose image-to-rig reconstruction system and does not guarantee a faithful reconstruction of arbitrary images. The current rig is a stylized 2D starter, not photorealistic animation.
 
+## Persistent character library and version history
+
+The private character library is stored below `/data/characters/<owner-hash>/`. Each save creates an immutable JSON snapshot under `versions/<character-id>/<version>.json`; the latest record is also available as `<character-id>.json`. Reference images are stored as version-specific PNG/JPEG/WebP assets so a later reference upload does not overwrite an earlier version. Deleting a character removes its snapshots and associated reference-image files.
+
+Authenticated MCP operations are exposed as `save_animation_character`, `list_animation_characters`, `get_animation_character`, `list_animation_character_versions`, `get_animation_character_version`, and `delete_animation_character`. The renderer API also exposes owner-scoped GET routes for character version lists and individual versions. Storage durability and access permissions still depend on the deployed shared `/data` volume.
+
+## Self-hosted local speech and lip sync
+
+The renderer image includes local Piper support, FFmpeg mixing, and Rhubarb Lip Sync. The private Indic Parler service supports Marathi (`mr-IN`), Hindi (`hi-IN`) and Indian English (`en-IN`) through the Cloud Run deployment script in `infra/indic-tts`. The TTS service is IAM-protected and also checks its API key; the renderer obtains a short-lived Cloud Run identity token for each request. Multi-speaker scenes store individual voice tracks, mix them locally, and attach per-speaker mouth cues before the private re-render. A single-character dialogue track is attached directly to the scene audio artifact.
+
+Changing narration or speaker dialogue after speech has been generated requires regenerating the affected voice track(s), mixing multi-speaker dialogue again, and re-aligning lip sync before queuing the revised render. This prevents an edited script from silently retaining stale speech audio.
+
 ## Portal AI configuration and limitations
 
 The Studio orchestration flow requires `AI_FREE_API_URL`, `AI_FREE_API_KEY`, and `AI_FREE_MODEL` to point to an OpenAI-compatible chat-completions endpoint whose selected model supports JSON output. If a reference image is uploaded, that model must also support OpenAI-compatible `image_url` multimodal input. The Studio call explicitly disables paid fallback even if paid credentials are configured. If the configured endpoint is missing or fails, the job fails closed and no paid model is called. The application cannot verify the vendor's pricing or quota terms: configure an endpoint you have independently confirmed is free or self-hosted. The app reports unknown provider cost rather than falsely asserting that every endpoint named AI_FREE costs zero.
