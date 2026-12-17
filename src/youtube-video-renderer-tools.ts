@@ -157,7 +157,14 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       }
       manifest.programmaticAudioMode="narration_with_music";
       await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(manifest),{expirationTtl:30*24*60*60});
-      return response({jobId,sceneNumber,characterId:characterId??null,provider:upstream.headers.get("x-audio-provider")||"local-tts",audioMimeType,audioBytes:bytes.length,status:"saved",nextAction:characterId?"Call mix_video_scene_dialogue after generating all speaker tracks.":"Scene narration is ready for a private render.",paidFallback:false});
+      const sceneCast=track.sceneSpec&&Array.isArray((track.sceneSpec as Record<string,unknown>).characters)?(track.sceneSpec as {characters:Array<Record<string,unknown>>}).characters:[];
+      const singleCharacterId=sceneCast.length===1?String(sceneCast[0].id??""):"";
+      const nextAction=characterId
+        ? "Call mix_video_scene_dialogue after generating all speaker tracks."
+        : singleCharacterId
+          ? "Call align_video_scene_lipsync with characterId "+singleCharacterId+", then call revise_video_scene to queue the private audio-backed render."
+          : "Call revise_video_scene to queue the private narration-backed render.";
+      return response({jobId,sceneNumber,characterId:characterId??null,provider:upstream.headers.get("x-audio-provider")||"local-tts",audioMimeType,audioBytes:bytes.length,status:"saved",nextAction,paidFallback:false});
     }catch(e){return failure(e);}
   });
 
