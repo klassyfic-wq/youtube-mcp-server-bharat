@@ -6,7 +6,7 @@ import { callAiProvider, type AiProviderEnv } from "./ai-provider.ts";
 type OrchestratorEnv = Env & AiProviderEnv & {
   IMAGE_API_URL?: string; IMAGE_API_KEY?: string; IMAGE_MODEL?: string;
   TTS_API_URL?: string; TTS_API_KEY?: string; TTS_MODEL?: string; TTS_VOICE?: string;
-  RENDERER_API_URL?: string; RENDERER_API_KEY?: string; MEDIA_BASE_URL?: string;
+  RENDERER_API_URL?: string; RENDERER_API_KEY?: string; MEDIA_BASE_URL?: string; BRAVE_SEARCH_API_KEY?: string;
 };
 const TTL = 30 * 24 * 60 * 60;
 const jobKey = (u: string, j: string) => `youtube:video-job:${u}:${j}`;
@@ -112,7 +112,7 @@ async function generateAudio(env: OrchestratorEnv, textValue: string, voice: str
   if (!bytes.length || bytes.length > 18 * 1024 * 1024) throw new Error("Generated audio is empty or exceeds the 18 MiB limit.");
   return { bytes, contentType };
 }
-async function researchPublicSources(query: string) {
+async function researchPublicSources(query: string, braveSearchApiKey?: string) {
   const headers = { "Accept": "application/json", "User-Agent": "KlassyficStudio/1.0 (public educational research)" };
   const safeQuery = query.trim().slice(0, 240);
   const clean = (value: unknown) => String(value ?? "").replace(/<[^>]+>/g, " ").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/&#91;/g, "[").replace(/&#93;/g, "]").replace(/\s+/g, " ").trim().slice(0, 700);
@@ -132,6 +132,15 @@ async function researchPublicSources(query: string) {
       if(!response.ok)throw new Error("Wikidata HTTP "+response.status);
       const data = await response.json() as {search?:Array<{label?:string;description?:string;concepturi?:string}>};
       return (data.search??[]).map(item=>({sourceType:"knowledge_graph",title:clean(item.label),url:String(item.concepturi??""),snippet:clean(item.description)})).filter(item=>item.url.startsWith("https://www.wikidata.org/entity/"));
+    })(),
+    (async () => {
+      if (!braveSearchApiKey) return [];
+      const url = new URL("https://api.search.brave.com/res/v1/web/search");
+      url.search = new URLSearchParams({q:safeQuery,count:"5",safesearch:"moderate"}).toString();
+      const response = await fetch(url,{headers:{...headers,"X-Subscription-Token":braveSearchApiKey},signal:AbortSignal.timeout(10000)});
+      if(!response.ok)throw new Error("Brave Search HTTP "+response.status);
+      const data = await response.json() as {web?:{results?:Array<{title?:string;url?:string;description?:string}>}};
+      return (data.web?.results??[]).map(item=>({sourceType:"web_search",title:clean(item.title),url:String(item.url??""),snippet:clean(item.description)})).filter(item=>item.url.startsWith("https://"));
     })(),
     (async () => {
       const url = new URL("https://commons.wikimedia.org/w/api.php");
@@ -228,7 +237,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
       const title = input.title.trim();
       const language = input.language.trim();
       const researchQuery = [input.characterName, input.topic?.trim() || topic, title].filter(Boolean).join(" ");
-      const research = input.research ? await researchPublicSources(researchQuery) : { sources: [], context: "Research was disabled by the user." };
+      const research = input.research ? await researchPublicSources(researchQuery, env.BRAVE_SEARCH_API_KEY) : { sources: [], context: "Research was disabled by the user." };
       const userPrompt = {
         topic, title, language, targetSeconds, audience: input.audience, tone: input.tone,
         userScript: scriptText || null,
