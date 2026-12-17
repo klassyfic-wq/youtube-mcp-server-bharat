@@ -611,7 +611,7 @@ const app = http.createServer(async (req,res) => {
       const owner = url.searchParams.get("owner");
       return send(res, 200, { characters: await listCharacters({ dataDir: DATA_DIR, owner }) });
     }
-    const characterMatch = url.pathname.match(/^\\/v1\\/characters\\/([a-z0-9_-]{1,64})$/i);
+    const characterMatch = url.pathname.match(/^\/v1\/characters\/([a-z0-9_-]{1,64})$/i);
     if (req.method === "GET" && characterMatch) {
       const record = await getCharacter({ dataDir: DATA_DIR, owner: url.searchParams.get("owner"), id: characterMatch[1] });
       return record ? send(res, 200, record) : send(res, 404, { error: "Character not found." });
