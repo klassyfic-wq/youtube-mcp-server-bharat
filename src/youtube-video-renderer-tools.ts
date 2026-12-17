@@ -128,7 +128,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const manifest=JSON.parse(rawManifest) as Manifest;const track=manifest.voiceoverTracks.find(t=>t.sceneNumber===sceneNumber);if(!track)throw new Error("Scene not found in video manifest.");
       const endpoint=rendererBase(env);const upstream=await fetch(new URL("/v1/audio/local-speech",endpoint),{method:"POST",headers:{Authorization:`Bearer ${rendererApiKey(env)}`,"Content-Type":"application/json"},body:JSON.stringify({text}),signal:AbortSignal.timeout(180000)});
       if(!upstream.ok)throw await rendererFailure(upstream,"Local Piper TTS returned");
-      const bytes=new Uint8Array(await upstream.arrayBuffer());if(!bytes.length||bytes.length>20*1024*1024)throw new Error("Local TTS audio is empty or too large.");
+      const bytes=new Uint8Array(await upstream.arrayBuffer());if(!bytes.length||bytes.length>15*1024*1024)throw new Error("Local TTS audio is empty or exceeds the private KV artifact limit.");
       let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));
       await env.OAUTH_KV.put(audioKey(userId,jobId,sceneNumber),btoa(binary),{expirationTtl:30*24*60*60});
       track.audioArtifactRef="local-piper";track.narrationText=text;
