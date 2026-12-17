@@ -23,11 +23,11 @@ bash infra/indic-tts/deploy.sh
 
 The script:
 1. Temporarily stores the Hugging Face build token in Secret Manager and deletes that secret after the model image is built successfully. The token is not injected into the running service.
-2. Pins VEXYL-TTS source to commit a275770a391a87bb6d3a130b0e4b283b5fa42e11.
-2. Stores the Hugging Face token and a generated internal API key in Secret Manager.
-3. Builds the upstream CPU Docker image with Cloud Build.
-4. Deploys a single warm Cloud Run service named klassyfic-indic-tts with CPU always allocated; this avoids background batch jobs being paused or lost immediately after the submit request returns.
-5. Configures the existing klassyfic-video-renderer service with INDIC_TTS_API_URL and INDIC_TTS_API_KEY.
+2. Pins VEXYL-TTS source to commit `a275770a391a87bb6d3a130b0e4b283b5fa42e11`.
+3. Stores a generated internal API key in Secret Manager.
+4. Builds the upstream CPU Docker image with Cloud Build.
+5. Deploys a single warm, IAM-private Cloud Run service named `klassyfic-indic-tts` with CPU always allocated; this keeps its in-memory batch worker available between submit and poll requests.
+6. Grants only the renderer service identity `roles/run.invoker` and configures the renderer with `INDIC_TTS_API_URL` and `INDIC_TTS_API_KEY`. The renderer obtains a short-lived Google identity token from the Cloud Run metadata server for service calls.
 
 The VEXYL service requires Cloud Run IAM authentication and a generated X-API-Key for synthesis endpoints. Only the renderer service identity is granted `roles/run.invoker`; requests carry a short-lived Google identity token plus the API key. Do not expose or log the API key.
 
