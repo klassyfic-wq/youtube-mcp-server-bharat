@@ -99,6 +99,60 @@ export async function handleShortsPreviewRequest(request:Request,env:RendererEnv
   }catch(error){console.error("Shorts preview proxy failed:",error instanceof Error?error.message:"unknown error");return new Response("Unable to retrieve Shorts preview.",{status:502,headers});}
 }
 export function registerVideoRendererTools(server:McpServer,authProps:Props|undefined,env:RendererEnv){
+
+  server.registerTool("save_animation_character",{
+    description:"Save a reusable owner-private character specification in the persistent renderer library. Stores metadata and provenance; no public sharing.",
+    inputSchema:{character:z.record(z.string(),z.unknown()),sourceUrls:z.array(z.string().url().max(2048)).max(30).optional(),license:z.string().max(300).optional()},
+  },async({character,sourceUrls,license})=>{
+    try{const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");const endpoint=rendererBase(env);const upstream=await fetch(new URL("/v1/characters",endpoint),{method:"POST",headers:{Authorization:`Bearer ${rendererApiKey(env)}`,"Content-Type":"application/json"},body:JSON.stringify({owner:userId,character,metadata:{sourceUrls:sourceUrls??[],license:license??"unknown"}}),signal:AbortSignal.timeout(30000)});if(!upstream.ok)throw await rendererFailure(upstream,"Character library returned");return response(await upstream.json());}catch(e){return failure(e);}
+  });
+  server.registerTool("list_animation_characters",{description:"List reusable characters saved privately for the authenticated user.",inputSchema:{}},async()=>{
+    try{const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");const endpoint=rendererBase(env);const upstream=await fetch(new URL("/v1/characters?owner="+encodeURIComponent(userId),endpoint),{headers:{Authorization:`Bearer ${rendererApiKey(env)}`},signal:AbortSignal.timeout(30000)});if(!upstream.ok)throw await rendererFailure(upstream,"Character library returned");return response(await upstream.json());}catch(e){return failure(e);}
+  });
+  server.registerTool("get_animation_character",{description:"Retrieve one saved character specification from the authenticated user's private library.",inputSchema:{characterId:z.string().regex(/^[a-z0-9_-]{1,64}$/i)}},async({characterId})=>{
+    try{const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");const endpoint=rendererBase(env);const upstream=await fetch(new URL("/v1/characters/"+encodeURIComponent(characterId)+"?owner="+encodeURIComponent(userId),endpoint),{headers:{Authorization:`Bearer ${rendererApiKey(env)}`},signal:AbortSignal.timeout(30000)});if(!upstream.ok)throw await rendererFailure(upstream,"Character library returned");return response(await upstream.json());}catch(e){return failure(e);}
+  });
+  server.registerTool("delete_animation_character",{description:"Delete one saved character from the authenticated user's private library.",inputSchema:{characterId:z.string().regex(/^[a-z0-9_-]{1,64}$/i)}},async({characterId})=>{
+    try{const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");const endpoint=rendererBase(env);const upstream=await fetch(new URL("/v1/characters/"+encodeURIComponent(characterId)+"?owner="+encodeURIComponent(userId),endpoint),{method:"DELETE",headers:{Authorization:`Bearer ${rendererApiKey(env)}`},signal:AbortSignal.timeout(30000)});if(!upstream.ok)throw await rendererFailure(upstream,"Character library returned");return response(await upstream.json());}catch(e){return failure(e);}
+  });
+  server.registerTool("synthesize_video_scene_voice",{
+    description:"Generate scene narration using the locally installed Piper TTS voice model (no paid TTS fallback), save it to the private job audio artifact, and attach it to the selected scene.",
+    inputSchema:{jobId:z.string().uuid(),sceneNumber:z.number().int().positive(),text:z.string().trim().min(1).max(5000)},
+  },async({jobId,sceneNumber,text})=>{
+    try{
+      const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");
+      const rawJob=await env.OAUTH_KV.get(jobKey(userId,jobId));if(!rawJob)throw new Error("Video job not found or expired.");
+      const job=JSON.parse(rawJob) as Job;if(job.userId!==userId)throw new Error("Video job does not belong to this account.");
+      const rawManifest=await env.OAUTH_KV.get(manifestKey(userId,jobId));if(!rawManifest)throw new Error("Video manifest not found.");
+      const manifest=JSON.parse(rawManifest) as Manifest;const track=manifest.voiceoverTracks.find(t=>t.sceneNumber===sceneNumber);if(!track)throw new Error("Scene not found in video manifest.");
+      const endpoint=rendererBase(env);const upstream=await fetch(new URL("/v1/audio/local-speech",endpoint),{method:"POST",headers:{Authorization:`Bearer ${rendererApiKey(env)}`,"Content-Type":"application/json"},body:JSON.stringify({text}),signal:AbortSignal.timeout(180000)});
+      if(!upstream.ok)throw await rendererFailure(upstream,"Local Piper TTS returned");
+      const bytes=new Uint8Array(await upstream.arrayBuffer());if(!bytes.length||bytes.length>20*1024*1024)throw new Error("Local TTS audio is empty or too large.");
+      let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));
+      await env.OAUTH_KV.put(audioKey(userId,jobId,sceneNumber),btoa(binary),{expirationTtl:30*24*60*60});
+      track.audioArtifactRef="local-piper";track.narrationText=text;
+      await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(manifest),{expirationTtl:30*24*60*60});
+      return response({jobId,sceneNumber,provider:"piper-local",audioBytes:bytes.length,status:"saved",paidFallback:false});
+    }catch(e){return failure(e);}
+  });
+  server.registerTool("align_video_scene_lipsync",{
+    description:"Create local Rhubarb mouth-cue timings for the selected scene's saved voice audio and attach the cues to its scene manifest. Requires RHUBARB_BIN in the renderer.",
+    inputSchema:{jobId:z.string().uuid(),sceneNumber:z.number().int().positive(),dialogue:z.string().max(5000).optional()},
+  },async({jobId,sceneNumber,dialogue})=>{
+    try{
+      const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");
+      const rawJob=await env.OAUTH_KV.get(jobKey(userId,jobId));if(!rawJob)throw new Error("Video job not found or expired.");
+      const job=JSON.parse(rawJob) as Job;if(job.userId!==userId)throw new Error("Video job does not belong to this account.");
+      const encoded=await env.OAUTH_KV.get(audioKey(userId,jobId,sceneNumber));if(!encoded)throw new Error("Scene audio is not available; synthesize or upload the voice first.");
+      const rawManifest=await env.OAUTH_KV.get(manifestKey(userId,jobId));if(!rawManifest)throw new Error("Video manifest not found.");
+      const manifest=JSON.parse(rawManifest) as Manifest;const track=manifest.voiceoverTracks.find(t=>t.sceneNumber===sceneNumber);if(!track)throw new Error("Scene not found in video manifest.");
+      const endpoint=rendererBase(env);const upstream=await fetch(new URL("/v1/audio/lip-sync",endpoint),{method:"POST",headers:{Authorization:`Bearer ${rendererApiKey(env)}`,"Content-Type":"application/json"},body:JSON.stringify({audioBase64:encoded,dialogue:dialogue??track.narrationText??""}),signal:AbortSignal.timeout(180000)});
+      if(!upstream.ok)throw await rendererFailure(upstream,"Local lip-sync returned");
+      const cues=await upstream.json();track.lipSyncCues=cues;
+      await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(manifest),{expirationTtl:30*24*60*60});
+      return response({jobId,sceneNumber,...cues});
+    }catch(e){return failure(e);}
+  });
   server.registerTool("render_authorized_shorts_preview",{
     description:"Create a private 9:16 Shorts preview from an authorized source video URL. Requires explicit rights attestations and human review confirmation. The source host must be in the renderer ASSET_HOST_ALLOWLIST. Clips are limited to 180 seconds. No YouTube download, upload, or publishing is performed.",
     inputSchema:{
