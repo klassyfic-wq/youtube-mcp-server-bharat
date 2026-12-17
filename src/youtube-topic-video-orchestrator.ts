@@ -204,7 +204,7 @@ const StudioPlanSchema = z.object({
 
 export function registerTopicVideoOrchestrator(server: McpServer, authProps: Props | undefined, env: OrchestratorEnv) {
   server.registerTool("create_topic_video_private_preview", {
-    description: "Create a private animated video from a user-authored script or natural-language brief. Uses the configured multimodal AI endpoint to plan scenes and a reusable generic SVG character rig; optional reference image is sent to that vision-capable endpoint. Paid AI fallback, paid image/video generation and TTS are blocked. Never uploads or publishes to YouTube.",
+    description: "Create a private animated video from a user-authored script or natural-language brief. Uses the configured multimodal AI endpoint to plan scenes and a reusable editable vector character rig; optional reference image is sent to that vision-capable endpoint. The initial render uses local instrumental audio. If the user requests speech, follow with synthesize_video_scene_voice, then mix_video_scene_dialogue for multiple speakers, align_video_scene_lipsync for each speaking character, and revise_video_scene to render the audio-backed private revision. Paid AI fallback, paid image/video generation and paid TTS are blocked. Never uploads or publishes to YouTube.",
     inputSchema: {
       topic: z.string().trim().min(3).max(500).optional(),
       script: z.string().trim().min(20).max(20000).optional(),
@@ -218,7 +218,6 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
       aspectRatio: z.enum(["16:9", "9:16", "1:1"]).default("16:9"),
       tone: z.string().trim().min(2).max(100).default("clear and engaging"),
       characterName: z.string().trim().min(1).max(80).default("Story Hero"),
-      voiceId: z.string().trim().min(1).max(100).optional(),
       researchContext: z.string().trim().max(12000).optional(),
       idempotencyKey: z.string().uuid().optional(),
     },
@@ -249,7 +248,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
         userScript: scriptText || null,
         characterDirection: input.characterName,
         additionalCreativeInstructions: input.creativeInstructions ?? "",
-        research: research.context,
+        research: [research.context, input.researchContext ? "User-provided research context (not independently verified): " + input.researchContext : ""].filter(Boolean).join("\\n"),
         requirements: [
           "Return one main reusable character plus up to three additional recurring characters when the story benefits from them. Include cast members, distinct actions, expressions, stage positions and reactions for scenes with interactions.",
           "If userScript is supplied, preserve every word and its order across scene narration. Do not rewrite or add narration.",
