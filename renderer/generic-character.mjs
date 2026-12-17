@@ -86,7 +86,7 @@ export function renderGenericCharacterFrame(o={}) {
  const positionY = Number.isFinite(o.positionY) ? clamp(o.positionY, 420, 760) : 570;
  const actorScale = Number.isFinite(o.actorScale) ? clamp(o.actorScale, 0.35, 1.25) : 1;
  if(s.parts){
-  const vector=renderVectorCharacterFrame({spec:{name:s.name,parts:s.parts},width:w,height:h,timeSeconds:clamp(Number.isFinite(o.timeSeconds)?o.timeSeconds:0,0,3600),action,expression,background:null,includeBackground:false,positionX,positionY:positionY+q.bob,scale:actorScale*q.squash,mouthShape:o.mouthShape,gazeX});
+  const vector=renderVectorCharacterFrame({spec:{name:s.name,parts:s.parts},width:w,height:h,timeSeconds:clamp(Number.isFinite(o.timeSeconds)?o.timeSeconds:0,0,3600),action,expression,background:null,includeBackground:false,positionX,positionY:positionY+q.bob,scale:actorScale*q.squash,mouthShape:o.mouthShape,gazeX,gazeY:o.gazeY});
   const inner=vector.replace(/^<svg[^>]*>/,"").replace(/<\/svg>\s*$/,"");
   return '<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="'+viewBox.x+' '+viewBox.y+' '+viewBox.width+' '+viewBox.height+'">'+background+'<g>'+inner+'</g><text x="960" y="90" text-anchor="middle" font-family="sans-serif" font-size="38" font-weight="700" fill="#fff">'+esc(o.title||s.name)+'</text></svg>';
  }
