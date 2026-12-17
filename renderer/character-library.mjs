@@ -17,6 +17,7 @@ async function saveCharacterUnlocked({dataDir,owner,character,metadata={},refere
   const spec=validateCharacterSpec(character), id=safeId(spec.id), dir=ownerDir(dataDir,owner);
   await mkdir(dir,{recursive:true});
   const previous=await getCharacter({dataDir,owner,id});
+  const nextVersion=(previous?.version??0)+1;
   let referenceImageFile=previous?.metadata?.referenceImageFile??null;
   if(typeof referenceImageDataUrl==="string"){
     const match=referenceImageDataUrl.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/);
@@ -29,10 +30,10 @@ async function saveCharacterUnlocked({dataDir,owner,character,metadata={},refere
     const isJpeg=bytes.length>=3&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255;
     const isWebp=bytes.length>=12&&bytes.toString("ascii",0,4)==="RIFF"&&bytes.toString("ascii",8,12)==="WEBP";
     if((match[1]==="png"&&!isPng)||(match[1]==="jpeg"&&!isJpeg)||(match[1]==="webp"&&!isWebp))throw new Error("Reference image content does not match its declared image type.");
-    const extension=match[1]==="jpeg"?"jpg":match[1];referenceImageFile=id+".reference."+extension;
+    const extension=match[1]==="jpeg"?"jpg":match[1];referenceImageFile=id+".v"+String(nextVersion).padStart(8,"0")+".reference."+extension;
     const imageTemp=path.join(dir,referenceImageFile+"."+randomUUID()+".tmp");await writeFile(imageTemp,bytes,{mode:0o600});await rename(imageTemp,path.join(dir,referenceImageFile));
   }
-  const record={id,owner,version:(previous?.version??0)+1,character:spec,metadata:{sourceUrls:Array.isArray(metadata.sourceUrls)?metadata.sourceUrls.filter(v=>typeof v==="string").slice(0,30):[],license:typeof metadata.license==="string"?metadata.license.slice(0,300):"unknown",referenceAssetId:typeof metadata.referenceAssetId==="string"?metadata.referenceAssetId.slice(0,128):null,referenceImageFile},updatedAt:new Date().toISOString()};
+  const record={id,owner,version:nextVersion,character:spec,metadata:{sourceUrls:Array.isArray(metadata.sourceUrls)?metadata.sourceUrls.filter(v=>typeof v==="string").slice(0,30):[],license:typeof metadata.license==="string"?metadata.license.slice(0,300):"unknown",referenceAssetId:typeof metadata.referenceAssetId==="string"?metadata.referenceAssetId.slice(0,128):null,referenceImageFile},updatedAt:new Date().toISOString()};
   const target=path.join(dir,id+".json"), temp=target+"."+randomUUID()+".tmp";
   await writeFile(temp,JSON.stringify(record,null,2),{encoding:"utf8",mode:0o600});
   await rename(temp,target);
@@ -63,8 +64,8 @@ export async function listCharacters({dataDir,owner}){
 async function deleteCharacterUnlocked({dataDir,owner,id}){
   const record=await getCharacter({dataDir,owner,id});
   const dir=ownerDir(dataDir,owner),file=path.join(dir,safeId(id)+".json");
-  const referenceFile=record?.metadata?.referenceImageFile;
-  if(referenceFile===id+".reference.png"||referenceFile===id+".reference.jpg"||referenceFile===id+".reference.webp")await rm(path.join(dir,referenceFile),{force:true});
+  const names=await readdir(dir);
+  for(const name of names){if(name===id+".reference.png"||name===id+".reference.jpg"||name===id+".reference.webp"||new RegExp("^"+id+"\\.v\\d{8}\\.reference\\.(png|jpg|webp)$").test(name))await rm(path.join(dir,name),{force:true});}
   await rm(file,{force:true});await rm(path.join(dir,"versions",safeId(id)),{recursive:true,force:true});return {id,deleted:true};
 }
 
