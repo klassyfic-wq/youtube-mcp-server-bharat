@@ -22,9 +22,9 @@ All endpoints require `Authorization: Bearer <RENDERER_SHARED_SECRET>`.
 - `POST /render` with `{ "jobId": "...", "manifest": { ... } }` returns HTTP 202 immediately.
 - `GET /jobs/:jobId` polls queued/rendering/preview_ready/failed status.
 - `GET /preview/:jobId` returns the MP4 once ready.
-- `POST /preview/:jobId` accepts `{ "edits": { "subtitleSrt": "..." } }` and queues a revision from the original manifest.
+- `POST /preview/:jobId` accepts a validated replacement manifest plus optional edits and queues a private revision; the legacy subtitle SRT edit shape remains supported.
 
-Each manifest scene must include sequential `startSeconds`/`durationSeconds`, `imageUrl`, and `audioUrl`. The URLs must be HTTPS and their hostname must be explicitly listed in `ASSET_HOST_ALLOWLIST`; redirects are rejected. FFprobe measures each generated voiceover. Each scene lasts at least its planned duration and is extended if speech is longer; audio is padded to that scene duration, visuals remain on screen for the same interval, and captions are re-timed proportionally to narration word count. Scene clips are concatenated and SRT subtitles are burned into the preview. This is scene-level synchronization, not phoneme-level forced alignment.
+Manifest scenes require sequential `startSeconds`/`durationSeconds`. Provider-backed scenes use HTTPS `imageUrl`/`audioUrl` assets from hosts in `ASSET_HOST_ALLOWLIST`; provider-free programmatic and character scenes use validated visual specifications and optional audio URLs. Redirects are rejected. FFprobe measures audio; scene visuals and audio are padded or extended to remain aligned. Captions are re-timed proportionally to narration word count. Scene clips are concatenated and SRT subtitles are burned into the preview. Character mouth cues are separately aligned per speaker with local Rhubarb Lip Sync.
 
 ## Google Cloud media generation
 
@@ -42,7 +42,7 @@ For Cloud Run, set `RENDER_EXECUTION_MODE=cloud-run-jobs` and configure `CLOUD_R
 - Worker termination before writing a terminal status can leave a record in `rendering`; Cloud Run execution reconciliation marks terminal executions without a persisted preview as failed when status is polled.
 - Submissions, edits, and worker execution are serialized with an in-process per-job mutex. This is not a distributed lock: it does not coordinate separate dispatcher instances or separate Cloud Run Job executions. Use a single dispatcher instance and prevent duplicate Job dispatches operationally until a storage-backed lease/atomic conditional-write coordinator is implemented and integration-tested.
 - Scene transitions currently render as hard cuts; transition-specific xfade support remains future work.
-- Only subtitle SRT edits are accepted in this initial preview revision. Scene transitions currently render as hard cuts. Do not expose the renderer publicly without TLS, rate limiting, a strong secret, and a persistent volume.
+- Scene transitions currently render as hard cuts. Scene revisions are submitted by authenticated MCP tools as validated manifest snapshots. Do not expose the renderer publicly without TLS, rate limiting, a strong secret, and a persistent volume.
 
 
 ## Programmatic animation mode (no AI media provider)
