@@ -24,7 +24,7 @@ test("Studio page serves a no-store HTML brief preview on GET", async () => {
   assert.match(html, /code_challenge_method/);
   assert.match(html, /studio_oauth_verifier/);
   assert.match(html, /token_endpoint_auth_method/);
-  assert.match(html, /Paper Cut/);
+  assert.match(html, /2D Illustrated/);
   assert.match(html, /configured AI endpoint/);
   assert.match(html, /Local instrumental audio · no TTS/);
   assert.match(html, /Generate private animated video/);
