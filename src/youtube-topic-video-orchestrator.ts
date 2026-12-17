@@ -184,8 +184,8 @@ const StudioPlanSchema = z.object({
     characterExpression: z.enum(["happy", "sad", "surprised", "angry", "thinking", "neutral"]).default("happy"),
     cast: z.array(z.object({
       characterId: z.string().trim().min(1).max(64),
-      action: z.enum(["idle","wave","talk","walk","run","jump","dance","point","turn","sit"]).default("idle"),
-      expression: z.enum(["happy","sad","surprised","angry","thinking","neutral"]).default("happy"),
+      action: z.enum(["idle","wave","talk","walk","run","jump","dance","point","turn","sit"]).optional(),
+      expression: z.enum(["happy","sad","surprised","angry","thinking","neutral"]).optional(),
       positionX: z.number().min(180).max(1740).optional(),
       positionY: z.number().min(430).max(760).optional(),
       scale: z.number().min(.35).max(.9).optional(),
