@@ -92,12 +92,17 @@ gcloud run deploy "$TTS_SERVICE" \
   --no-cpu-throttling \
   --cpu-boost \
   --startup-probe="httpGet.path=/health,httpGet.port=8080,initialDelaySeconds=0,timeoutSeconds=5,periodSeconds=10,failureThreshold=60" \
-  --allow-unauthenticated \
+  --no-allow-unauthenticated \
   --set-env-vars="VEXYL_TTS_HOST=0.0.0.0,VEXYL_TTS_DEVICE=cpu" \
   --set-secrets="VEXYL_TTS_API_KEY=$API_SECRET:latest" \
   --service-account "$RENDERER_SA"
 
 TTS_URL="$(gcloud run services describe "$TTS_SERVICE" --region "$REGION" --project "$GCP_PROJECT_ID" --format='value(status.url)')"
+gcloud run services add-iam-policy-binding "$TTS_SERVICE" \
+  --region "$REGION" \
+  --project "$GCP_PROJECT_ID" \
+  --member="serviceAccount:$RENDERER_SA" \
+  --role="roles/run.invoker" >/dev/null
 gcloud run services update "$RENDERER_SERVICE" \
   --region "$REGION" \
   --project "$GCP_PROJECT_ID" \
