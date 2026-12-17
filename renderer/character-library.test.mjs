@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
-import { deleteCharacter, getCharacter, listCharacters, saveCharacter } from "./character-library.mjs";
+import { deleteCharacter, getCharacter, getCharacterVersion, listCharacterVersions, listCharacters, saveCharacter } from "./character-library.mjs";
 
 test("serializes concurrent character saves and preserves owner-scoped versions",async()=>{
  const dataDir=await mkdtemp(path.join(tmpdir(),"klassyfic-character-library-"));
@@ -16,6 +16,10 @@ test("serializes concurrent character saves and preserves owner-scoped versions"
   assert.deepEqual([first.version,second.version].sort(),[1,2]);
   const stored=await getCharacter({dataDir,owner:"owner-a",id:"mira"});
   assert.equal(stored.version,2);
+  assert.equal((await listCharacterVersions({dataDir,owner:"owner-a",id:"mira"})).length,2);
+  assert.equal((await getCharacterVersion({dataDir,owner:"owner-a",id:"mira",version:1})).character.name,"Mira");
+  assert.equal((await getCharacterVersion({dataDir,owner:"owner-a",id:"mira",version:2})).character.name,"Mira revised");
+  assert.equal(await getCharacterVersion({dataDir,owner:"owner-b",id:"mira",version:1}),null);
   assert.equal((await listCharacters({dataDir,owner:"owner-a"})).length,1);
   assert.equal(await getCharacter({dataDir,owner:"owner-b",id:"mira"}),null);
   await deleteCharacter({dataDir,owner:"owner-a",id:"mira"});
