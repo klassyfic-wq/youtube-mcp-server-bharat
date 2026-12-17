@@ -1,0 +1,35 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import path from "node:path";
+import { tmpdir } from "node:os";
+import { deleteCharacter, getCharacter, listCharacters, saveCharacter } from "./character-library.mjs";
+
+test("serializes concurrent character saves and preserves owner-scoped versions",async()=>{
+ const dataDir=await mkdtemp(path.join(tmpdir(),"klassyfic-character-library-"));
+ try{
+  const base={id:"mira",name:"Mira",archetype:"human",parts:[{id:"head",shape:"circle",cx:960,cy:400,r:100,fill:"#e2aa77"}]};
+  const [first,second]=await Promise.all([
+   saveCharacter({dataDir,owner:"owner-a",character:base}),
+   saveCharacter({dataDir,owner:"owner-a",character:{...base,name:"Mira revised"}})
+  ]);
+  assert.deepEqual([first.version,second.version].sort(),[1,2]);
+  const stored=await getCharacter({dataDir,owner:"owner-a",id:"mira"});
+  assert.equal(stored.version,2);
+  assert.equal((await listCharacters({dataDir,owner:"owner-a"})).length,1);
+  assert.equal(await getCharacter({dataDir,owner:"owner-b",id:"mira"}),null);
+  await deleteCharacter({dataDir,owner:"owner-a",id:"mira"});
+  assert.equal(await getCharacter({dataDir,owner:"owner-a",id:"mira"}),null);
+ }finally{await rm(dataDir,{recursive:true,force:true});}
+});
+
+test("rejects reference-image bytes that do not match their declared MIME type",async()=>{
+ const dataDir=await mkdtemp(path.join(tmpdir(),"klassyfic-character-image-"));
+ try{
+  await assert.rejects(()=>saveCharacter({
+   dataDir,owner:"owner-a",
+   character:{id:"mira",name:"Mira",parts:[{id:"head",shape:"circle",cx:960,cy:400,r:100}]},
+   referenceImageDataUrl:"data:image/png;base64,SGVsbG8="
+  }),/does not match its declared image type/);
+ }finally{await rm(dataDir,{recursive:true,force:true});}
+});
