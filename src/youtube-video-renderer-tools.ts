@@ -210,7 +210,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const cast=(track.sceneSpec as {characters:Array<Record<string,unknown>>}).characters;const actor=cast.find(item=>item.id===characterId||item.character&&typeof item.character==="object"&&(item.character as Record<string,unknown>).id===characterId);if(!actor)throw new Error("The requested character is not in this scene cast.");
       const dialogueTracks=Array.isArray(track.dialogueAudioTracks)?track.dialogueAudioTracks as Array<Record<string,unknown>>:[];const offset=Number(dialogueTracks.find(item=>item.characterId===characterId)?.startSeconds)||0;actor.mouthCues=(cues.cues??[]).map(cue=>({...cue,start:cue.start+offset,end:cue.end+offset}));
       await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(manifest),{expirationTtl:30*24*60*60});
-      return response({jobId,sceneNumber,...cues});
+      return response({jobId,sceneNumber,...cues,nextAction:"After all speaking characters have mouth cues, call revise_video_scene with an empty patch to render the audio-backed private revision."});
     }catch(e){return failure(e);}
   });
   server.registerTool("render_authorized_shorts_preview",{
