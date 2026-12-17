@@ -555,6 +555,7 @@ const app = http.createServer(async (req,res) => {
       return send(res, 401, { error: "Unauthorized", requestId, authDiagnostics: diagnostics });
     }
     if (req.method === "POST" && url.pathname === "/v1/images/generations") {
+      if (process.env.RENDER_LEGACY_PAID_MEDIA_ENABLED !== "true") return send(res, 403, { error: "Legacy paid image generation is disabled. Klassyfic Studio uses code-generated character artwork." });
       const payload = await body(req, 64 * 1024);
       const prompt = typeof payload.prompt === "string" ? payload.prompt.trim() : "";
       if (!prompt || prompt.length > 4000 || payload.n !== 1 || payload.response_format !== "b64_json") return send(res, 400, { error: "Expected one bounded prompt and response_format=b64_json." });
@@ -568,6 +569,7 @@ const app = http.createServer(async (req,res) => {
       return send(res, 200, { data: [{ b64_json: generated.base64, mime_type: generated.mimeType }] });
     }
     if (req.method === "POST" && url.pathname === "/v1/audio/speech") {
+      if (process.env.RENDER_LEGACY_PAID_MEDIA_ENABLED !== "true") return send(res, 403, { error: "Legacy cloud TTS is disabled. Use the self-hosted local speech endpoint." });
       const payload = await body(req, 64 * 1024);
       console.info(JSON.stringify({ event: "tts_request_received", requestId, method: req.method, path: url.pathname, inputLength: typeof payload.input === "string" ? payload.input.length : 0, voice: typeof payload.voice === "string" ? payload.voice : process.env.GOOGLE_TTS_VOICE || "mr-IN-Chirp3-HD-Achird" }));
       const input = typeof payload.input === "string" ? payload.input.trim() : "";
