@@ -84,8 +84,14 @@ gcloud run deploy "$TTS_SERVICE" \
   --memory 8Gi \
   --timeout 3600 \
   --concurrency 1 \
-  --min 0 \
+  --min 1 \
   --max 1 \
+  --no-cpu-throttling \
+  --cpu-boost \
+  --startup-probe-path=/health \
+  --startup-probe-initial-delay=0 \
+  --startup-probe-period=10 \
+  --startup-probe-failure-threshold=60 \
   --allow-unauthenticated \
   --set-env-vars="VEXYL_TTS_HOST=0.0.0.0,VEXYL_TTS_DEVICE=cpu" \
   --set-secrets="VEXYL_TTS_API_KEY=$API_SECRET:latest" \
