@@ -1,5 +1,14 @@
 FROM node:22-bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg ca-certificates fontconfig fonts-noto-core librsvg2-bin python3 python3-venv && fc-cache -f && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg ca-certificates curl unzip fontconfig fonts-noto-core librsvg2-bin python3 python3-venv libglib2.0-0 libx11-6 libxext6 libxrender1 libsm6 libfontconfig1 libfreetype6 libasound2 && fc-cache -f && rm -rf /var/lib/apt/lists/*
+RUN curl -fsSL -o /tmp/rhubarb.zip https://github.com/DanielSWolf/rhubarb-lip-sync/releases/download/v1.14.0/Rhubarb-Lip-Sync-1.14.0-Linux.zip \
+ && mkdir -p /opt/rhubarb \
+ && unzip -q /tmp/rhubarb.zip -d /opt/rhubarb \
+ && RHUBARB_PATH="$(find /opt/rhubarb -type f -name rhubarb -print -quit)" \
+ && test -n "$RHUBARB_PATH" \
+ && chmod +x "$RHUBARB_PATH" \
+ && printf '#!/bin/sh\nRHUBARB_PATH="$(find /opt/rhubarb -type f -name rhubarb -print -quit)"\ncd "$(dirname "$RHUBARB_PATH")"\nexec "$RHUBARB_PATH" "$@"\n' > /usr/local/bin/rhubarb \
+ && chmod +x /usr/local/bin/rhubarb \
+ && rm -f /tmp/rhubarb.zip
 RUN python3 -m venv /opt/piper && /opt/piper/bin/pip install --no-cache-dir --upgrade pip && /opt/piper/bin/pip install --no-cache-dir piper-tts==1.9.2 && ln -s /opt/piper/bin/piper /usr/local/bin/piper
 WORKDIR /app
 COPY server.mjs ./server.mjs
@@ -17,7 +26,7 @@ COPY shorts-preview.mjs ./shorts-preview.mjs
 COPY render-job-manifest.mjs ./render-job-manifest.mjs
 COPY cloud-run-reconcile.mjs ./cloud-run-reconcile.mjs
 COPY google-flow-assets.mjs ./google-flow-assets.mjs
-ENV PORT=8787 RENDERER_DATA_DIR=/data PIPER_BIN=/usr/local/bin/piper
+ENV PORT=8787 RENDERER_DATA_DIR=/data PIPER_BIN=/usr/local/bin/piper RHUBARB_BIN=/usr/local/bin/rhubarb
 VOLUME ["/data"]
 EXPOSE 8787
 CMD ["node", "server.mjs"]
