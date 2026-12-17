@@ -322,6 +322,31 @@ test("narration revisions update generated subtitles when no custom SRT was supp
  }finally{globalThis.fetch=originalFetch;}
 });
 
+test("single-character local TTS is attached as the scene audio artifact",async()=>{
+ const kv=fakeKv();seed(kv);
+ kv.values.set(`youtube:video-job:${userId}:${jobId}`,JSON.stringify({jobId,userId,stage:"review",artifacts:{}}));
+ const manifestKey=`youtube:video-media-manifest:${userId}:${jobId}`,manifest=JSON.parse(kv.values.get(manifestKey));
+ manifest.voiceoverTracks[0].sceneSpec={characters:[{id:"hero",character:{id:"hero",name:"Mira",archetype:"human"},dialogue:"नमस्कार"}]};
+ kv.values.set(manifestKey,JSON.stringify(manifest));
+ const server=fakeServer();registerVideoRendererTools(server,auth,{...env,OAUTH_KV:kv});
+ const originalFetch=globalThis.fetch;let ttsBody;
+ globalThis.fetch=async(url,init)=>{
+  const target=new URL(url);
+  if(target.pathname==="/v1/audio/local-speech"){ttsBody=JSON.parse(init.body);return new Response(new Uint8Array([0x49,0x44,0x33,1,2,3]),{status:200,headers:{"content-type":"audio/mpeg","x-audio-mime-type":"audio/mpeg","x-audio-provider":"local-tts"}});}
+  throw new Error("Unexpected path: "+target.pathname);
+ };
+ try{
+  const result=parse(await server.handlers.get("synthesize_video_scene_voice")({jobId,sceneNumber:1,characterId:"hero",language:"Marathi"}));
+  assert.equal(result.characterId,"hero");
+  assert.equal(ttsBody.text,"नमस्कार");
+  const updated=JSON.parse(kv.values.get(manifestKey));
+  assert.equal(updated.voiceoverTracks[0].audioArtifactRef,"local-tts-speaker");
+  assert.equal(updated.voiceoverTracks[0].audioMimeType,"audio/mpeg");
+  assert.ok(kv.values.get(`youtube:video-audio:${userId}:${jobId}:1`));
+  assert.ok(kv.values.get(`youtube:video-speaker-audio:${userId}:${jobId}:1:hero`));
+ }finally{globalThis.fetch=originalFetch;}
+});
+
 test("speaker-specific TTS refuses to reuse scene narration for a silent cast member",async()=>{
  const kv=fakeKv();seed(kv);kv.values.set(`youtube:video-job:${userId}:${jobId}`,JSON.stringify({jobId,userId,stage:"review",artifacts:{}}));
  const manifestKey=`youtube:video-media-manifest:${userId}:${jobId}`;
