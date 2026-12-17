@@ -39,6 +39,7 @@ export async function listCharacters({dataDir,owner}){
 export async function deleteCharacter({dataDir,owner,id}){
   const record=await getCharacter({dataDir,owner,id});
   const dir=ownerDir(dataDir,owner),file=path.join(dir,safeId(id)+".json");
-  if(record?.metadata?.referenceImageFile&&record.metadata.referenceImageFile===id+".reference.png"||record?.metadata?.referenceImageFile===id+".reference.jpg"||record?.metadata?.referenceImageFile===id+".reference.webp")await rm(path.join(dir,record.metadata.referenceImageFile),{force:true});
+  const referenceFile=record?.metadata?.referenceImageFile;
+  if(referenceFile===id+".reference.png"||referenceFile===id+".reference.jpg"||referenceFile===id+".reference.webp")await rm(path.join(dir,referenceFile),{force:true});
   await rm(file,{force:true});return {id,deleted:true};
 }
