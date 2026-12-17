@@ -33,7 +33,7 @@ test("Studio preserves a supplied script, uses a reference image, and queues gen
   const calls = { render: 0, freeAi: 0, paidAi: 0, mediaProviders: 0, research: 0 };
   globalThis.fetch = async (input, init = {}) => {
     const url = new URL(String(input));
-    if (url.hostname === "en.wikipedia.org") { calls.research++; return Response.json({ query: { search: [] } }); }
+    if (url.hostname === "en.wikipedia.org") { calls.research++; assert.match(url.searchParams.get("srsearch") || "", /Mira/); return Response.json({ query: { search: [] } }); }
     if (url.hostname === "ai.example") {
       calls.freeAi++;
       const body = JSON.parse(init.body);
