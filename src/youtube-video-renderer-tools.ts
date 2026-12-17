@@ -166,6 +166,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
         const prior=dialogueTracks.findIndex(item=>item.characterId===characterId);if(prior>=0)dialogueTracks[prior]=next;else dialogueTracks.push(next);
         track.dialogueAudioTracks=dialogueTracks;
       }else{
+        if(Array.isArray(track.dialogueAudioTracks)&&track.dialogueAudioTracks.length)throw new Error("This scene already has character-specific dialogue tracks. Remove those speaker tracks before replacing them with narration-only audio.");
         await env.OAUTH_KV.put(audioKey(userId,jobId,sceneNumber),encodedAudio,{expirationTtl:30*24*60*60});
         track.audioArtifactRef="local-tts";track.audioMimeType=audioMimeType;track.narrationText=speechText;
       }
