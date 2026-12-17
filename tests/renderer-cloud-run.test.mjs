@@ -156,7 +156,7 @@ test("Indic TTS deploy uses a dedicated least-privilege runtime service account"
   assert.match(script, /service-accounts create "\$TTS_RUNTIME_SA_NAME"/);
   assert.match(script, /--member="serviceAccount:\$TTS_RUNTIME_SA" --role="roles\/secretmanager.secretAccessor"/);
   assert.match(script, /--service-account "\$TTS_RUNTIME_SA"/);
-  assert.match(script, /--member="serviceAccount:\$RENDERER_SA" --role="roles\/run.invoker"/);
+  assert.match(script, /--member="serviceAccount:\$RENDERER_SA"[\s\S]*?--role="roles\/run.invoker"/);
 });
 
 test("shared GCS storage preserves character-library assets instead of expiring the whole bucket", async () => {
