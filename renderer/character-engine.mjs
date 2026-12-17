@@ -57,12 +57,18 @@ function motionFor(channel, t, action) {
   return 0;
 }
 
+function motionOffset(channel,t,action) {
+  if(channel==="walk")return [motionFor("walk",t,action),0];
+  if(channel==="bob")return [0,motionFor("bob",t,action)];
+  if(channel==="jump")return [0,motionFor("jump",t,action)];
+  return [0,0];
+}
+
 function renderPart(part, t, action, expression, mouthShape) {
   const x = finite(part.x, finite(part.cx));
   const y = finite(part.y, finite(part.cy));
-  const dx = part.motion === "walk" ? motionFor("walk",t,action) : 0;
-  const dy = part.motion === "bob" ? motionFor("bob",t,action) : 0;
-  const rotation = finite(part.rotation) + motionFor(part.motion,t,action);
+  const [dx,dy] = motionOffset(part.motion,t,action);
+  const rotation = finite(part.rotation) + (part.motion==="jump" ? 0 : motionFor(part.motion,t,action));
   const px = finite(part.pivotX,x), py = finite(part.pivotY,y);
   const transform = `translate(${number(dx)} ${number(dy)}) rotate(${number(rotation)} ${number(px)} ${number(py)})`;
   const fill = part.fill || "none", stroke = part.stroke || "none", sw = number(finite(part.strokeWidth,0));
@@ -90,9 +96,8 @@ export function renderCharacterFrame({spec,width=1920,height=1080,timeSeconds=0,
     while(parent&&depth++<100){
       const ancestor=byId.get(parent);if(!ancestor)break;
       const ax=finite(ancestor.x,finite(ancestor.cx)),ay=finite(ancestor.y,finite(ancestor.cy));
-      const dx=ancestor.motion==="walk"?motionFor("walk",timeSeconds,action):0;
-      const dy=ancestor.motion==="bob"?motionFor("bob",timeSeconds,action):0;
-      const rotation=finite(ancestor.rotation)+motionFor(ancestor.motion,timeSeconds,action);
+      const [dx,dy]=motionOffset(ancestor.motion,timeSeconds,action);
+      const rotation=finite(ancestor.rotation)+(ancestor.motion==="jump"?0:motionFor(ancestor.motion,timeSeconds,action));
       const px=finite(ancestor.pivotX,ax),py=finite(ancestor.pivotY,ay);
       rendered='<g transform="translate('+number(dx)+' '+number(dy)+') rotate('+number(rotation)+' '+number(px)+' '+number(py)+')">'+rendered+'</g>';
       parent=ancestor.parent;
