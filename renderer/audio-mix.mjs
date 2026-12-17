@@ -10,7 +10,7 @@ export async function mixDialogueTracks({tracks,outputDir=tmpdir(),ffmpegBin=pro
  try{
   const inputs=[],filters=[];
   for(let i=0;i<tracks.length;i++){
-   const track=tracks[i];if(typeof track.audioBase64!=="string"||track.audioBase64.length>5*1024*1024)throw new Error("Speaker audio is missing or too large.");
+   const track=tracks[i];if(typeof track.audioBase64!=="string"||track.audioBase64.length>6*1024*1024)throw new Error("Speaker audio is missing or too large.");
    const bytes=Buffer.from(track.audioBase64,"base64");if(!bytes.length||bytes.length>4*1024*1024)throw new Error("Speaker audio decoded empty or exceeded the size limit.");
    const extension=track.mimeType==="audio/wav"?"wav":"mp3",file=path.join(dir,"speaker-"+i+"."+extension);
    await writeFile(file,bytes);inputs.push(file);
