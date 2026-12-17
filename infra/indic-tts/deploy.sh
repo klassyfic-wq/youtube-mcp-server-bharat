@@ -81,7 +81,10 @@ text = path.read_text()
 if "ARG HF_TOKEN\nRUN HF_TOKEN=${HF_TOKEN} python -c" not in text:
     raise SystemExit("Pinned upstream Dockerfile no longer matches the expected secure-token patch.")
 text = text.replace("ARG HF_TOKEN\nRUN HF_TOKEN=${HF_TOKEN} python -c", 'RUN --mount=type=secret,id=hf_token HF_TOKEN="$(cat /run/secrets/hf_token)" HF_TOKEN_PATH=/tmp/hf-token python -c', 1)
-# Pin a known-compatible CPU PyTorch pair; floating latest torch removed APIs used by the upstream DAC dependency.\nif "    torch torchaudio\\n" not in text:\n    raise SystemExit("Pinned upstream Dockerfile no longer contains the expected PyTorch install line.")\ntext = text.replace("    torch torchaudio\\n", "    torch==2.5.1+cpu torchaudio==2.5.1+cpu\\n", 1)\ntext = text.replace('AutoTokenizer.from_pretrained(model.config.text_encoder._name_or_path)"', 'AutoTokenizer.from_pretrained(model.config.text_encoder._name_or_path)" && rm -f /tmp/hf-token', 1)
+# Pin a known-compatible CPU PyTorch pair; floating latest torch removed APIs used by the upstream DAC dependency.
+if "    torch torchaudio\n" not in text:
+    raise SystemExit("Pinned upstream Dockerfile no longer contains the expected PyTorch install line.")
+text = text.replace("    torch torchaudio\n", "    torch==2.5.1+cpu torchaudio==2.5.1+cpu\n", 1)\ntext = text.replace('AutoTokenizer.from_pretrained(model.config.text_encoder._name_or_path)"', 'AutoTokenizer.from_pretrained(model.config.text_encoder._name_or_path)" && rm -f /tmp/hf-token', 1)
 if not text.startswith("# syntax=docker/dockerfile:1.7"):
     text = "# syntax=docker/dockerfile:1.7\n" + text
 path.write_text(text)
