@@ -575,6 +575,25 @@ const app = http.createServer(async (req,res) => {
       res.writeHead(200, { "content-type": "audio/mpeg", "content-length": audio.length, "cache-control": "no-store", "x-content-type-options": "nosniff", "x-request-id": requestId });
       return res.end(audio);
     }
+    if (req.method === "POST" && url.pathname === "/v1/audio/local-speech") {
+      const payload = await body(req, 64 * 1024);
+      const audio = await synthesizeLocalSpeech({ text: payload.text, voiceModel: process.env.PIPER_VOICE_MODEL });
+      res.writeHead(200, { "content-type": audio.mimeType, "content-length": audio.bytes.length, "cache-control": "private, no-store", "x-content-type-options": "nosniff", "x-audio-provider": audio.provider });
+      return res.end(audio.bytes);
+    }
+    if (req.method === "POST" && url.pathname === "/v1/audio/lip-sync") {
+      const payload = await body(req, 24 * 1024 * 1024);
+      if (typeof payload.audioBase64 !== "string" || payload.audioBase64.length > 20 * 1024 * 1024) return send(res, 400, { error: "audioBase64 is required and must be at most 15 MiB decoded." });
+      const bytes = Buffer.from(payload.audioBase64, "base64");
+      if (!bytes.length || bytes.length > 15 * 1024 * 1024) return send(res, 400, { error: "Lip-sync audio is empty or too large." });
+      const dir = await mkdtemp(path.join(tmpdir(), "klassyfic-lipsync-input-"));
+      try {
+        const audioPath = path.join(dir, "dialogue.wav");
+        await writeFile(audioPath, bytes);
+        const result = await createLipSyncCues({ audioPath, dialogue: typeof payload.dialogue === "string" ? payload.dialogue : "", outputDir: dir });
+        return send(res, 200, result);
+      } finally { await rm(dir, { recursive: true, force: true }); }
+    }
     if (req.method === "POST" && url.pathname === "/v1/characters") {
       const payload = await body(req, 256 * 1024);
       const record = await saveCharacter({ dataDir: DATA_DIR, owner: payload.owner, character: payload.character, metadata: payload.metadata || {} });
