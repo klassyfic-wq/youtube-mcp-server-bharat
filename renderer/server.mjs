@@ -592,7 +592,7 @@ const app = http.createServer(async (req,res) => {
       try {
         const audioPath = path.join(dir, "dialogue.mp3");
         await writeFile(audioPath, bytes);
-        const result = await createLipSyncCues({ audioPath, dialogue: typeof payload.dialogue === "string" ? payload.dialogue : "", outputDir: dir });
+        const result = await createLipSyncCues({ audioPath, dialogue: typeof payload.dialogue === "string" ? payload.dialogue : "", language: payload.language === "English" ? "English" : "non-English", outputDir: dir });
         return send(res, 200, result);
       } finally { await rm(dir, { recursive: true, force: true }); }
     }
