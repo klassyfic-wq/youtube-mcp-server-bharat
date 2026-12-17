@@ -17,7 +17,7 @@ COPY shorts-preview.mjs ./shorts-preview.mjs
 COPY render-job-manifest.mjs ./render-job-manifest.mjs
 COPY cloud-run-reconcile.mjs ./cloud-run-reconcile.mjs
 COPY google-flow-assets.mjs ./google-flow-assets.mjs
-ENV PORT=8787 RENDERER_DATA_DIR=/data PIPER_BIN=/usr/local/bin/piper PIPER_VOICE_MODEL=/data/models/piper/voice.onnx
+ENV PORT=8787 RENDERER_DATA_DIR=/data PIPER_BIN=/usr/local/bin/piper
 VOLUME ["/data"]
 EXPOSE 8787
 CMD ["node", "server.mjs"]
