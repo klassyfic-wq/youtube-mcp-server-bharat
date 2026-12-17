@@ -19,6 +19,11 @@ export function validateCharacterSpec(spec) {
     if (!SHAPES.has(part.shape)) throw new Error(`Unsupported vector shape for part ${part.id}.`);
     const required=part.shape==="ellipse"?["cx","cy","rx","ry"]:part.shape==="circle"?["cx","cy","r"]:part.shape==="rect"?["x","y","width","height"]:["d"];
     for(const key of required)if(part[key]===undefined)throw new Error(`Missing ${key} for character part ${part.id}.`);
+    for(const key of required.filter(key=>key!=="d"))if(!Number.isFinite(part[key]))throw new Error(`Invalid ${key} for character part ${part.id}.`);
+    const positive=part.shape==="ellipse"?["rx","ry"]:part.shape==="circle"?["r"]:part.shape==="rect"?["width","height"]:[];
+    for(const key of positive)if(part[key]<=0)throw new Error(`Character part ${part.id} requires positive ${key}.`);
+    if(part.shape==="rect"&&part.rx!==undefined&&(!Number.isFinite(part.rx)||part.rx<0))throw new Error(`Invalid corner radius for part ${part.id}.`);
+    if(part.strokeWidth!==undefined&&(!Number.isFinite(part.strokeWidth)||part.strokeWidth<0||part.strokeWidth>100))throw new Error(`Invalid stroke width for part ${part.id}.`);
     if (part.fill !== undefined && !COLOR.test(part.fill)) throw new Error(`Invalid fill color for part ${part.id}.`);
     if (part.stroke !== undefined && !COLOR.test(part.stroke)) throw new Error(`Invalid stroke color for part ${part.id}.`);
     if (part.shape === "path" && (typeof part.d !== "string" || part.d.length > 12000 || !PATH.test(part.d))) throw new Error(`Invalid SVG path for part ${part.id}.`);
