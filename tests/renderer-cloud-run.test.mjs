@@ -158,3 +158,15 @@ test("Indic TTS deploy uses a dedicated least-privilege runtime service account"
   assert.match(script, /--service-account "\$TTS_RUNTIME_SA"/);
   assert.match(script, /--member="serviceAccount:\$RENDERER_SA" --role="roles\/run.invoker"/);
 });
+
+test("shared GCS storage preserves character-library assets instead of expiring the whole bucket", async () => {
+  const terraform = await readFile("infra/gcp/main.tf", "utf8");
+  const bucket = terraform.slice(terraform.indexOf('resource "google_storage_bucket" "media"'), terraform.indexOf('resource "google_service_account" "renderer"'));
+  assert.doesNotMatch(bucket, /lifecycle_rule[\s\S]*?type\s*=\s*"Delete"/);
+  const job = terraform.slice(terraform.indexOf('resource "google_cloud_run_v2_job" "renderer"'), terraform.indexOf('resource "google_cloud_run_v2_service" "renderer"'));
+  const service = terraform.slice(terraform.indexOf('resource "google_cloud_run_v2_service" "renderer"'), terraform.indexOf('resource "google_cloud_run_v2_service_iam_member"'));
+  for (const runtime of [job, service]) {
+    assert.match(runtime, /mount_path\s*=\s*"\/data"/);
+    assert.match(runtime, /bucket\s*=\s*google_storage_bucket\.media\.name/);
+  }
+});
