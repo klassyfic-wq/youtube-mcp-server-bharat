@@ -75,7 +75,8 @@ function renderPart(part, t, action, expression, mouthShape, gazeX=0) {
   const x = finite(part.x, finite(part.cx));
   const y = finite(part.y, finite(part.cy));
   const channels=Array.isArray(part.motions)?part.motions:part.motion?[part.motion]:[];
-  const [motionX,motionY]=channels.reduce((total,channel)=>{const offset=motionOffset(channel,t,action);return [total[0]+offset[0],total[1]+offset[1]];},[0,0]);\n  const dx=motionX+(part.gaze===true?Math.max(-12,Math.min(12,finite(gazeX))):0),dy=motionY;
+  const [motionX,motionY]=channels.reduce((total,channel)=>{const offset=motionOffset(channel,t,action);return [total[0]+offset[0],total[1]+offset[1]];},[0,0]);
+  const dx=motionX+(part.gaze===true?Math.max(-12,Math.min(12,finite(gazeX))):0),dy=motionY;
   const rotation=finite(part.rotation)+channels.reduce((total,channel)=>total+(channel==="jump"?0:motionFor(channel,t,action)),0);
   const px = finite(part.pivotX,x), py = finite(part.pivotY,y);
   const transform = `translate(${number(dx)} ${number(dy)}) rotate(${number(rotation)} ${number(px)} ${number(py)})`;
