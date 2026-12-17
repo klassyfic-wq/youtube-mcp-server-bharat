@@ -114,6 +114,18 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
   server.registerTool("get_animation_character",{description:"Retrieve one saved character specification from the authenticated user's private library.",inputSchema:{characterId:z.string().regex(/^[a-z0-9_-]{1,64}$/i)}},async({characterId})=>{
     try{const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");const endpoint=rendererBase(env);const upstream=await fetch(new URL("/v1/characters/"+encodeURIComponent(characterId)+"?owner="+encodeURIComponent(userId),endpoint),{headers:{Authorization:`Bearer ${rendererApiKey(env)}`},signal:AbortSignal.timeout(30000)});if(!upstream.ok)throw await rendererFailure(upstream,"Character library returned");return response(await upstream.json());}catch(e){return failure(e);}
   });
+  server.registerTool("list_animation_character_versions",{
+    description:"List immutable saved versions of a reusable character in the authenticated user's private library.",
+    inputSchema:{characterId:z.string().regex(/^[a-z0-9_-]{1,64}$/i)},
+  },async({characterId})=>{
+    try{const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");const endpoint=rendererBase(env);const upstream=await fetch(new URL("/v1/characters/"+encodeURIComponent(characterId)+"/versions?owner="+encodeURIComponent(userId),endpoint),{headers:{Authorization:"Bearer "+rendererApiKey(env)},signal:AbortSignal.timeout(30000)});if(!upstream.ok)throw await rendererFailure(upstream,"Character version history returned");return response(await upstream.json());}catch(e){return failure(e);}
+  });
+  server.registerTool("get_animation_character_version",{
+    description:"Retrieve a specific immutable version of a saved character from the authenticated user's private library.",
+    inputSchema:{characterId:z.string().regex(/^[a-z0-9_-]{1,64}$/i),version:z.number().int().positive()},
+  },async({characterId,version})=>{
+    try{const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");const endpoint=rendererBase(env);const upstream=await fetch(new URL("/v1/characters/"+encodeURIComponent(characterId)+"/versions/"+version+"?owner="+encodeURIComponent(userId),endpoint),{headers:{Authorization:"Bearer "+rendererApiKey(env)},signal:AbortSignal.timeout(30000)});if(!upstream.ok)throw await rendererFailure(upstream,"Character version returned");return response(await upstream.json());}catch(e){return failure(e);}
+  });
   server.registerTool("delete_animation_character",{description:"Delete one saved character from the authenticated user's private library.",inputSchema:{characterId:z.string().regex(/^[a-z0-9_-]{1,64}$/i)}},async({characterId})=>{
     try{const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");const endpoint=rendererBase(env);const upstream=await fetch(new URL("/v1/characters/"+encodeURIComponent(characterId)+"?owner="+encodeURIComponent(userId),endpoint),{method:"DELETE",headers:{Authorization:`Bearer ${rendererApiKey(env)}`},signal:AbortSignal.timeout(30000)});if(!upstream.ok)throw await rendererFailure(upstream,"Character library returned");return response(await upstream.json());}catch(e){return failure(e);}
   });
