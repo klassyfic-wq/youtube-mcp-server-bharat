@@ -103,6 +103,163 @@ if not text.startswith("# syntax=docker/dockerfile:1.7"):
 path.write_text(text)
 PY
 
+
+# Start the HTTP/WebSocket server before loading the large model. Cloud Run's
+# startup probe must be able to reach /health while model loading/warm-up runs.
+python3 - "$TMP_DIR/vexyl-tts/vexyl_tts_server.py" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+text = path.read_text()
+
+old_globals = """model          = None
+tokenizer      = None
+desc_tokenizer = None
+device         = None
+"""
+new_globals = """model          = None
+tokenizer      = None
+desc_tokenizer = None
+device         = None
+model_ready    = False
+model_load_error = None
+"""
+if old_globals not in text:
+    raise SystemExit("Model global declarations changed; refusing startup patch.")
+text = text.replace(old_globals, new_globals, 1)
+
+old_health = '''            "status":             "ok",
+            "model":              "indic-parler-tts",
+            "device":             device,
+'''
+new_health = '''            "status":             "ok" if model_ready else "starting",
+            "model":              "indic-parler-tts",
+            "model_ready":        model_ready,
+            "model_load_error":   model_load_error,
+            "device":             device,
+'''
+if old_health not in text:
+    raise SystemExit("Health response block changed; refusing startup patch.")
+text = text.replace(old_health, new_health, 1)
+
+old_ws_gate = '''    # API key check — skip if no key configured
+    if API_KEY:
+'''
+new_ws_gate = '''    # Keep the startup probe independent of model loading, but do not accept
+    # synthesis/WebSocket traffic until the model and warm-up are complete.
+    if not model_ready:
+        return _json_response(connection, HTTPStatus.SERVICE_UNAVAILABLE, {
+            "status": "starting",
+            "model_ready": False,
+            "error": model_load_error or "TTS model is loading",
+        })
+
+    # API key check — skip if no key configured
+    if API_KEY:
+'''
+if old_ws_gate not in text:
+    raise SystemExit("WebSocket readiness insertion point changed; refusing startup patch.")
+text = text.replace(old_ws_gate, new_ws_gate, 1)
+
+old_post_gate = '''            if path == "/batch/synthesize":
+                await self._handle_batch_synthesize(headers, body)
+'''
+new_post_gate = '''            if not model_ready:
+                self._send_json_response(503, "Service Unavailable", {
+                    "status": "starting",
+                    "model_ready": False,
+                    "error": model_load_error or "TTS model is loading",
+                })
+                return
+
+            if path == "/batch/synthesize":
+                await self._handle_batch_synthesize(headers, body)
+'''
+if old_post_gate not in text:
+    raise SystemExit("Batch readiness insertion point changed; refusing startup patch.")
+text = text.replace(old_post_gate, new_post_gate, 1)
+
+start = text.index("async def main():")
+end = text.index("\ndef _handle_signal(", start)
+new_main = '''async def _initialize_model():
+    """Load and warm the model without blocking the HTTP health endpoint."""
+    global model_ready, model_load_error
+    try:
+        log.info("Starting background Parler-TTS model loading...")
+        await asyncio.to_thread(load_model)
+        log.info("Running warm-up inference...")
+        await asyncio.to_thread(_synthesize_sync, "Hello", "en-IN", "default")
+        await asyncio.to_thread(
+            _synthesize_sync,
+            "This is a longer warm-up sentence for CUDA kernel warmup.",
+            "en-IN",
+            "default",
+        )
+        model_ready = True
+        log.info("Warm-up complete; Indic Parler-TTS is ready.")
+    except Exception as exc:
+        model_load_error = f"{type(exc).__name__}: {exc}"
+        log.exception("Indic Parler-TTS model initialization failed")
+
+
+async def main():
+    global _conn_semaphore, _server_start_time, _batch_queue
+    global _batch_worker_task, _batch_cleanup_task
+
+    _conn_semaphore = asyncio.Semaphore(MAX_CONNECTIONS)
+    _server_start_time = time.time()
+    _batch_queue = asyncio.Queue()
+
+    stop_event = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        loop.add_signal_handler(sig, lambda s=sig: _handle_signal(s, stop_event))
+
+    # Start HTTP health handling immediately. Model load and warm-up run in a
+    # worker thread so /health remains responsive throughout initialization.
+    async with websockets.serve(
+        _limited_handler,
+        HOST,
+        PORT,
+        max_size=512 * 1024,
+        ping_interval=30,
+        ping_timeout=10,
+        close_timeout=5,
+        process_request=_process_request,
+        create_connection=BatchCapableConnection,
+    ) as server:
+        log.info(f"VEXYL-TTS health server listening on {HOST}:{PORT}; model loading in background")
+        _batch_worker_task = asyncio.create_task(_batch_worker())
+        _batch_cleanup_task = asyncio.create_task(_batch_cleanup_loop())
+        model_task = asyncio.create_task(_initialize_model())
+
+        await stop_event.wait()
+
+        log.info("Shutting down...")
+        model_task.cancel()
+        _batch_worker_task.cancel()
+        _batch_cleanup_task.cancel()
+        for task in (model_task, _batch_worker_task, _batch_cleanup_task):
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+            except Exception:
+                log.exception("Background task failed during shutdown")
+
+        server.close()
+        await server.wait_closed()
+        log.info("Server stopped cleanly")
+
+'''
+text = text[:start] + new_main + text[end+1:]
+
+path.write_text(text)
+print("Patched async startup, health readiness reporting, and 503 guards.")
+PY
+python3 -m py_compile "$TMP_DIR/vexyl-tts/vexyl_tts_server.py"
+
 cat > "$TMP_DIR/vexyl-tts/cloudbuild-klassyfic.yaml" <<'YAML'
 steps:
   - name: gcr.io/cloud-builders/docker
