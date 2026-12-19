@@ -258,6 +258,7 @@ text = text[:start] + new_main + text[end+1:]
 path.write_text(text)
 print("Patched async startup, health readiness reporting, and 503 guards.")
 PY
+python3 -m py_compile "$TMP_DIR/vexyl-tts/vexyl_tts_server.py"
 
 cat > "$TMP_DIR/vexyl-tts/cloudbuild-klassyfic.yaml" <<'YAML'
 steps:
