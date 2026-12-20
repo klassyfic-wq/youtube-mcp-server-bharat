@@ -170,3 +170,14 @@ test("shared GCS storage preserves character-library assets instead of expiring 
     assert.match(runtime, /bucket\s*=\s*google_storage_bucket\.media\.name/);
   }
 });
+
+
+test("renderer exposes authenticated Indic TTS model readiness without paid TTS fallback", async () => {
+  const source = await readFile("renderer/server.mjs", "utf8");
+  assert.match(source, /url\.pathname === "\/v1\/tts\/health"/);
+  assert.match(source, /process\.env\.INDIC_TTS_API_URL/);
+  assert.match(source, /process\.env\.INDIC_TTS_API_KEY/);
+  assert.match(source, /cloudRunIdentityToken\(serviceUrl\.origin\)/);
+  assert.match(source, /health\.model_ready === true/);
+  assert.match(source, /new URL\("\/health", serviceUrl\)/);
+});

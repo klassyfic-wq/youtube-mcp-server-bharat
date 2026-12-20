@@ -16,7 +16,6 @@ import { registerAiVideoPlanningTools } from "./youtube-ai-planning-tools";
 import { registerYoutubeCreatorSkillTools } from "./youtube-creator-skills";
 import { registerGoogleFlowTools } from "./google-flow-tools";
 import { registerVideoMediaManifestTools } from "./youtube-media-manifest-tools";
-import { registerVideoVoiceTools } from "./youtube-video-voice-tools";
 import { handleAudioArtifactRequest, registerAudioDeliveryTools } from "./youtube-audio-delivery";
 import { renderStudioPage } from "./studio-page";
 import { handleImageArtifactRequest, registerVideoImageTools } from "./youtube-video-image-tools";
@@ -142,7 +141,6 @@ function createServer() {
   registerYoutubeCreatorSkillTools(server, authProps);
   registerGoogleFlowTools(server, authProps, env);
   registerVideoMediaManifestTools(server, authProps, env);
-  registerVideoVoiceTools(server, authProps, env);
   registerAudioDeliveryTools(server, authProps, env);
   registerVideoImageTools(server, authProps, env);
   registerVideoRendererTools(server, authProps, env);
