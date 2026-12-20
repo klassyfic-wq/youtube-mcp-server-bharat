@@ -55,6 +55,11 @@ export function buildProgrammaticSceneFilter({ width, height, durationSeconds, s
   return filters.join(",");
 }
 
+export function programmaticAudioFilename(sceneIndex) {
+  if (!Number.isInteger(sceneIndex) || sceneIndex < 0 || sceneIndex >= 60) throw new Error("Programmatic audio scene index must be an integer between 0 and 59.");
+  return `scene-${sceneIndex}.audio.mp3`;
+}
+
 export function buildProgrammaticAudioArgs({ durationSeconds, outputPath }) {
   if (!Number.isFinite(durationSeconds) || durationSeconds <= 0 || durationSeconds > 3600 || typeof outputPath !== "string" || !outputPath) throw new Error("Programmatic audio requires a valid duration and output path.");
   const expression = "0.035*sin(2*PI*220*t)+0.022*sin(2*PI*277.18*t)+0.018*sin(2*PI*329.63*t)+0.008*sin(2*PI*440*t)";
