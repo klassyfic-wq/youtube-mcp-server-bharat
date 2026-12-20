@@ -1,6 +1,9 @@
 name: Deploy Cloudflare Worker
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -25,6 +28,9 @@ jobs:
 
       - name: Install dependencies
         run: npm install --no-package-lock --no-audit --no-fund
+
+      - name: Validate Worker TypeScript
+        run: npm run type-check
 
       - name: Record deployment diagnostics
         run: |
