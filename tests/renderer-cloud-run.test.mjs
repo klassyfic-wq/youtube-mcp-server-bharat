@@ -120,7 +120,9 @@ test("renderer overlays scene on-screen text using a Devanagari-capable font", a
 
 test("Cloud Run dispatcher service avoids platform-reserved environment variables", async () => {
   const terraform = await readFile("infra/gcp/main.tf", "utf8");
-  const service = terraform.slice(terraform.indexOf('resource "google_cloud_run_v2_service" "renderer"'), terraform.indexOf('resource "google_cloud_run_v2_service_iam_member"'));
+  const serviceStart = terraform.indexOf('resource "google_cloud_run_v2_service" "renderer"');
+  const serviceEnd = terraform.indexOf('resource "google_cloud_run_v2_service_iam_member"', serviceStart);
+  const service = terraform.slice(serviceStart, serviceEnd);
   assert.doesNotMatch(service, /name\s*=\s*"PORT"/);
   assert.doesNotMatch(service, /name\s*=\s*"CLOUD_RUN_JOB"/);
   assert.match(service, /name\s*=\s*"RENDERER_JOB_NAME"/);
@@ -164,7 +166,9 @@ test("shared GCS storage preserves character-library assets instead of expiring 
   const bucket = terraform.slice(terraform.indexOf('resource "google_storage_bucket" "media"'), terraform.indexOf('resource "google_service_account" "renderer"'));
   assert.doesNotMatch(bucket, /lifecycle_rule[\s\S]*?type\s*=\s*"Delete"/);
   const job = terraform.slice(terraform.indexOf('resource "google_cloud_run_v2_job" "renderer"'), terraform.indexOf('resource "google_cloud_run_v2_service" "renderer"'));
-  const service = terraform.slice(terraform.indexOf('resource "google_cloud_run_v2_service" "renderer"'), terraform.indexOf('resource "google_cloud_run_v2_service_iam_member"'));
+  const serviceStart = terraform.indexOf('resource "google_cloud_run_v2_service" "renderer"');
+  const serviceEnd = terraform.indexOf('resource "google_cloud_run_v2_service_iam_member"', serviceStart);
+  const service = terraform.slice(serviceStart, serviceEnd);
   for (const runtime of [job, service]) {
     assert.match(runtime, /mount_path\s*=\s*"\/data"/);
     assert.match(runtime, /bucket\s*=\s*google_storage_bucket\.media\.name/);
