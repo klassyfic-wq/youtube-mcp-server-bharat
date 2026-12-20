@@ -83,6 +83,22 @@ resource "google_secret_manager_secret_iam_member" "renderer_secret_access" {
   member    = "serviceAccount:${google_service_account.renderer.email}"
 }
 
+# The renderer service and its Cloud Run Job both call the private self-hosted Indic TTS service.
+resource "google_secret_manager_secret_iam_member" "indic_tts_secret_access" {
+  project   = var.project_id
+  secret_id = var.indic_tts_api_key_secret
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.renderer.email}"
+}
+
+resource "google_cloud_run_v2_service_iam_member" "indic_tts_invoker" {
+  project  = var.project_id
+  location = var.region
+  name     = var.indic_tts_service_name
+  role     = "roles/run.invoker"
+  member   = "serviceAccount:${google_service_account.renderer.email}"
+}
+
 resource "google_storage_bucket_iam_member" "renderer_storage" {
   bucket = google_storage_bucket.media.name
   role   = "roles/storage.objectAdmin"
@@ -169,6 +185,19 @@ resource "google_cloud_run_v2_job" "renderer" {
         env {
           name  = "GOOGLE_CLOUD_PROJECT"
           value = var.project_id
+        }
+        env {
+          name  = "INDIC_TTS_API_URL"
+          value = var.indic_tts_service_url
+        }
+        env {
+          name = "INDIC_TTS_API_KEY"
+          value_source {
+            secret_key_ref {
+              secret  = var.indic_tts_api_key_secret
+              version = "latest"
+            }
+          }
         }
         env {
           name  = "ASSET_HOST_ALLOWLIST"
@@ -259,6 +288,19 @@ resource "google_cloud_run_v2_service" "renderer" {
         value = var.project_id
       }
       env {
+        name  = "INDIC_TTS_API_URL"
+        value = var.indic_tts_service_url
+      }
+      env {
+        name = "INDIC_TTS_API_KEY"
+        value_source {
+          secret_key_ref {
+            secret  = var.indic_tts_api_key_secret
+            version = "latest"
+          }
+        }
+      }
+      env {
         name  = "GOOGLE_TTS_VOICE"
         value = "mr-IN-Chirp3-HD-Achird"
       }
@@ -292,6 +334,8 @@ resource "google_cloud_run_v2_service" "renderer" {
   depends_on = [
     google_project_service.apis,
     google_secret_manager_secret_iam_member.renderer_secret_access,
+    google_secret_manager_secret_iam_member.indic_tts_secret_access,
+    google_cloud_run_v2_service_iam_member.indic_tts_invoker,
     google_storage_bucket_iam_member.renderer_storage,
     google_project_iam_member.service_usage,
     google_project_iam_member.renderer_job_dispatcher
