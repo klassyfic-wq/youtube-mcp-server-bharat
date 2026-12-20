@@ -583,6 +583,34 @@ const app = http.createServer(async (req,res) => {
       res.writeHead(200, { "content-type": "audio/mpeg", "content-length": audio.length, "cache-control": "no-store", "x-content-type-options": "nosniff", "x-request-id": requestId });
       return res.end(audio);
     }
+    if (req.method === "GET" && url.pathname === "/v1/tts/health") {
+      const configuredUrl = process.env.INDIC_TTS_API_URL;
+      const apiKey = process.env.INDIC_TTS_API_KEY;
+      if (!configuredUrl || !apiKey) return send(res, 503, { status: "not_configured", model_ready: false });
+      let serviceUrl;
+      try { serviceUrl = new URL(configuredUrl); } catch { return send(res, 503, { status: "misconfigured", model_ready: false }); }
+      if (serviceUrl.protocol !== "https:" || serviceUrl.username || serviceUrl.password || serviceUrl.search || serviceUrl.hash) {
+        return send(res, 503, { status: "misconfigured", model_ready: false });
+      }
+      try {
+        const identityToken = await cloudRunIdentityToken(serviceUrl.origin);
+        const upstream = await fetch(new URL("/health", serviceUrl), {
+          headers: { Authorization: "Bearer " + identityToken, "X-API-Key": apiKey },
+          signal: AbortSignal.timeout(15000)
+        });
+        const health = await upstream.json().catch(() => ({}));
+        if (!upstream.ok) return send(res, 503, { status: "unavailable", model_ready: false, httpStatus: upstream.status });
+        return send(res, health.model_ready === true ? 200 : 503, {
+          status: health.status || "unknown",
+          model_ready: health.model_ready === true,
+          model: health.model || "indic-parler-tts",
+          device: health.device || null
+        });
+      } catch (error) {
+        console.error(JSON.stringify({ event: "indic_tts_health_failed", requestId, error: error instanceof Error ? error.message : "unknown error" }));
+        return send(res, 503, { status: "unavailable", model_ready: false });
+      }
+    }
     if (req.method === "POST" && url.pathname === "/v1/audio/mix") {
       const payload = await body(req, 24 * 1024 * 1024);
       const mixed = await mixDialogueTracks({ tracks: payload.tracks });
