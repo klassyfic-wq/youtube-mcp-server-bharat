@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
 
-async function cloudRunIdentityToken(audience){
+export async function cloudRunIdentityToken(audience){
  const metadataUrl=new URL("http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity");
  metadataUrl.search=new URLSearchParams({audience,format:"full"}).toString();
  const response=await fetch(metadataUrl,{headers:{"Metadata-Flavor":"Google"},signal:AbortSignal.timeout(5000)});
