@@ -103,6 +103,30 @@ export async function handleShortsPreviewRequest(request:Request,env:RendererEnv
 }
 export function registerVideoRendererTools(server:McpServer,authProps:Props|undefined,env:RendererEnv){
 
+  server.registerTool("check_renderer_health",{
+    description:"Check the FFmpeg renderer service health and execution mode. Does not start a render or call paid providers.",
+    inputSchema:{},
+  },async()=>{
+    try{
+      const endpoint=rendererBase(env);
+      const upstream=await fetch(new URL("/health",endpoint),{signal:AbortSignal.timeout(15000)});
+      if(!upstream.ok)throw new Error("Renderer health returned HTTP "+upstream.status+".");
+      const health=await upstream.json() as {status?:string;executionMode?:string};
+      return response({service:"renderer",...health,ready:health.status==="ok"});
+    }catch(e){return failure(e);}
+  });
+  server.registerTool("check_indic_tts_health",{
+    description:"Check the private self-hosted Indic Parler TTS model readiness through the renderer's authenticated service proxy. No synthesis is performed.",
+    inputSchema:{},
+  },async()=>{
+    try{
+      const endpoint=rendererBase(env);
+      const upstream=await fetch(new URL("/v1/tts/health",endpoint),{headers:{Authorization:"Bearer "+rendererApiKey(env)},signal:AbortSignal.timeout(20000)});
+      const health=await upstream.json().catch(()=>({status:"invalid_health_response",model_ready:false})) as {status?:string;model_ready?:boolean;model?:string;device?:string};
+      return response({service:"indic-parler-tts",...health,ready:upstream.ok&&health.model_ready===true});
+    }catch(e){return failure(e);}
+  });
+
   server.registerTool("save_animation_character",{
     description:"Save a reusable owner-private character specification in the persistent renderer library. Stores metadata and provenance; no public sharing.",
     inputSchema:{character:z.record(z.string(),z.unknown()),sourceUrls:z.array(z.string().url().max(2048)).max(30).optional(),license:z.string().max(300).optional()},
