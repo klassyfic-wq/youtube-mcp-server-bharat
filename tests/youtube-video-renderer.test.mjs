@@ -365,3 +365,34 @@ test("speaker-specific TTS refuses to reuse scene narration for a silent cast me
   assert.equal(called,false);
  }finally{globalThis.fetch=originalFetch;}
 });
+
+
+test("MCP exposes renderer and self-hosted Indic TTS readiness checks", async () => {
+  const server = fakeServer();
+  registerVideoRendererTools(server, auth, env);
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, init = {}) => {
+    const target = new URL(url);
+    calls.push({ path: target.pathname, authorization: new Headers(init.headers).get("Authorization") });
+    if (target.pathname === "/health") {
+      return new Response(JSON.stringify({ status: "ok", executionMode: "cloud-run-jobs" }), { status: 200 });
+    }
+    if (target.pathname === "/v1/tts/health") {
+      return new Response(JSON.stringify({ status: "ok", model_ready: true, model: "indic-parler-tts" }), { status: 200 });
+    }
+    throw new Error("Unexpected health endpoint: " + target.pathname);
+  };
+  try {
+    const renderer = parse(await server.handlers.get("check_renderer_health")({}));
+    assert.equal(renderer.ready, true);
+    assert.equal(renderer.executionMode, "cloud-run-jobs");
+    const tts = parse(await server.handlers.get("check_indic_tts_health")({}));
+    assert.equal(tts.ready, true);
+    assert.equal(tts.model_ready, true);
+    assert.deepEqual(calls.map(call => call.path), ["/health", "/v1/tts/health"]);
+    assert.equal(calls[1].authorization, "Bearer renderer-secret");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
