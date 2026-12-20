@@ -4,7 +4,6 @@ data "google_project" "current" {
 
 locals {
   apis = toset([
-    "aiplatform.googleapis.com",
     "artifactregistry.googleapis.com",
     "cloudbuild.googleapis.com",
     "iam.googleapis.com",
@@ -90,12 +89,6 @@ resource "google_storage_bucket_iam_member" "renderer_storage" {
   member = "serviceAccount:${google_service_account.renderer.email}"
 }
 
-resource "google_project_iam_member" "vertex_user" {
-  project = var.project_id
-  role    = "roles/aiplatform.user"
-  member  = "serviceAccount:${google_service_account.renderer.email}"
-}
-
 resource "google_project_iam_member" "service_usage" {
   project = var.project_id
   role    = "roles/serviceusage.serviceUsageConsumer"
@@ -167,7 +160,7 @@ resource "google_cloud_run_v2_job" "renderer" {
         }
         env {
           name  = "RENDER_AI_MOTION_ENABLED"
-          value = "true"
+          value = "false"
         }
         env {
           name  = "RENDER_AI_MOTION_MAX_SCENES"
@@ -180,14 +173,6 @@ resource "google_cloud_run_v2_job" "renderer" {
         env {
           name  = "ASSET_HOST_ALLOWLIST"
           value = "${var.worker_host},storage.googleapis.com,archive.org"
-        }
-        env {
-          name  = "VERTEX_AI_LOCATION"
-          value = "global"
-        }
-        env {
-          name  = "VERTEX_IMAGE_MODEL"
-          value = "gemini-2.5-flash-image"
         }
         env {
           name  = "GOOGLE_TTS_VOICE"
@@ -251,7 +236,7 @@ resource "google_cloud_run_v2_service" "renderer" {
       }
       env {
         name  = "RENDER_AI_MOTION_ENABLED"
-        value = "true"
+        value = "false"
       }
       env {
         name  = "RENDER_EXECUTION_MODE"
@@ -272,14 +257,6 @@ resource "google_cloud_run_v2_service" "renderer" {
       env {
         name  = "GOOGLE_CLOUD_PROJECT"
         value = var.project_id
-      }
-      env {
-        name  = "VERTEX_AI_LOCATION"
-        value = "global"
-      }
-      env {
-        name  = "VERTEX_IMAGE_MODEL"
-        value = "gemini-2.5-flash-image"
       }
       env {
         name  = "GOOGLE_TTS_VOICE"
@@ -316,7 +293,6 @@ resource "google_cloud_run_v2_service" "renderer" {
     google_project_service.apis,
     google_secret_manager_secret_iam_member.renderer_secret_access,
     google_storage_bucket_iam_member.renderer_storage,
-    google_project_iam_member.vertex_user,
     google_project_iam_member.service_usage,
     google_project_iam_member.renderer_job_dispatcher
   ]
