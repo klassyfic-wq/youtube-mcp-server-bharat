@@ -1,7 +1,7 @@
 import http from "node:http";
 import { generateVertexImage, synthesizeCloudSpeech } from "./google-media.mjs";
 import { buildSceneJoinArgs, buildSceneVideoFilter } from "./video-effects.mjs";
-import { buildProgrammaticAudioArgs, buildProgrammaticAudioMixArgs, buildProgrammaticVideoArgs, programmaticFontFamily, resolveCaptionLanguage, resolveProgrammaticTheme } from "./programmatic-animation.mjs";
+import { buildProgrammaticAudioArgs, buildProgrammaticAudioMixArgs, buildProgrammaticVideoArgs, programmaticAudioFilename, programmaticFontFamily, resolveCaptionLanguage, resolveProgrammaticTheme } from "./programmatic-animation.mjs";
 import { buildFrameSequenceVideoArgs, mapWithConcurrency } from "./frame-render-utils.mjs";
 import { buildGenericCharacterFrames, validateCharacterSpec } from "./generic-character.mjs";
 import { buildMultiCharacterFrames, validateMultiCharacterScene } from "./multi-character-scene.mjs";
@@ -378,7 +378,7 @@ async function render(jobId, manifest, edits = {}) {
     const height = manifest.aspectRatio === "9:16" ? 1920 : manifest.aspectRatio === "1:1" ? 1080 : 1080;
     for (const [index, track] of tracks.entries()) {
       const image = path.join(work, `scene-${index}.img`);
-      const audio = path.join(work, `scene-${index}.audio`);
+      const audio = path.join(work, programmaticAudioFilename(index));
       const clip = path.join(work, `clip-${index}.mp4`);
       const hasFlowAsset = typeof track.googleFlowAssetPath === "string";
       let generatedVideoPath;
