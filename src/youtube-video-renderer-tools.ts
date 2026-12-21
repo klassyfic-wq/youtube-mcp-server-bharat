@@ -12,6 +12,7 @@ type RendererEnv = Env & {
 type Job = { jobId: string; userId: string; stage: string; artifacts: Record<string,string>; updatedAt: string; revision?: number };
 type Track = { sceneNumber: number; startSeconds: number; durationSeconds: number; audioArtifactRef?: string; imageArtifactRef?: string; googleFlowAssetPath?: string; [key: string]: unknown };
 type Manifest = { jobId: string; aspectRatio: string; voiceoverTracks: Track[]; subtitles: { format: string; content: string }; [key: string]: unknown };
+export function canReviseVideoJob(jobStage:string,rendererStatus?:string):boolean{return jobStage==="review"||(jobStage==="render"&&rendererStatus==="failed");}
 const jobKey = (u:string,j:string)=>`youtube:video-job:${u}:${j}`;
 const manifestKey = (u:string,j:string)=>`youtube:video-media-manifest:${u}:${j}`;
 const revisionKey = (u:string,j:string,r:number)=>`youtube:video-revision:${u}:${j}:${r}`;
@@ -394,6 +395,11 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const upstream=await fetch(new URL("/render",endpoint),{method:"POST",headers:{Authorization:`Bearer ${rendererApiKey(env)}`,"Content-Type":"application/json"},body:JSON.stringify({jobId,manifest:renderManifest}),signal:AbortSignal.timeout(30_000)});
       if(upstream.status!==202)throw await rendererFailure(upstream,"External renderer returned");
       const result=await upstream.json() as Record<string,unknown>;
+      // Persist the exact provider-free render configuration for later revisions,
+      // while keeping short-lived media grant URLs out of the durable manifest.
+      const persistedTracks=tracks.map(({audioUrl,...track})=>track);
+      const persistedManifest={...renderManifest,voiceoverTracks:persistedTracks};
+      await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(persistedManifest),{expirationTtl:30*24*60*60});
       job.stage="render";job.artifacts={...job.artifacts,videoPreview:`renderer://${jobId}`};job.updatedAt=new Date().toISOString();
       await env.OAUTH_KV.put(jobKey(userId,jobId),JSON.stringify(job),{expirationTtl:30*24*60*60});
       return response({jobId,status:"queued",rendererResult:result,note:"Rendering runs asynchronously. Call get_video_render_status until status is preview_ready; YouTube upload and publishing have not been performed."});
@@ -456,13 +462,21 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
         sceneSpec:z.record(z.string(),z.unknown()).optional(),
         backgroundSpec:z.record(z.string(),z.unknown()).optional(),
         subtitleSrt:z.string().min(1).max(200000).optional(),
+        programmaticAudioMode:z.enum(["narration_with_music","music_only"]).optional(),
       }).default({}),
     },
   },async({jobId,sceneNumber,patch})=>{
     try{
       const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");
       const rawJob=await env.OAUTH_KV.get(jobKey(userId,jobId));if(!rawJob)throw new Error("Video job not found or expired.");
-      const job=JSON.parse(rawJob) as Job;if(job.userId!==userId||job.stage!=="review")throw new Error("A completed private preview for this account is required before revising.");
+      const job=JSON.parse(rawJob) as Job;if(job.userId!==userId)throw new Error("Video job does not belong to this account.");
+      let rendererStatus:string|undefined;
+      if(job.stage==="render"){
+        const statusResponse=await fetch(new URL(`/jobs/${jobId}`,rendererBase(env)),{headers:{Authorization:`Bearer ${rendererApiKey(env)}`},signal:AbortSignal.timeout(30000)});
+        if(!statusResponse.ok)throw new Error(`Renderer status API returned HTTP ${statusResponse.status}; failed-job retry was not started.`);
+        const statusPayload=await statusResponse.json() as {status?:string};rendererStatus=statusPayload.status;
+      }
+      if(!canReviseVideoJob(job.stage,rendererStatus))throw new Error("A completed private preview or a confirmed failed render is required before revising. Active and unverified jobs cannot be overwritten.");
       const rawManifest=await env.OAUTH_KV.get(manifestKey(userId,jobId));if(!rawManifest)throw new Error("Video manifest not found.");
       const manifest=JSON.parse(rawManifest) as Manifest;const subtitlesFollowNarration=manifest.subtitles.content===buildNarrationSrt(manifest.voiceoverTracks);const track=manifest.voiceoverTracks.find(t=>t.sceneNumber===sceneNumber);if(!track)throw new Error("Scene not found in video manifest.");
       const pendingMix=manifest.voiceoverTracks.find(item=>item.audioArtifactRef==="pending-dialogue-mix");if(pendingMix)throw new Error("Scene "+pendingMix.sceneNumber+" has speaker audio that has not been mixed. Call mix_video_scene_dialogue for every changed multi-speaker scene before revising.");
@@ -481,8 +495,11 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
           if(changedDialogue&&track.audioArtifactRef)throw new Error("Character dialogue changed while this scene has narration-only audio. Re-synthesize the revised scene narration or remove the old audio before applying the cast change.");
         }
       }
-      const {subtitleSrt,sceneSpec:sceneSpecPatch,...scenePatch}=patch;
+      const {subtitleSrt,sceneSpec:sceneSpecPatch,programmaticAudioMode,...scenePatch}=patch;
       Object.assign(track,scenePatch);
+      if(patch.characterSpec){manifest.renderMode="generic_character";manifest.enableAiMotion=false;manifest.requireAiMotionForAllScenes=false;}
+      if(sceneSpecPatch){manifest.renderMode="multi_character";manifest.enableAiMotion=false;manifest.requireAiMotionForAllScenes=false;}
+      if(programmaticAudioMode)manifest.programmaticAudioMode=programmaticAudioMode;
       if(sceneSpecPatch){const existing=track.sceneSpec&&typeof track.sceneSpec==="object"?track.sceneSpec as Record<string,unknown>:{};const merged={...existing,...sceneSpecPatch};for(const key of ["cameraSpec","backgroundSpec"]){const incoming=sceneSpecPatch[key],prior=existing[key];if(incoming&&typeof incoming==="object"&&prior&&typeof prior==="object")merged[key]={...(prior as Record<string,unknown>),...(incoming as Record<string,unknown>)};}track.sceneSpec=merged;}
       const activeSceneSpec=track.sceneSpec&&typeof track.sceneSpec==="object"?track.sceneSpec as Record<string,unknown>:null;
       const activeCast=activeSceneSpec&&Array.isArray(activeSceneSpec.characters)?activeSceneSpec.characters as Array<Record<string,unknown>>:[];
