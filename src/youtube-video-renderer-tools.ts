@@ -397,8 +397,20 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const result=await upstream.json() as Record<string,unknown>;
       // Persist the exact provider-free render configuration for later revisions,
       // while keeping short-lived media grant URLs out of the durable manifest.
-      const persistedTracks=tracks.map(({audioUrl,...track})=>track);
-      const persistedManifest={...renderManifest,voiceoverTracks:persistedTracks};
+      const persistedTracks=manifest.voiceoverTracks.map(original=>{
+        const renderedTrack=tracks.find(item=>item.sceneNumber===original.sceneNumber);
+        if(!renderedTrack)return original;
+        const {audioUrl,...durableTrack}=renderedTrack;
+        return durableTrack;
+      });
+      const persistedManifest={
+        ...manifest,
+        ...(renderManifest.renderMode?{renderMode:renderManifest.renderMode}:{}),
+        ...(renderManifest.enableAiMotion===false?{enableAiMotion:false}:{}),
+        ...(renderManifest.requireAiMotionForAllScenes===false?{requireAiMotionForAllScenes:false}:{}),
+        ...(renderManifest.programmaticAudioMode?{programmaticAudioMode:renderManifest.programmaticAudioMode}:{}),
+        voiceoverTracks:persistedTracks
+      };
       await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(persistedManifest),{expirationTtl:30*24*60*60});
       job.stage="render";job.artifacts={...job.artifacts,videoPreview:`renderer://${jobId}`};job.updatedAt=new Date().toISOString();
       await env.OAUTH_KV.put(jobKey(userId,jobId),JSON.stringify(job),{expirationTtl:30*24*60*60});
