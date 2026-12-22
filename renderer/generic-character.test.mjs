@@ -24,3 +24,23 @@ test("preserves character proportions in portrait and square stage viewports",()
  assert.match(portrait,/viewBox="656\.25 0 607\.5 1080"/);
  assert.match(square,/viewBox="420 0 1080 1080"/);
 });
+
+
+test("generic character hair paths are complete XML elements for every hairstyle",()=>{
+ for (const hairStyle of ["short","long","spiky"]) {
+  const character=validateCharacterSpec({name:"Mitra",archetype:"human",appearance:{hairStyle}});
+  const svg=renderGenericCharacterFrame({character,action:"talk",expression:"happy",backgroundSpec:{environment:"forest"}});
+  const pathTags=svg.match(/<path\\b[^>]*>/g)||[];
+  const selfClosingPathTags=svg.match(/<path\\b[^>]*\\/>/g)||[];
+  assert.ok(pathTags.length>0, hairStyle+" should render paths");
+  assert.equal(selfClosingPathTags.length,pathTags.length,hairStyle+" path elements must all self-close");
+  assert.match(svg,/<\\/svg>$/);
+ }
+});
+
+test("generic character SVG escapes XML-sensitive names and titles",()=>{
+ const character=validateCharacterSpec({name:"Mitra & <Friend>",archetype:"human"});
+ const svg=renderGenericCharacterFrame({character,title:"Mitra & <Friend>"});
+ assert.match(svg,/Mitra &amp; &lt;Friend&gt;/);
+ assert.match(svg,/<\\/svg>$/);
+});
