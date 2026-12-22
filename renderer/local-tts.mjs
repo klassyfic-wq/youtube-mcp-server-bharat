@@ -26,7 +26,13 @@ async function synthesizeIndicParler({text,language,style="default",description}
  const identityToken=await cloudRunIdentityToken(serviceUrl.origin);
  const headers={"Content-Type":"application/json","Accept":"application/json","X-API-Key":apiKey,"Authorization":"Bearer "+identityToken};
  const submit=await fetch(new URL("/batch/synthesize",serviceUrl),{method:"POST",headers,body:JSON.stringify({text,lang,style,...(typeof description==="string"&&description.trim()?{description:description.trim().slice(0,300)}:{})}),signal:AbortSignal.timeout(30000)});
- if(!submit.ok)throw new Error("Self-hosted Indic TTS submit failed: HTTP "+submit.status);
+ if(!submit.ok){
+  let detail="";
+  try{
+   detail=(await submit.text()).replace(/Bearer\s+\S+/gi,"Bearer [redacted]").replace(/[\x00-\x1f\x7f]/g," ").replace(/\s+/g," ").trim().slice(0,300);
+  }catch{}
+  throw new Error("Self-hosted Indic TTS submit failed: HTTP "+submit.status+(detail?"; response: "+detail:""));
+ }
  const queued=await submit.json();if(typeof queued.job_id!=="string"||!/^batch_[A-Za-z0-9_-]{1,120}$/.test(queued.job_id))throw new Error("Indic TTS returned an invalid batch job ID.");
  const deadline=Date.now()+240000;let wait=1000;
  while(Date.now()<deadline){
