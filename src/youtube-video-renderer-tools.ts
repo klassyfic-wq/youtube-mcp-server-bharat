@@ -340,7 +340,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       if(job.stage!=="assets"&&job.stage!=="render")throw new Error("Rendering requires a job at assets or render stage.");
       const raw=await env.OAUTH_KV.get(manifestKey(userId,jobId));if(!raw)throw new Error("Media manifest not found.");
       const manifest=JSON.parse(raw) as Manifest;if(manifest.jobId!==jobId||!Array.isArray(manifest.voiceoverTracks)||!manifest.voiceoverTracks.length)throw new Error("Media manifest is invalid.");
-      const base=mediaBase(env);const now=Date.now();const tracks=[];
+      const base=mediaBase(env);const now=Date.now();const tracks:Track[]=[];
       const selectedTracks = sceneNumber === undefined ? manifest.voiceoverTracks : manifest.voiceoverTracks.filter((track) => track.sceneNumber === sceneNumber);
       if (!selectedTracks.length) throw new Error(sceneNumber === undefined ? "Media manifest contains no scenes." : `Scene ${sceneNumber} does not exist in the media manifest.`);
       const genericCharacterMode = renderMode === "generic_character" || manifest.renderMode === "generic_character";
@@ -383,7 +383,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       }
       const endpoint=rendererBase(env);
       const selectedTrack = selectedTracks[0];
-      const renderManifest={
+      const renderManifest:Manifest={
         ...manifest,
         voiceoverTracks:tracks,
         ...(genericCharacterMode ? { renderMode: "generic_character", enableAiMotion: false, requireAiMotionForAllScenes: false, ...(programmaticAudioMode ? { programmaticAudioMode } : {}) } : multiCharacterMode ? { renderMode: "multi_character", enableAiMotion: false, requireAiMotionForAllScenes: false, ...(programmaticAudioMode ? { programmaticAudioMode } : {}) } : programmaticMode ? { renderMode: "programmatic", enableAiMotion: false, requireAiMotionForAllScenes: false, ...(programmaticAudioMode ? { programmaticAudioMode } : {}) } : {
