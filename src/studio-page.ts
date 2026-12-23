@@ -22,9 +22,21 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 <section class="panel"><h2>1. Create your video brief</h2>
 <form id="brief-form">
 <div class="field"><label for="topic">Your complete script / instructions</label><textarea id="topic" required maxlength="20000" style="min-height:220px" placeholder="इथे पूर्ण script लिहा. Characters, dialogue, scenes, actions, setting आणि video बद्दलच्या सूचना द्या..."></textarea><p class="hint">Your script is the source of truth. The storyboard must preserve its narration.</p></div>
-<div class="field"><span class="group-label">Animation style</span><div class="choices">
-<label class="choice"><input type="radio" name="style" value="2D Illustrated" checked><span>2D Illustrated</span></label>
-</div></div>
+<div class="field"><label for="style">Visual style</label><select id="style">
+<option value="2D Illustrated" selected>2D Illustrated · supported base renderer</option>
+<option value="Paper Cut">Paper Cut · experimental art direction</option>
+<option value="Shadow Puppet">Shadow Puppet · experimental art direction</option>
+<option value="Storybook Illustration">Storybook Illustration · experimental art direction</option>
+<option value="Watercolor">Watercolor · experimental art direction</option>
+<option value="Traditional Indian Art">Traditional Indian Art · experimental art direction</option>
+<option value="2D Cartoon">2D Cartoon · experimental art direction</option>
+<option value="Anime">Anime · experimental art direction</option>
+<option value="3D Animation">3D Animation · unsupported by current renderer</option>
+<option value="Claymation">Claymation · experimental art direction</option>
+<option value="Motion Graphics">Motion Graphics · experimental art direction</option>
+<option value="Pixel Art">Pixel Art · experimental art direction</option>
+<option value="Realistic / Cinematic">Realistic / Cinematic · unsupported by current renderer</option>
+</select><p class="hint">Only the procedural 2D renderer is currently guaranteed. Other choices guide the storyboard; they do not activate a separate renderer.</p></div>
 <div class="two">
 <div class="field"><label for="language">Language</label><select id="language"><option value="Marathi">मराठी</option><option value="Hindi">हिन्दी</option><option value="English">English</option></select></div>
 <div class="field"><label for="duration">Duration</label><select id="duration"><option value="15 seconds">15 seconds</option><option value="30 seconds">30 seconds</option><option value="1 minute">1 minute</option><option value="3 minutes" disabled>3 minutes · coming soon</option></select></div>
@@ -32,6 +44,16 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 <div class="field"><label for="voice">Audio</label><select id="voice"><option value="instrumental">Local instrumental only</option><option value="self-hosted">Self-hosted voice + lip-sync where dialogue is identified</option></select></div>
 <div class="field"><label for="voice-style">Voice style</label><select id="voice-style"><option value="default">Natural / default</option><option value="warm">Warm</option><option value="formal">Formal</option></select></div>
 </div>
+<div class="two">
+<div class="field"><label for="resolution">Output resolution</label><select id="resolution"><option value="1080p" selected>Full HD · 1080p</option><option value="720p">HD · 720p</option></select></div>
+<div class="field"><label for="fps">Frame rate</label><select id="fps"><option value="30" selected>30 FPS</option><option value="24">24 FPS · cinematic</option><option value="60">60 FPS · heavier render</option></select></div>
+<div class="field"><label for="camera">Camera movement</label><select id="camera"><option value="automatic" selected>Automatic</option><option value="static">Static</option><option value="slow-pan">Slow pan</option><option value="push-in">Push-in / close-up</option><option value="tracking">Tracking</option></select></div>
+<div class="field"><label for="transitions">Scene transitions</label><select id="transitions"><option value="automatic" selected>Automatic</option><option value="cut">Hard cut</option><option value="fade">Fade</option><option value="dissolve">Dissolve</option></select></div>
+<div class="field"><label for="motion">Motion intensity</label><select id="motion"><option value="natural" selected>Natural</option><option value="subtle">Subtle</option><option value="dynamic">Dynamic</option></select></div>
+<div class="field"><label for="subtitles">Subtitles</label><select id="subtitles"><option value="on" selected>On</option><option value="off">Off</option></select></div>
+<div class="field"><label for="music">Background music</label><select id="music"><option value="local-instrumental" selected>Local instrumental</option><option value="none">None</option></select></div>
+</div>
+<p class="hint">These are production preferences. Resolution, FPS, camera, transitions and motion remain subject to the current renderer's supported capabilities; unsupported settings must not silently imply a different render engine.</p>
 <div class="field"><label for="creative-instructions">Additional creative instructions (optional)</label><textarea id="creative-instructions" maxlength="5000" placeholder="उदा. warm lighting, close-up expressions, slow camera movement, character consistency..."></textarea></div><div class="field"><label for="character">Character description (optional)</label><input id="character" maxlength="500" placeholder="उदा. लाल कपडे, काळे केस, मोठे डोळे असलेली लहान मुलगी"></div><div class="field"><label for="reference-image">Reference image (optional)</label><input id="reference-image" type="file" accept="image/png,image/jpeg,image/webp"><p class="hint">PNG, JPEG or WebP · maximum 5 MiB. The image is sent to your configured AI endpoint for visual analysis and stored privately with this job.</p></div>
 <button class="primary" type="submit">Preview video brief</button>
 </form>
@@ -200,7 +222,9 @@ createJobButton.addEventListener('click',async()=>{
   const created=await callStudioTool('create_topic_video_private_preview',{
    topic,script,creativeInstructions:document.getElementById('creative-instructions').value.trim(),title,referenceImageDataUrl,research:true,language,durationMinutes,audience:'General audience',
    aspectRatio:document.getElementById('ratio').value,
-   tone:form.elements.style.value+' animation. Keep the same character design across all scenes.',
+   tone:document.getElementById('style').value+' animation. Keep the same character design across all scenes.',
+   creativeInstructions:[document.getElementById('creative-instructions').value.trim(),
+    'Studio production preferences (honour only where supported; never claim unsupported capabilities): '+JSON.stringify({resolution:document.getElementById('resolution').value,fps:Number(document.getElementById('fps').value),camera:document.getElementById('camera').value,transitions:document.getElementById('transitions').value,motion:document.getElementById('motion').value,subtitles:document.getElementById('subtitles').value,music:document.getElementById('music').value,visualStyle:document.getElementById('style').value})].filter(Boolean).join('\n'),
    characterName:document.getElementById('character').value.trim()||'Create a character that fits the supplied script and reference.',
   });
   if(!created.jobId)throw new Error('Animation workflow returned no job ID.');
@@ -239,7 +263,14 @@ form.addEventListener('submit',event=>{
  const data={
   Script:topic,
   Topic:topic,
-  Style:form.elements.style.value,
+  Style:document.getElementById('style').value,
+  Resolution:document.getElementById('resolution').value,
+  FPS:document.getElementById('fps').value,
+  Camera:document.getElementById('camera').value,
+  Transitions:document.getElementById('transitions').value,
+  Motion:document.getElementById('motion').value,
+  Subtitles:document.getElementById('subtitles').value,
+  Music:document.getElementById('music').value,
   Language:document.getElementById('language').value,
   Duration:document.getElementById('duration').value,
   Format:document.getElementById('ratio').value,
