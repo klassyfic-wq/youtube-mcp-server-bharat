@@ -229,7 +229,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
         characterDirection: savedCharacter?.name ?? input.characterName,
         existingCharacter: savedCharacter ?? null,
         additionalCreativeInstructions: [input.creativeInstructions ?? "",
-          "Production controls: visual direction="+input.tone+"; motion intensity="+input.motionIntensity+"; camera="+input.cameraMovement+"; preserve the requested style only where the procedural 2D renderer can support it."].join("\\n"),
+          "Production controls: visual direction="+input.tone+"; motion intensity="+input.motionIntensity+"; camera="+input.cameraMovement+"; preserve the requested style only where the procedural 2D renderer can support it."].join("\n"),
         research: [research.context, input.researchContext ? "User-provided research context (not independently verified): " + input.researchContext : ""].filter(Boolean).join("\n"),
         requirements: [
           "Return one main reusable character plus up to three additional recurring characters when the story benefits from them. Include cast members, distinct actions, expressions, stage positions and reactions for scenes with interactions.",
