@@ -532,7 +532,7 @@ async function render(jobId, manifest, edits = {}) {
     if (motionPolicy.strict && aiMotionScenes.length !== tracks.length) throw new Error("Strict AI motion render incomplete: every scene must have a confirmed provider-generated motion clip.");
     const rawVideo = path.join(work, "joined.mp4");
     if (renderConfig.renderRuntime === "hyperframes") {
-      await renderHyperframesTimeline({ clipPaths: clips, durations: actualDurations, width, height, outputPath: rawVideo, workDir: work });
+      await renderHyperframesTimeline({ clipPaths: clips, durations: actualDurations, width, height, fps, outputPath: rawVideo, workDir: work });
     } else {
       await run("ffmpeg", buildSceneJoinArgs({
         clipPaths: clips,
