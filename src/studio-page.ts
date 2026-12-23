@@ -220,7 +220,7 @@ createJobButton.addEventListener('click',async()=>{
   const title=script.split(/[.!?\n]/)[0].replace(/\s+/g,' ').slice(0,100)||'Klassyfic Story';
   const referenceImageDataUrl=referenceFile?await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Could not read reference image.'));reader.readAsDataURL(referenceFile);}):undefined;
   const created=await callStudioTool('create_topic_video_private_preview',{
-   topic,script,creativeInstructions:document.getElementById('creative-instructions').value.trim(),title,referenceImageDataUrl,research:true,language,durationMinutes,audience:'General audience',
+   topic,script,title,referenceImageDataUrl,research:true,language,durationMinutes,audience:'General audience',
    aspectRatio:document.getElementById('ratio').value,
    tone:document.getElementById('style').value+' animation. Keep the same character design across all scenes.',
    creativeInstructions:[document.getElementById('creative-instructions').value.trim(),
