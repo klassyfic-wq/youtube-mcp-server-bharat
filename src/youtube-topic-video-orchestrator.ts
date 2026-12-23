@@ -176,6 +176,14 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
       durationMinutes: z.number().min(0.15).max(1.5),
       audience: z.string().trim().min(2).max(200),
       aspectRatio: z.enum(["16:9", "9:16", "1:1"]).default("16:9"),
+      outputResolution: z.enum(["1080p", "720p"]).default("1080p"),
+      frameRate: z.enum(["24", "30"]).default("24"),
+      renderRuntime: z.enum(["ffmpeg", "hyperframes"]).default("hyperframes"),
+      transitionStyle: z.enum(["cut", "fade", "dissolve", "slide"]).default("cut"),
+      cameraMovement: z.enum(["automatic", "static", "slow-pan", "push-in", "tracking"]).default("automatic"),
+      motionIntensity: z.enum(["natural", "subtle", "dynamic"]).default("natural"),
+      subtitlesEnabled: z.boolean().default(true),
+      backgroundMusic: z.enum(["instrumental", "none"]).default("instrumental"),
       tone: z.string().trim().min(2).max(100).default("clear and engaging"),
       characterName: z.string().trim().min(1).max(80).default("Story Hero"),
       savedCharacterId: z.string().regex(/^[a-z0-9_-]{1,64}$/i).optional(),
@@ -286,7 +294,12 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
           return { id: character.id, character, action: actorPlan?.action ?? (actorIndex === 0 ? scene.characterAction : "idle"), expression: actorPlan?.expression ?? (actorIndex === 0 ? scene.characterExpression : "happy"), positionX: actorPlan?.positionX, positionY: actorPlan?.positionY, scale: actorPlan?.scale, dialogue: actorPlan?.dialogue, dialogueStartSeconds: actorPlan?.dialogueStartSeconds, gazeTarget: actorPlan?.gazeTarget };
         }) : [];
         const interactions = scene.interactions?.map(item => ({ ...item, actorId: remapCharacterId(item.actorId), targetId: remapCharacterId(item.targetId) }));
-        return { ...scene, cast: mappedCast, interactions, sceneCast, backgroundSpec: scene.backgroundSpec ?? { environment: defaultEnvironments[index % defaultEnvironments.length] }, transition: "cut" as const };
+        const cameraSpec = input.cameraMovement === "static" ? { zoom: 1, offsetX: 0, offsetY: 0 }
+          : input.cameraMovement === "push-in" ? { zoom: 1.18, offsetX: 0, offsetY: 0 }
+          : input.cameraMovement === "slow-pan" ? { zoom: 1.08, offsetX: index % 2 ? 110 : -110, offsetY: 0 }
+          : input.cameraMovement === "tracking" ? { zoom: 1.12, offsetX: index % 2 ? -90 : 90, offsetY: 0 }
+          : scene.cameraSpec;
+        return { ...scene, cameraSpec, cast: mappedCast, interactions, sceneCast, backgroundSpec: scene.backgroundSpec ?? { environment: defaultEnvironments[index % defaultEnvironments.length] }, transition: input.transitionStyle };
       });
       if (scriptText) {
         for (const scene of scenes) for (const actor of scene.sceneCast) {
@@ -313,7 +326,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
         if (!saved.ok) throw new Error("Persistent character library save failed with HTTP " + saved.status + ".");
       }));
       const sceneTexts = scenes.map(scene => scene.narration);
-      const brief = { topic, title, language, durationMinutes: input.durationMinutes, audience: input.audience, aspectRatio: input.aspectRatio, tone: input.tone, characterName: characterSpec.name ?? input.characterName, savedCharacterId: input.savedCharacterId ?? null, userScriptProvided: Boolean(scriptText), visualEngine: "generic-code-character-rig", mediaProviderCost: null, aiProvider: { tier: planned.provider, model: planned.model, estimatedMaxCostUsd: planned.estimatedMaxCostUsd } };
+      const brief = { topic, title, language, durationMinutes: input.durationMinutes, audience: input.audience, aspectRatio: input.aspectRatio, outputResolution: input.outputResolution, frameRate: input.frameRate, renderRuntime: input.renderRuntime, transitionStyle: input.transitionStyle, cameraMovement: input.cameraMovement, motionIntensity: input.motionIntensity, subtitlesEnabled: input.subtitlesEnabled, backgroundMusic: input.backgroundMusic, tone: input.tone, characterName: characterSpec.name ?? input.characterName, savedCharacterId: input.savedCharacterId ?? null, userScriptProvided: Boolean(scriptText), visualEngine: "generic-code-character-rig", mediaProviderCost: null, aiProvider: { tier: planned.provider, model: planned.model, estimatedMaxCostUsd: planned.estimatedMaxCostUsd } };
       const now = new Date().toISOString();
       const script = { title, hook: sceneTexts[0], outline: scenes.map(scene => scene.onScreenText), narration: scriptText || sceneTexts.join(" "), description: title + " — code-generated character animation.", tags: ["Klassyfic", "Animation"], factCheckNotes: research.sources.length ? [] : ["No public research sources were found; verify factual claims before publishing."], researchSources: research.sources };
       const scenePlan = { scenes, totalDurationSeconds: total };
@@ -332,7 +345,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
         return { sceneNumber: scene.sceneNumber, startSeconds: start, durationSeconds: scene.durationSeconds, narrationText: scene.narration, onScreenText: scene.onScreenText, characterSpec, characterAction: scene.characterAction, characterExpression: scene.characterExpression, backgroundSpec: scene.backgroundSpec, ...(scene.sceneCast.length >= 1 ? { sceneSpec: { title: scene.onScreenText, characters: scene.sceneCast, interactions: scene.interactions ?? [], cameraSpec: scene.cameraSpec, backgroundSpec: scene.backgroundSpec } } : {}), transition: scene.transition };
       });
       const subtitleSrt = cues.map((cue,index)=>`${index+1}\n${srtTime(cue.start)} --> ${srtTime(cue.end)}\n${cue.text}\n`).join("\n");
-      const renderManifest = { schemaVersion: 1, jobId, language, title, targetDurationSeconds: total, aspectRatio: input.aspectRatio, renderMode: scenes.some(scene => scene.sceneCast.length >= 1) ? "multi_character" : "generic_character", programmaticAudioMode: "music_only", voiceoverTracks: tracks, subtitles: { format: "srt", content: subtitleSrt }, renderer: { engine: "ffmpeg-svg-frames", status: "queued" } };
+      const renderManifest = { schemaVersion: 1, jobId, language, title, targetDurationSeconds: total, aspectRatio: input.aspectRatio, outputResolution: input.outputResolution, frameRate: Number(input.frameRate), renderRuntime: input.renderRuntime, renderMode: scenes.some(scene => scene.sceneCast.length >= 1) ? "multi_character" : "generic_character", programmaticAudioMode: input.backgroundMusic === "instrumental" ? "music_only" : "music_only", renderSceneOverlays: false, voiceoverTracks: tracks, subtitles: { format: "srt", content: input.subtitlesEnabled ? subtitleSrt : "" }, renderer: { engine: input.renderRuntime === "hyperframes" ? "hyperframes+ffmpeg" : "ffmpeg-svg-frames", status: "queued" } };
       await env.OAUTH_KV.put(manifestKey(userId, jobId), JSON.stringify(renderManifest), { expirationTtl: TTL });
       const renderResponse = await fetch(new URL("/render", rendererBase), {
         method: "POST", headers: { Authorization: "Bearer " + rendererKey, "Content-Type": "application/json" },
