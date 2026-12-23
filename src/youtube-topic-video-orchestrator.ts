@@ -228,7 +228,8 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
         userScript: scriptText || null,
         characterDirection: savedCharacter?.name ?? input.characterName,
         existingCharacter: savedCharacter ?? null,
-        additionalCreativeInstructions: input.creativeInstructions ?? "",
+        additionalCreativeInstructions: [input.creativeInstructions ?? "",
+          "Production controls: visual direction="+input.tone+"; motion intensity="+input.motionIntensity+"; camera="+input.cameraMovement+"; preserve the requested style only where the procedural 2D renderer can support it."].join("\\n"),
         research: [research.context, input.researchContext ? "User-provided research context (not independently verified): " + input.researchContext : ""].filter(Boolean).join("\n"),
         requirements: [
           "Return one main reusable character plus up to three additional recurring characters when the story benefits from them. Include cast members, distinct actions, expressions, stage positions and reactions for scenes with interactions.",
@@ -345,7 +346,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
         return { sceneNumber: scene.sceneNumber, startSeconds: start, durationSeconds: scene.durationSeconds, narrationText: scene.narration, onScreenText: scene.onScreenText, characterSpec, characterAction: scene.characterAction, characterExpression: scene.characterExpression, backgroundSpec: scene.backgroundSpec, ...(scene.sceneCast.length >= 1 ? { sceneSpec: { title: scene.onScreenText, characters: scene.sceneCast, interactions: scene.interactions ?? [], cameraSpec: scene.cameraSpec, backgroundSpec: scene.backgroundSpec } } : {}), transition: scene.transition };
       });
       const subtitleSrt = cues.map((cue,index)=>`${index+1}\n${srtTime(cue.start)} --> ${srtTime(cue.end)}\n${cue.text}\n`).join("\n");
-      const renderManifest = { schemaVersion: 1, jobId, language, title, targetDurationSeconds: total, aspectRatio: input.aspectRatio, outputResolution: input.outputResolution, frameRate: Number(input.frameRate), renderRuntime: input.renderRuntime, renderMode: scenes.some(scene => scene.sceneCast.length >= 1) ? "multi_character" : "generic_character", programmaticAudioMode: input.backgroundMusic === "instrumental" ? "music_only" : "silent", renderSceneOverlays: false, voiceoverTracks: tracks, subtitles: { format: "srt", content: input.subtitlesEnabled ? subtitleSrt : "" }, renderer: { engine: input.renderRuntime === "hyperframes" ? "hyperframes+ffmpeg" : "ffmpeg-svg-frames", status: "queued" } };
+      const renderManifest = { schemaVersion: 1, jobId, language, title, targetDurationSeconds: total, aspectRatio: input.aspectRatio, outputResolution: input.outputResolution, frameRate: Number(input.frameRate), renderRuntime: input.renderRuntime, transitionStyle: input.transitionStyle, renderMode: scenes.some(scene => scene.sceneCast.length >= 1) ? "multi_character" : "generic_character", programmaticAudioMode: input.backgroundMusic === "instrumental" ? "music_only" : "silent", renderSceneOverlays: false, voiceoverTracks: tracks, subtitles: { format: "srt", content: input.subtitlesEnabled ? subtitleSrt : "" }, renderer: { engine: input.renderRuntime === "hyperframes" ? "hyperframes+ffmpeg" : "ffmpeg-svg-frames", status: "queued" } };
       await env.OAUTH_KV.put(manifestKey(userId, jobId), JSON.stringify(renderManifest), { expirationTtl: TTL });
       const renderResponse = await fetch(new URL("/render", rendererBase), {
         method: "POST", headers: { Authorization: "Bearer " + rendererKey, "Content-Type": "application/json" },
