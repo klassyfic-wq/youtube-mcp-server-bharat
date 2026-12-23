@@ -43,6 +43,7 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 <div class="field"><label for="ratio">Video format</label><select id="ratio"><option value="16:9">YouTube · 16:9</option><option value="9:16">Reels / Shorts · 9:16</option><option value="1:1">Square · 1:1</option></select></div>
 <div class="field"><label for="voice">Audio</label><select id="voice"><option value="instrumental">Local instrumental only</option><option value="self-hosted">Self-hosted voice + lip-sync where dialogue is identified</option></select></div>
 <div class="field"><label for="voice-style">Voice style</label><select id="voice-style"><option value="default">Natural / default</option><option value="warm">Warm</option><option value="formal">Formal</option></select></div>
+<div class="field"><label for="mithi-voice">Mithi voice</label><select id="mithi-voice"><option value="satvik" selected>Satvik</option><option value="anirban">Anirban</option><option value="nakul">Nakul</option><option value="vasant">Vasant</option><option value="siddhant">Siddhant</option><option value="charvi">Charvi</option><option value="ahana">Ahana</option><option value="vaidehi">Vaidehi</option><option value="malini">Malini</option><option value="jahnavi">Jahnavi</option></select><p class="hint">Used only when the self-hosted Mithi provider is configured; otherwise the configured local Indic voice is used.</p></div>
 </div>
 <div class="two">
 <div class="field"><label for="resolution">Output resolution</label><select id="resolution"><option value="1080p" selected>Full HD · 1080p</option><option value="720p">HD · 720p</option></select></div>
@@ -178,7 +179,7 @@ async function waitForInitialPreview(jobId){
  }
  throw new Error('Initial render is still running. Use Refresh render status, then continue voice work from Claude with this job ID: '+jobId);
 }
-async function addSelfHostedVoice(created,language,style){
+async function addSelfHostedVoice(created,language,style,mithiVoice){
  const scenes=created.scenePlan&&Array.isArray(created.scenePlan.scenes)?created.scenePlan.scenes:[];
  if(!scenes.length)throw new Error('Storyboard scenes were not returned; cannot attach self-hosted voice.');
  await waitForInitialPreview(created.jobId);
@@ -190,7 +191,7 @@ async function addSelfHostedVoice(created,language,style){
   const speakerDialogueMatches=!!speakers.length&&dialogueText===narration;
   if(speakerDialogueMatches){
    for(const actor of speakers){
-    await callStudioTool('synthesize_video_scene_voice',{jobId:created.jobId,sceneNumber:scene.sceneNumber,language,style,characterId:actor.id,startSeconds:Number(actor.dialogueStartSeconds)||0});
+    await callStudioTool('synthesize_video_scene_voice',{jobId:created.jobId,sceneNumber:scene.sceneNumber,language,style,mithiVoice,characterId:actor.id,startSeconds:Number(actor.dialogueStartSeconds)||0});
    }
    if(cast.length>1||speakers.some(actor=>(Number(actor.dialogueStartSeconds)||0)>0)){
     await callStudioTool('mix_video_scene_dialogue',{jobId:created.jobId,sceneNumber:scene.sceneNumber});
@@ -199,7 +200,7 @@ async function addSelfHostedVoice(created,language,style){
     await callStudioTool('align_video_scene_lipsync',{jobId:created.jobId,sceneNumber:scene.sceneNumber,characterId:actor.id,language});
    }
   }else{
-   await callStudioTool('synthesize_video_scene_voice',{jobId:created.jobId,sceneNumber:scene.sceneNumber,language,style,text:String(scene.narration||'')});
+   await callStudioTool('synthesize_video_scene_voice',{jobId:created.jobId,sceneNumber:scene.sceneNumber,language,style,mithiVoice,text:String(scene.narration||'')});
   }
   jobStatus.textContent='Self-hosted voice processed · scene '+(index+1)+' of '+scenes.length+'…';
  }
@@ -226,7 +227,7 @@ createJobButton.addEventListener('click',async()=>{
    outputResolution:document.getElementById('resolution').value,
    frameRate:document.getElementById('fps').value,
    renderRuntime:document.getElementById('renderRuntime').value,
-   transitionStyle:document.getElementById('transitions').value,
+   transitionStyle:document.getElementById('transitions').value==='automatic'?'cut':document.getElementById('transitions').value,
    cameraMovement:document.getElementById('camera').value,
    motionIntensity:document.getElementById('motion').value,
    subtitlesEnabled:document.getElementById('subtitles').value==='on',
@@ -241,7 +242,7 @@ createJobButton.addEventListener('click',async()=>{
   refreshJobButton.style.display='block';
   if(document.getElementById('voice').value==='self-hosted'){
    jobStatus.textContent='Initial private animation queued. Waiting for it to finish before adding self-hosted speech…';
-   await addSelfHostedVoice(created,language,document.getElementById('voice-style').value);
+   await addSelfHostedVoice(created,language,document.getElementById('voice-style').value,document.getElementById('mithi-voice').value);
   }else{
    jobStatus.textContent='Animation job queued · '+created.jobId+'\nStage: '+created.stage+' · Status: '+created.status+'\nAI-planned scenes · reusable character rig · local frame-by-frame animation · Private preview only.';
   }
