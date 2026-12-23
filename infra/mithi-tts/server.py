@@ -1,7 +1,8 @@
-import hmac, io, json, logging, os, threading, time
+import hmac, io, json, logging, os, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import soundfile as sf
 import torch
+sys.path.insert(0, os.getenv('MITHI_MODEL_DIR', '/models/mithi'))
 from run import Mithi, SR
 logging.basicConfig(level=os.getenv('LOG_LEVEL','INFO'))
 log=logging.getLogger('klassyfic-mithi')
