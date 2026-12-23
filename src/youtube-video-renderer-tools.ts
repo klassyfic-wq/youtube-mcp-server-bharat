@@ -262,7 +262,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       await env.OAUTH_KV.put(audioKey(userId,jobId,sceneNumber),btoa(binary),{expirationTtl:30*24*60*60});
       track.audioArtifactRef="local-tts-mix";track.audioMimeType=upstream.headers.get("x-audio-mime-type")||"audio/mpeg";track.narrationText=[...dialogueTracks].sort((a,b)=>(Number(a.startSeconds)||0)-(Number(b.startSeconds)||0)).map(item=>String(item.text||"")).join(" ");
       if(subtitlesFollowNarration)manifest.subtitles.content=buildNarrationSrt(manifest.voiceoverTracks);
-      manifest.if(manifest.programmaticAudioMode!=="silent")manifest.programmaticAudioMode="narration_with_music";await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(manifest),{expirationTtl:30*24*60*60});
+      if(manifest.programmaticAudioMode!=="silent")manifest.programmaticAudioMode="narration_with_music";await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(manifest),{expirationTtl:30*24*60*60});
       return response({jobId,sceneNumber,speakerCount:inputs.length,audioBytes:bytes.length,provider:"ffmpeg-local-mix",status:"saved",nextAction:"Call align_video_scene_lipsync once per character, then revise_video_scene to queue the updated private render."});
     }catch(e){return failure(e);}
   });
