@@ -187,7 +187,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
         await env.OAUTH_KV.put(speakerAudioKey(userId,jobId,sceneNumber,characterId),encodedAudio,{expirationTtl:30*24*60*60});
         if(cast.length===1&&startSeconds===0){await env.OAUTH_KV.put(audioKey(userId,jobId,sceneNumber),encodedAudio,{expirationTtl:30*24*60*60});track.audioArtifactRef="local-tts-speaker";track.audioMimeType=audioMimeType;track.narrationText=speechText;}else{track.audioArtifactRef="pending-dialogue-mix";delete track.audioMimeType;}
         const dialogueTracks=Array.isArray(track.dialogueAudioTracks)?track.dialogueAudioTracks as Array<Record<string,unknown>>:[];
-        const next={characterId,audioMimeType,startSeconds,text:speechText,voiceDescription,provider:upstream.headers.get("x-audio-provider")||"local-tts"};
+        const next={characterId,audioMimeType,startSeconds,text:speechText,voiceDescription,mithiVoice,provider:upstream.headers.get("x-audio-provider")||"local-tts"};
         const prior=dialogueTracks.findIndex(item=>item.characterId===characterId);if(prior>=0)dialogueTracks[prior]=next;else dialogueTracks.push(next);
         track.dialogueAudioTracks=dialogueTracks;
       }else{
