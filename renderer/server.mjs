@@ -19,6 +19,7 @@ import { saveCharacter, listCharacters, getCharacter, deleteCharacter, listChara
 import { cloudRunIdentityToken, synthesizeLocalSpeech } from "./local-tts.mjs";
 import { mixDialogueTracks } from "./audio-mix.mjs";
 import { createLipSyncCues } from "./lip-sync.mjs";
+import { renderHyperframesTimeline } from "./hyperframes.mjs";
 
 const PORT = Number(process.env.PORT || 8787);
 const SECRET = process.env.RENDERER_SHARED_SECRET;
@@ -333,6 +334,7 @@ function run(command, args) {
 }
 function validateManifest(m) {
   if (!m || typeof m.jobId !== "string" || !Array.isArray(m.voiceoverTracks) || !m.voiceoverTracks.length || !m.subtitles || typeof m.subtitles.content !== "string") throw new Error("Invalid render manifest.");
+  if (m.renderRuntime !== undefined && !["ffmpeg", "hyperframes"].includes(m.renderRuntime)) throw new Error("renderRuntime must be ffmpeg or hyperframes.");
   const tracks = [...m.voiceoverTracks].sort((a,b) => a.sceneNumber-b.sceneNumber);
   let cursor = 0;
   for (const t of tracks) {
@@ -518,12 +520,16 @@ async function render(jobId, manifest, edits = {}) {
     }
     if (motionPolicy.strict && aiMotionScenes.length !== tracks.length) throw new Error("Strict AI motion render incomplete: every scene must have a confirmed provider-generated motion clip.");
     const rawVideo = path.join(work, "joined.mp4");
-    await run("ffmpeg", buildSceneJoinArgs({
-      clipPaths: clips,
-      durations: actualDurations,
-      transitions: tracks.map(track => track.transition ?? "cut"),
-      outputPath: rawVideo,
-    }));
+    if (manifest.renderRuntime === "hyperframes") {
+      await renderHyperframesTimeline({ clipPaths: clips, durations: actualDurations, width, height, outputPath: rawVideo, workDir: work });
+    } else {
+      await run("ffmpeg", buildSceneJoinArgs({
+        clipPaths: clips,
+        durations: actualDurations,
+        transitions: tracks.map(track => track.transition ?? "cut"),
+        outputPath: rawVideo,
+      }));
+    }
     const subtitle = path.join(work, "subtitles.srt");
     await writeFile(subtitle, edits.subtitleSrt ?? buildTimedSubtitles(tracks, actualDurations), "utf8");
     // FFmpeg faststart seeks backwards while writing MP4; keep that on local disk.
@@ -536,7 +542,7 @@ async function render(jobId, manifest, edits = {}) {
     const output = path.join(finalDir, "preview.mp4");
     await writeFile(output, bytes);
     const info = await stat(output);
-    return { jobId, status: "preview_ready", previewPath: output, byteLength: info.size, durationSeconds: finalDuration, sceneCount: tracks.length, aiMotionScenes, revision: (jobs.get(jobId)?.revision || 0) + 1 };
+    return { jobId, status: "preview_ready", previewPath: output, byteLength: info.size, durationSeconds: finalDuration, sceneCount: tracks.length, aiMotionScenes, renderRuntime: manifest.renderRuntime || "ffmpeg", revision: (jobs.get(jobId)?.revision || 0) + 1 };
   } finally { await rm(work, { recursive: true, force: true }); }
 }
 const app = http.createServer(async (req,res) => {
