@@ -255,6 +255,52 @@ async def main():
 '''
 text = text[:start] + new_main + text[end+1:]
 
+# Normalize secret whitespace and log only non-secret auth metadata for diagnosis.
+old_api_key = 'API_KEY         = os.getenv("VEXYL_TTS_API_KEY", "")'
+new_api_key = 'API_KEY = os.getenv("VEXYL_TTS_API_KEY", "").strip()'
+if old_api_key not in text:
+    raise SystemExit("API key configuration changed; refusing auth patch.")
+text = text.replace(old_api_key, new_api_key, 1)
+
+old_batch_auth = '''                client_key = headers.get("x-api-key", "")
+                if not hmac.compare_digest(client_key, API_KEY):
+                    self._send_json_response(403, "Forbidden",
+                                             {"error": "Invalid or missing API key"})
+                    return
+'''
+new_batch_auth = '''                client_key = headers.get("x-api-key", "").strip()
+                if not hmac.compare_digest(client_key, API_KEY):
+                    log.warning(
+                        "[batch] API key rejected (configured=%s, supplied=%s, configured_len=%d, supplied_len=%d)",
+                        bool(API_KEY), bool(client_key), len(API_KEY), len(client_key),
+                    )
+                    self._send_json_response(403, "Forbidden",
+                                             {"error": "Invalid or missing API key"})
+                    return
+'''
+if old_batch_auth not in text:
+    raise SystemExit("Batch API key validation changed; refusing auth patch.")
+text = text.replace(old_batch_auth, new_batch_auth, 1)
+
+old_http_auth = '''        client_key = request.headers.get("X-API-Key", "")
+        if not hmac.compare_digest(client_key, API_KEY):
+            log.warning(f"Rejected connection — invalid or missing API key from {request.headers.get('Host', 'unknown')}")
+            return connection.respond(HTTPStatus.FORBIDDEN, "Invalid or missing API key")
+'''
+new_http_auth = '''        client_key = request.headers.get("X-API-Key", "").strip()
+        if not hmac.compare_digest(client_key, API_KEY):
+            log.warning(
+                "Rejected connection — invalid or missing API key "
+                "(configured=%s, supplied=%s, configured_len=%d, supplied_len=%d, host=%s)",
+                bool(API_KEY), bool(client_key), len(API_KEY), len(client_key),
+                request.headers.get("Host", "unknown"),
+            )
+            return connection.respond(HTTPStatus.FORBIDDEN, "Invalid or missing API key")
+'''
+if old_http_auth not in text:
+    raise SystemExit("HTTP API key validation changed; refusing auth patch.")
+text = text.replace(old_http_auth, new_http_auth, 1)
+
 path.write_text(text)
 print("Patched async startup, health readiness reporting, and 503 guards.")
 PY
