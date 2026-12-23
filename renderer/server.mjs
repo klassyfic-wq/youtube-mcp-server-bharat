@@ -335,6 +335,8 @@ function run(command, args) {
 function validateManifest(m) {
   if (!m || typeof m.jobId !== "string" || !Array.isArray(m.voiceoverTracks) || !m.voiceoverTracks.length || !m.subtitles || typeof m.subtitles.content !== "string") throw new Error("Invalid render manifest.");
   if (m.renderRuntime !== undefined && !["ffmpeg", "hyperframes"].includes(m.renderRuntime)) throw new Error("renderRuntime must be ffmpeg or hyperframes.");
+  if (m.outputResolution !== undefined && !["1080p", "720p"].includes(m.outputResolution)) throw new Error("outputResolution must be 1080p or 720p.");
+  if (m.frameRate !== undefined && ![24, 30].includes(m.frameRate)) throw new Error("frameRate must be 24 or 30.");
   const tracks = [...m.voiceoverTracks].sort((a,b) => a.sceneNumber-b.sceneNumber);
   let cursor = 0;
   for (const t of tracks) {
@@ -343,7 +345,7 @@ function validateManifest(m) {
     const genericCharacter = m.renderMode === "generic_character";
     const multiCharacter = m.renderMode === "multi_character";
     if ((programmatic || genericCharacter || multiCharacter) && m.language !== undefined) resolveCaptionLanguage(m.language);
-    if ((programmatic || genericCharacter || multiCharacter) && m.programmaticAudioMode !== undefined && !["narration_with_music", "music_only"].includes(m.programmaticAudioMode)) throw new Error("Programmatic audio mode must be narration_with_music or music_only.");
+    if ((programmatic || genericCharacter || multiCharacter) && m.programmaticAudioMode !== undefined && !["narration_with_music", "music_only", "silent"].includes(m.programmaticAudioMode)) throw new Error("Programmatic audio mode must be narration_with_music, music_only or silent.");
     const expectedFlowPath = "google-flow-imports/" + m.jobId + "/scene-" + t.sceneNumber + ".mp4";
     const validProgrammaticScene = programmatic && typeof t.visualTheme === "string" && typeof t.narrationText === "string" && t.narrationText.length <= 1000 && (t.audioUrl === undefined || typeof t.audioUrl === "string");
     let validGenericCharacterScene = false;
@@ -376,8 +378,10 @@ async function render(jobId, manifest, edits = {}) {
   try {
     await mkdir(finalDir, { recursive: true });
     const clips = []; const actualDurations = []; const aiMotionScenes = [];
-    const width = manifest.aspectRatio === "9:16" ? 1080 : manifest.aspectRatio === "1:1" ? 1080 : 1920;
-    const height = manifest.aspectRatio === "9:16" ? 1920 : manifest.aspectRatio === "1:1" ? 1080 : 1080;
+    const base = manifest.outputResolution === "720p" ? 720 : 1080;
+    const width = manifest.aspectRatio === "9:16" ? base : manifest.aspectRatio === "1:1" ? base : Math.round(base * 16 / 9);
+    const height = manifest.aspectRatio === "9:16" ? Math.round(base * 16 / 9) : base;
+    const fps = manifest.frameRate ?? 24;
     for (const [index, track] of tracks.entries()) {
       const image = path.join(work, `scene-${index}.img`);
       const audio = path.join(work, programmaticAudioFilename(index));
@@ -401,7 +405,11 @@ async function render(jobId, manifest, edits = {}) {
         await rm(audio, { force: true });
         await writeFile(audio, await readFile(mixed));
       } else if (programmaticMode || genericCharacterMode || multiCharacterMode) {
-        await run("ffmpeg", buildProgrammaticAudioArgs({ durationSeconds: track.durationSeconds, outputPath: audio }));
+        if (manifest.programmaticAudioMode === "silent") {
+          await run("ffmpeg", ["-y","-f","lavfi","-i","anullsrc=channel_layout=stereo:sample_rate=48000","-t",String(track.durationSeconds),"-c:a","aac","-b:a","192k",audio]);
+        } else {
+          await run("ffmpeg", buildProgrammaticAudioArgs({ durationSeconds: track.durationSeconds, outputPath: audio }));
+        }
       } else {
         await download(track.audioUrl, audio, 20*1024*1024);
       }
@@ -464,7 +472,7 @@ async function render(jobId, manifest, edits = {}) {
         }
       }
       if (multiCharacterMode) {
-        const frames = buildMultiCharacterFrames({ scene: track.sceneSpec, durationSeconds: durationForScene, width, height, fps: 24 });
+        const frames = buildMultiCharacterFrames({ scene: track.sceneSpec, durationSeconds: durationForScene, width, height, fps });
         const frameDir = path.join(work, `multi-character-${index}`);
         await mkdir(frameDir, { recursive: true });
         const frameFiles = [];
@@ -477,13 +485,14 @@ async function render(jobId, manifest, edits = {}) {
         }
         await mapWithConcurrency(frameFiles, 2, ({ svgPath, pngPath }) => run("rsvg-convert", ["--format", "png", "--output", pngPath, svgPath]));
         const framePattern = path.join(frameDir, "frame-%05d.png");
-        await run("ffmpeg", buildFrameSequenceVideoArgs({ width, height, durationSeconds: durationForScene, framePattern, audioPath: audio, outputPath: clip, fps: 24 }));
+        await run("ffmpeg", buildFrameSequenceVideoArgs({ width, height, durationSeconds: durationForScene, framePattern, audioPath: audio, outputPath: clip, fps }));
       } else if (genericCharacterMode) {
         const frames = buildGenericCharacterFrames({
+          fps,
           character: track.characterSpec,
           durationSeconds: durationForScene,
-          width: 1920,
-          height: 1080,
+          width,
+          height,
           action: track.characterAction || "idle",
           expression: track.characterExpression || "happy",
           title: track.onScreenText || track.characterSpec.name,
@@ -534,7 +543,7 @@ async function render(jobId, manifest, edits = {}) {
     await writeFile(subtitle, edits.subtitleSrt ?? buildTimedSubtitles(tracks, actualDurations), "utf8");
     // FFmpeg faststart seeks backwards while writing MP4; keep that on local disk.
     const localOutput = path.join(work, "preview.mp4");
-    await run("ffmpeg", ["-y","-i",rawVideo,"-vf",`subtitles=${subtitle.replaceAll("\\","/").replaceAll(":","\\:")}:force_style='FontName=${programmaticFontFamily(manifest.language ?? "Marathi")},Outline=1,Shadow=0'`,"-c:v","libx264","-preset","slow","-crf","18","-pix_fmt","yuv420p","-c:a","copy","-movflags","+faststart",localOutput]);
+    await run("ffmpeg", ["-y","-i",rawVideo,"-vf",`subtitles=${subtitle.replaceAll("\\","/").replaceAll(":","\\:")}:force_style='FontName=${programmaticFontFamily(manifest.language ?? "Marathi")},Outline=1,Shadow=0'`,"-r",String(fps),"-c:v","libx264","-preset","slow","-crf","18","-pix_fmt","yuv420p","-c:a","copy","-movflags","+faststart",localOutput]);
     const finalDuration = await probeDuration(localOutput);
     const bytes = await readFile(localOutput);
     if (!bytes.length) throw new Error("FFmpeg returned an empty render preview.");
