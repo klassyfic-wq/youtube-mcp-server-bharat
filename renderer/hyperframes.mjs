@@ -16,10 +16,10 @@ export function buildHyperframesHtml({ durations, width, height, assetNames }) {
   const clips = durations.map((duration, index) => {
     const start = safeNumber(cursor);
     const length = safeNumber(duration);
-    if (length <= 0 || !/^scene-\\d+\\.mp4$/.test(assetNames[index])) throw new Error("HyperFrames scene asset or duration is invalid.");
+    if (length <= 0 || !/^scene-\d+\.mp4$/.test(assetNames[index])) throw new Error("HyperFrames scene asset or duration is invalid.");
     cursor += length;
     return `<video class="clip scene" data-start="${start}" data-duration="${length}" data-track-index="0" src="assets/${assetNames[index]}"></video>`;
-  }).join("\\n");
+  }).join("\n");
   const total = safeNumber(cursor);
   return `<!doctype html>
 <html lang="en">
