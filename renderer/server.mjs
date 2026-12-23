@@ -1,7 +1,7 @@
 import http from "node:http";
 import { generateVertexImage, synthesizeCloudSpeech } from "./google-media.mjs";
 import { buildSceneJoinArgs, buildSceneVideoFilter } from "./video-effects.mjs";
-import { buildProgrammaticAudioArgs, buildProgrammaticAudioMixArgs, buildProgrammaticVideoArgs, programmaticAudioFilename, programmaticFontFamily, resolveCaptionLanguage, resolveProgrammaticTheme } from "./programmatic-animation.mjs";
+import { buildProgrammaticAudioArgs, buildProgrammaticAudioMixArgs, buildProgrammaticVideoArgs, buildSilentAudioArgs, programmaticAudioFilename, programmaticFontFamily, resolveCaptionLanguage, resolveProgrammaticTheme } from "./programmatic-animation.mjs";
 import { buildFrameSequenceVideoArgs, mapWithConcurrency } from "./frame-render-utils.mjs";
 import { buildGenericCharacterFrames, validateCharacterSpec } from "./generic-character.mjs";
 import { buildMultiCharacterFrames, validateMultiCharacterScene } from "./multi-character-scene.mjs";
@@ -408,7 +408,7 @@ async function render(jobId, manifest, edits = {}) {
         }
       } else if (programmaticMode || genericCharacterMode || multiCharacterMode) {
         if (manifest.programmaticAudioMode === "silent") {
-          await run("ffmpeg", ["-y","-f","lavfi","-i","anullsrc=channel_layout=stereo:sample_rate=48000","-t",String(track.durationSeconds),"-c:a","aac","-b:a","192k",audio]);
+          await run("ffmpeg", buildSilentAudioArgs({ durationSeconds: track.durationSeconds, outputPath: audio }));
         } else {
           await run("ffmpeg", buildProgrammaticAudioArgs({ durationSeconds: track.durationSeconds, outputPath: audio }));
         }

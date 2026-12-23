@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { buildProgrammaticAudioArgs, buildProgrammaticAudioMixArgs, buildProgrammaticSceneFilter, buildProgrammaticVideoArgs, programmaticAudioFilename, programmaticFontPath, resolveCaptionLanguage, resolveProgrammaticTheme } from "./programmatic-animation.mjs";
+import { buildProgrammaticAudioArgs, buildProgrammaticAudioMixArgs, buildSilentAudioArgs, buildProgrammaticSceneFilter, buildProgrammaticVideoArgs, programmaticAudioFilename, programmaticFontPath, resolveCaptionLanguage, resolveProgrammaticTheme } from "./programmatic-animation.mjs";
 
 test("programmatic themes are allowlisted and unknown themes use generic", () => {
   assert.equal(resolveProgrammaticTheme("baby-sunrise"), "baby-sunrise");
@@ -60,6 +60,26 @@ test("FFmpeg generates and ffprobe recognizes programmatic MP3 scene audio", { t
     assert.deepEqual(metadata.streams.map(stream => stream.codec_type), ["audio"]);
     assert.equal(metadata.streams[0].codec_name, "mp3");
     assert.ok(Number(metadata.format.duration) >= 1.4);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("silent programmatic audio writes a valid MP3 stream matching its filename", { timeout: 30000 }, () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "programmatic-silent-"));
+  try {
+    const output = path.join(root, programmaticAudioFilename(0));
+    const args = buildSilentAudioArgs({ durationSeconds: 1.5, outputPath: output });
+    assert.ok(args.includes("libmp3lame"));
+    const generated = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", ...args.slice(1)], { encoding: "utf8" });
+    if (generated.error?.code === "ENOENT") return;
+    assert.equal(generated.status, 0, generated.stderr);
+    const probe = spawnSync("ffprobe", ["-v", "error", "-show_entries", "stream=codec_name,codec_type", "-of", "json", output], { encoding: "utf8" });
+    assert.equal(probe.status, 0, probe.stderr);
+    const metadata = JSON.parse(probe.stdout);
+    assert.deepEqual(metadata.streams.map(stream => stream.codec_type), ["audio"]);
+    assert.equal(metadata.streams[0].codec_name, "mp3");
+    assert.throws(() => buildSilentAudioArgs({ durationSeconds: 0, outputPath: output }), /valid duration/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

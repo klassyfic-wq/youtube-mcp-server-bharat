@@ -60,6 +60,13 @@ export function programmaticAudioFilename(sceneIndex) {
   return `scene-${sceneIndex}.audio.mp3`;
 }
 
+export function buildSilentAudioArgs({ durationSeconds, outputPath }) {
+  if (!Number.isFinite(durationSeconds) || durationSeconds <= 0 || durationSeconds > 3600 || typeof outputPath !== "string" || !outputPath) {
+    throw new Error("Silent audio requires a valid duration and output path.");
+  }
+  return ["-y", "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000", "-t", String(durationSeconds), "-c:a", "libmp3lame", "-b:a", "192k", outputPath];
+}
+
 export function buildProgrammaticAudioArgs({ durationSeconds, outputPath }) {
   if (!Number.isFinite(durationSeconds) || durationSeconds <= 0 || durationSeconds > 3600 || typeof outputPath !== "string" || !outputPath) throw new Error("Programmatic audio requires a valid duration and output path.");
   const expression = "0.035*sin(2*PI*220*t)+0.022*sin(2*PI*277.18*t)+0.018*sin(2*PI*329.63*t)+0.008*sin(2*PI*440*t)";
