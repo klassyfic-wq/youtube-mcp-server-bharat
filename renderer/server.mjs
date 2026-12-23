@@ -590,8 +590,9 @@ const app = http.createServer(async (req,res) => {
       return res.end(audio);
     }
     if (req.method === "GET" && url.pathname === "/v1/tts/health") {
-      const configuredUrl = process.env.INDIC_TTS_API_URL;
-      const apiKey = process.env.INDIC_TTS_API_KEY;
+      const useMithi = Boolean(process.env.MITHI_TTS_API_URL);
+      const configuredUrl = useMithi ? process.env.MITHI_TTS_API_URL : process.env.INDIC_TTS_API_URL;
+      const apiKey = useMithi ? process.env.MITHI_TTS_API_KEY : process.env.INDIC_TTS_API_KEY;
       if (!configuredUrl || !apiKey) return send(res, 503, { status: "not_configured", model_ready: false });
       let serviceUrl;
       try { serviceUrl = new URL(configuredUrl); } catch { return send(res, 503, { status: "misconfigured", model_ready: false }); }
@@ -609,11 +610,11 @@ const app = http.createServer(async (req,res) => {
         return send(res, health.model_ready === true ? 200 : 503, {
           status: health.status || "unknown",
           model_ready: health.model_ready === true,
-          model: health.model || "indic-parler-tts",
+          model: health.model || (useMithi ? "mithi-v2-flash" : "indic-parler-tts"),
           device: health.device || null
         });
       } catch (error) {
-        console.error(JSON.stringify({ event: "indic_tts_health_failed", requestId, error: error instanceof Error ? error.message : "unknown error" }));
+        console.error(JSON.stringify({ event: "tts_health_failed", requestId, error: error instanceof Error ? error.message : "unknown error" }));
         return send(res, 503, { status: "unavailable", model_ready: false });
       }
     }
@@ -625,7 +626,7 @@ const app = http.createServer(async (req,res) => {
     }
     if (req.method === "POST" && url.pathname === "/v1/audio/local-speech") {
       const payload = await body(req, 64 * 1024);
-      const audio = await synthesizeLocalSpeech({ text: payload.text, voiceModel: process.env.PIPER_VOICE_MODEL, language: payload.language, style: payload.style, description: payload.voiceDescription });
+      const audio = await synthesizeLocalSpeech({ text: payload.text, voiceModel: process.env.MITHI_TTS_API_URL ? payload.mithiVoice : process.env.PIPER_VOICE_MODEL, language: payload.language, style: payload.style, description: payload.voiceDescription });
       res.writeHead(200, { "content-type": audio.mimeType, "content-length": audio.bytes.length, "cache-control": "private, no-store", "x-content-type-options": "nosniff", "x-audio-provider": audio.provider, "x-audio-mime-type": audio.mimeType });
       return res.end(audio.bytes);
     }
