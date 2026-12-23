@@ -67,6 +67,16 @@ The private character library is stored below `/data/characters/<owner-hash>/`. 
 
 Authenticated MCP operations are exposed as `save_animation_character`, `list_animation_characters`, `get_animation_character`, `list_animation_character_versions`, `get_animation_character_version`, and `delete_animation_character`. The renderer API also exposes owner-scoped GET routes for character version lists and individual versions. Storage durability and access permissions still depend on the deployed shared `/data` volume.
 
+## Optional HyperFrames composition runtime
+
+Set `renderRuntime: "hyperframes"` on a render manifest to compose the rendered scene clips on a deterministic HTML timeline using the pinned HyperFrames CLI. The default remains the existing FFmpeg join path. Both paths use FFmpeg for final subtitle burn-in, encoding and probing. HyperFrames is installed in the renderer image with its headless browser; no hosted render API or paid account is used.
+
+## Optional Mithi v2 Flash TTS
+
+The separate private service in `infra/mithi-tts` provides Mithi v2 Flash for Marathi, Hindi and English. Configure `MITHI_TTS_API_URL`, `MITHI_TTS_API_KEY` and optionally `MITHI_TTS_VOICE` on both the renderer dispatcher and Cloud Run Job to select it. When Mithi is configured, it is preferred over the existing Parler endpoint; a failed Mithi request fails closed and does not fall back to another or paid provider. Deploy and benchmark it separately before configuring production traffic.
+
+See `docs/video-production-pipeline.md` for the OpenMontage-inspired stage workflow and rollout gates.
+
 ## Self-hosted local speech and lip sync
 
 The renderer image includes local Piper support, FFmpeg mixing, and Rhubarb Lip Sync. The private Indic Parler service supports Marathi (`mr-IN`), Hindi (`hi-IN`) and Indian English (`en-IN`) through the Cloud Run deployment script in `infra/indic-tts`. MCP voice tools include speaker-track synthesis, dialogue mixing, per-character lip-sync alignment and speaker-track removal for ongoing revisions. The Studio portal can optionally run a self-hosted voice pass after the initial silent preview; it creates per-character tracks and Rhubarb mouth cues when the planned speaker dialogue exactly covers the scene narration, otherwise it synthesizes a narration voice-over. The TTS service is IAM-protected and also checks its API key; the renderer obtains a short-lived Cloud Run identity token for each request. Multi-speaker scenes store individual voice tracks, mix them locally, and attach per-speaker mouth cues before the private re-render. A single-character dialogue track is attached directly to the scene audio artifact. English alignment uses Rhubarb's PocketSphinx recognizer; Marathi and Hindi use its phonetic mode and should be reviewed for timing and mouth-shape accuracy.
