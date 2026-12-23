@@ -20,6 +20,7 @@ import { cloudRunIdentityToken, synthesizeLocalSpeech } from "./local-tts.mjs";
 import { mixDialogueTracks } from "./audio-mix.mjs";
 import { createLipSyncCues } from "./lip-sync.mjs";
 import { renderHyperframesTimeline } from "./hyperframes.mjs";
+import { resolveRenderConfig } from "./render-config.mjs";
 
 const PORT = Number(process.env.PORT || 8787);
 const SECRET = process.env.RENDERER_SHARED_SECRET;
@@ -337,6 +338,7 @@ function validateManifest(m) {
   if (m.renderRuntime !== undefined && !["ffmpeg", "hyperframes"].includes(m.renderRuntime)) throw new Error("renderRuntime must be ffmpeg or hyperframes.");
   if (m.outputResolution !== undefined && !["1080p", "720p"].includes(m.outputResolution)) throw new Error("outputResolution must be 1080p or 720p.");
   if (m.frameRate !== undefined && ![24, 30].includes(m.frameRate)) throw new Error("frameRate must be 24 or 30.");
+  if (m.transitionStyle !== undefined && !["cut", "fade", "dissolve", "slide"].includes(m.transitionStyle)) throw new Error("transitionStyle is unsupported.");
   const tracks = [...m.voiceoverTracks].sort((a,b) => a.sceneNumber-b.sceneNumber);
   let cursor = 0;
   for (const t of tracks) {
@@ -378,10 +380,8 @@ async function render(jobId, manifest, edits = {}) {
   try {
     await mkdir(finalDir, { recursive: true });
     const clips = []; const actualDurations = []; const aiMotionScenes = [];
-    const base = manifest.outputResolution === "720p" ? 720 : 1080;
-    const width = manifest.aspectRatio === "9:16" ? base : manifest.aspectRatio === "1:1" ? base : Math.round(base * 16 / 9);
-    const height = manifest.aspectRatio === "9:16" ? Math.round(base * 16 / 9) : base;
-    const fps = manifest.frameRate ?? 24;
+    const renderConfig = resolveRenderConfig(manifest);
+    const { width, height, fps } = renderConfig;
     for (const [index, track] of tracks.entries()) {
       const image = path.join(work, `scene-${index}.img`);
       const audio = path.join(work, programmaticAudioFilename(index));
@@ -529,7 +529,7 @@ async function render(jobId, manifest, edits = {}) {
     }
     if (motionPolicy.strict && aiMotionScenes.length !== tracks.length) throw new Error("Strict AI motion render incomplete: every scene must have a confirmed provider-generated motion clip.");
     const rawVideo = path.join(work, "joined.mp4");
-    if (manifest.renderRuntime === "hyperframes") {
+    if (renderConfig.renderRuntime === "hyperframes") {
       await renderHyperframesTimeline({ clipPaths: clips, durations: actualDurations, width, height, outputPath: rawVideo, workDir: work });
     } else {
       await run("ffmpeg", buildSceneJoinArgs({
@@ -551,7 +551,7 @@ async function render(jobId, manifest, edits = {}) {
     const output = path.join(finalDir, "preview.mp4");
     await writeFile(output, bytes);
     const info = await stat(output);
-    return { jobId, status: "preview_ready", previewPath: output, byteLength: info.size, durationSeconds: finalDuration, sceneCount: tracks.length, aiMotionScenes, renderRuntime: manifest.renderRuntime || "ffmpeg", revision: (jobs.get(jobId)?.revision || 0) + 1 };
+    return { jobId, status: "preview_ready", previewPath: output, byteLength: info.size, durationSeconds: finalDuration, sceneCount: tracks.length, aiMotionScenes, renderRuntime: renderConfig.renderRuntime || "ffmpeg", revision: (jobs.get(jobId)?.revision || 0) + 1 };
   } finally { await rm(work, { recursive: true, force: true }); }
 }
 const app = http.createServer(async (req,res) => {
