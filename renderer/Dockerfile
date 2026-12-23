@@ -1,5 +1,5 @@
 FROM node:22-bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg ca-certificates curl unzip fontconfig fonts-noto-core librsvg2-bin python3 python3-venv libglib2.0-0 libgomp1 libx11-6 libxext6 libxrender1 libsm6 libfontconfig1 libfreetype6 libasound2 && fc-cache -f && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg ca-certificates curl unzip fontconfig fonts-noto-core librsvg2-bin python3 python3-venv libglib2.0-0 libgomp1 libx11-6 libxext6 libxrender1 libsm6 libfontconfig1 libfreetype6 libasound2 libnss3 libatk1.0-0 libatk-bridge2.0-0 libxdamage1 libxcomposite1 libxrandr2 libgbm1 libgtk-3-0 libdrm2 libxkbcommon0 libpango-1.0-0 libcairo2 libatspi2.0-0 && fc-cache -f && rm -rf /var/lib/apt/lists/*
 RUN curl -fsSL -o /tmp/rhubarb.zip https://github.com/DanielSWolf/rhubarb-lip-sync/releases/download/v1.14.0/Rhubarb-Lip-Sync-1.14.0-Linux.zip \
  && echo "a9a9074862cff47b2d59b8bf399a678a3b0b74f9452ad6ad94cb292913dd8667  /tmp/rhubarb.zip" | sha256sum -c - \
  && mkdir -p /opt/rhubarb \
@@ -13,6 +13,7 @@ RUN curl -fsSL -o /tmp/rhubarb.zip https://github.com/DanielSWolf/rhubarb-lip-sy
  && printf '#!/bin/sh\nRHUBARB_PATH="$(find /opt/rhubarb -type f -name rhubarb -print -quit)"\ncd "$(dirname "$RHUBARB_PATH")"\nexec "$RHUBARB_PATH" "$@"\n' > /usr/local/bin/rhubarb \
  && chmod +x /usr/local/bin/rhubarb \
  && rm -f /tmp/rhubarb.zip
+RUN npm install --global hyperframes@0.10.63 && hyperframes browser ensure
 RUN python3 -m venv /opt/piper && /opt/piper/bin/pip install --no-cache-dir --upgrade pip && /opt/piper/bin/pip install --no-cache-dir piper-tts==1.9.2 && ln -s /opt/piper/bin/piper /usr/local/bin/piper && /usr/local/bin/piper --help >/dev/null
 WORKDIR /app
 COPY server.mjs ./server.mjs
@@ -32,6 +33,7 @@ COPY shorts-preview.mjs ./shorts-preview.mjs
 COPY render-job-manifest.mjs ./render-job-manifest.mjs
 COPY cloud-run-reconcile.mjs ./cloud-run-reconcile.mjs
 COPY google-flow-assets.mjs ./google-flow-assets.mjs
+COPY hyperframes.mjs ./hyperframes.mjs
 ENV PORT=8787 RENDERER_DATA_DIR=/data PIPER_BIN=/usr/local/bin/piper RHUBARB_BIN=/usr/local/bin/rhubarb
 VOLUME ["/data"]
 EXPOSE 8787
