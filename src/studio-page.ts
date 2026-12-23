@@ -46,7 +46,8 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 </div>
 <div class="two">
 <div class="field"><label for="resolution">Output resolution</label><select id="resolution"><option value="1080p" selected>Full HD · 1080p</option><option value="720p">HD · 720p</option></select></div>
-<div class="field"><label for="fps">Frame rate</label><select id="fps"><option value="30" selected>30 FPS</option><option value="24">24 FPS · cinematic</option><option value="60">60 FPS · heavier render</option></select></div>
+<div class="field"><label for="fps">Frame rate</label><select id="fps"><option value="30" selected>30 FPS</option><option value="24">24 FPS · cinematic</option></select></div>
+<div class="field"><label for="renderRuntime">Render engine</label><select id="renderRuntime"><option value="hyperframes" selected>HyperFrames timeline + FFmpeg</option><option value="ffmpeg">FFmpeg timeline</option></select></div>
 <div class="field"><label for="camera">Camera movement</label><select id="camera"><option value="automatic" selected>Automatic</option><option value="static">Static</option><option value="slow-pan">Slow pan</option><option value="push-in">Push-in / close-up</option><option value="tracking">Tracking</option></select></div>
 <div class="field"><label for="transitions">Scene transitions</label><select id="transitions"><option value="automatic" selected>Automatic</option><option value="cut">Hard cut</option><option value="fade">Fade</option><option value="dissolve">Dissolve</option></select></div>
 <div class="field"><label for="motion">Motion intensity</label><select id="motion"><option value="natural" selected>Natural</option><option value="subtle">Subtle</option><option value="dynamic">Dynamic</option></select></div>
@@ -222,9 +223,17 @@ createJobButton.addEventListener('click',async()=>{
   const created=await callStudioTool('create_topic_video_private_preview',{
    topic,script,title,referenceImageDataUrl,research:true,language,durationMinutes,audience:'General audience',
    aspectRatio:document.getElementById('ratio').value,
+   outputResolution:document.getElementById('resolution').value,
+   frameRate:document.getElementById('fps').value,
+   renderRuntime:document.getElementById('renderRuntime').value,
+   transitionStyle:document.getElementById('transitions').value,
+   cameraMovement:document.getElementById('camera').value,
+   motionIntensity:document.getElementById('motion').value,
+   subtitlesEnabled:document.getElementById('subtitles').value==='on',
+   backgroundMusic:document.getElementById('music').value==='none'?'none':'instrumental',
    tone:document.getElementById('style').value+' animation. Keep the same character design across all scenes.',
    creativeInstructions:[document.getElementById('creative-instructions').value.trim(),
-    'Studio production preferences (honour only where supported; never claim unsupported capabilities): '+JSON.stringify({resolution:document.getElementById('resolution').value,fps:Number(document.getElementById('fps').value),camera:document.getElementById('camera').value,transitions:document.getElementById('transitions').value,motion:document.getElementById('motion').value,subtitles:document.getElementById('subtitles').value,music:document.getElementById('music').value,visualStyle:document.getElementById('style').value})].filter(Boolean).join('\n'),
+    'Studio production preferences (honour only where supported; never claim unsupported capabilities): '+JSON.stringify({resolution:document.getElementById('resolution').value,fps:Number(document.getElementById('fps').value),renderRuntime:document.getElementById('renderRuntime').value,camera:document.getElementById('camera').value,transitions:document.getElementById('transitions').value,motion:document.getElementById('motion').value,subtitles:document.getElementById('subtitles').value,music:document.getElementById('music').value,visualStyle:document.getElementById('style').value})].filter(Boolean).join('\n'),
    characterName:document.getElementById('character').value.trim()||'Create a character that fits the supplied script and reference.',
   });
   if(!created.jobId)throw new Error('Animation workflow returned no job ID.');
