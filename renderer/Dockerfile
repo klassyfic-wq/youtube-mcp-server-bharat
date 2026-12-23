@@ -34,6 +34,7 @@ COPY render-job-manifest.mjs ./render-job-manifest.mjs
 COPY cloud-run-reconcile.mjs ./cloud-run-reconcile.mjs
 COPY google-flow-assets.mjs ./google-flow-assets.mjs
 COPY hyperframes.mjs ./hyperframes.mjs
+COPY render-config.mjs ./render-config.mjs
 ENV PORT=8787 RENDERER_DATA_DIR=/data PIPER_BIN=/usr/local/bin/piper RHUBARB_BIN=/usr/local/bin/rhubarb
 VOLUME ["/data"]
 EXPOSE 8787
