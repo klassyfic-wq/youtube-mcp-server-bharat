@@ -32,6 +32,6 @@ test("initial render persists provider-free render configuration without expirin
 test("failed generic-character retries retain the requested mode and provider-free policy", async () => {
   const source = await readFile("src/youtube-video-renderer-tools.ts", "utf8");
   assert.match(source, /if\(patch\.characterSpec\)\{manifest\.renderMode="generic_character";manifest\.enableAiMotion=false;manifest\.requireAiMotionForAllScenes=false;\}/);
-  assert.match(source, /programmaticAudioMode:z\.enum\(\["narration_with_music","music_only"\]\)\.optional\(\)/);
+  assert.match(source, /programmaticAudioMode:z\.enum\(\["narration_with_music","music_only","silent"\]\)\.optional\(\)/);
   assert.match(source, /if\(programmaticAudioMode\)manifest\.programmaticAudioMode=programmaticAudioMode/);
 });

@@ -156,9 +156,9 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
     try{const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");const endpoint=rendererBase(env);const upstream=await fetch(new URL("/v1/characters/"+encodeURIComponent(characterId)+"?owner="+encodeURIComponent(userId),endpoint),{method:"DELETE",headers:{Authorization:`Bearer ${rendererApiKey(env)}`},signal:AbortSignal.timeout(30000)});if(!upstream.ok)throw await rendererFailure(upstream,"Character library returned");return response(await upstream.json());}catch(e){return failure(e);}
   });
   server.registerTool("synthesize_video_scene_voice",{
-    description:"Generate local speech using the self-hosted Indic Parler service or a compatible Piper voice model (no paid TTS fallback). Can create scene narration or a timed character-specific dialogue track with a custom voice description.",
-    inputSchema:{jobId:z.string().uuid(),sceneNumber:z.number().int().positive(),language:z.enum(["Marathi","Hindi","English"]).optional(),style:z.enum(["default","warm","formal"]).default("default"),characterId:z.string().regex(/^[a-z0-9_-]{1,64}$/i).optional(),startSeconds:z.number().min(0).max(30).default(0),voiceDescription:z.string().trim().max(300).optional(),text:z.string().trim().min(1).max(5000).optional()},
-  },async({jobId,sceneNumber,language,style,characterId,startSeconds,voiceDescription,text})=>{
+    description:"Generate local speech using Mithi v2 Flash when configured, otherwise the existing self-hosted Indic Parler service or compatible Piper voice model. No paid TTS fallback. Can create scene narration or a timed character-specific dialogue track.",
+    inputSchema:{jobId:z.string().uuid(),sceneNumber:z.number().int().positive(),language:z.enum(["Marathi","Hindi","English"]).optional(),style:z.enum(["default","warm","formal"]).default("default"),characterId:z.string().regex(/^[a-z0-9_-]{1,64}$/i).optional(),startSeconds:z.number().min(0).max(30).default(0),voiceDescription:z.string().trim().max(300).optional(),mithiVoice:z.enum(["satvik","anirban","nakul","vasant","siddhant","charvi","ahana","vaidehi","malini","jahnavi"]).optional().describe("Optional Mithi v2 Flash voice; only used when the Mithi self-hosted provider is configured."),text:z.string().trim().min(1).max(5000).optional()},
+  },async({jobId,sceneNumber,language,style,characterId,startSeconds,voiceDescription,mithiVoice,text})=>{
     try{
       const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");
       const rawJob=await env.OAUTH_KV.get(jobKey(userId,jobId));if(!rawJob)throw new Error("Video job not found or expired.");
@@ -176,7 +176,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
         speechText=typeof track.narrationText==="string"?track.narrationText:undefined;
       }
       if(typeof speechText!=="string"||!speechText.trim())throw new Error("No dialogue text is available for this scene or character.");
-      const endpoint=rendererBase(env);const upstream=await fetch(new URL("/v1/audio/local-speech",endpoint),{method:"POST",headers:{Authorization:`Bearer ${rendererApiKey(env)}`,"Content-Type":"application/json"},body:JSON.stringify({text:speechText,language:language??manifest.language,style,voiceDescription}),signal:AbortSignal.timeout(300000)});
+      const endpoint=rendererBase(env);const upstream=await fetch(new URL("/v1/audio/local-speech",endpoint),{method:"POST",headers:{Authorization:`Bearer ${rendererApiKey(env)}`,"Content-Type":"application/json"},body:JSON.stringify({text:speechText,language:language??manifest.language,style,voiceDescription,mithiVoice}),signal:AbortSignal.timeout(300000)});
       if(!upstream.ok)throw await rendererFailure(upstream,"Local TTS provider returned");
       const bytes=new Uint8Array(await upstream.arrayBuffer());if(!bytes.length||bytes.length>(characterId?4:15)*1024*1024)throw new Error("Local TTS audio is empty or exceeds the private artifact limit.");
       let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));
@@ -187,7 +187,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
         await env.OAUTH_KV.put(speakerAudioKey(userId,jobId,sceneNumber,characterId),encodedAudio,{expirationTtl:30*24*60*60});
         if(cast.length===1&&startSeconds===0){await env.OAUTH_KV.put(audioKey(userId,jobId,sceneNumber),encodedAudio,{expirationTtl:30*24*60*60});track.audioArtifactRef="local-tts-speaker";track.audioMimeType=audioMimeType;track.narrationText=speechText;}else{track.audioArtifactRef="pending-dialogue-mix";delete track.audioMimeType;}
         const dialogueTracks=Array.isArray(track.dialogueAudioTracks)?track.dialogueAudioTracks as Array<Record<string,unknown>>:[];
-        const next={characterId,audioMimeType,startSeconds,text:speechText,voiceDescription,provider:upstream.headers.get("x-audio-provider")||"local-tts"};
+        const next={characterId,audioMimeType,startSeconds,text:speechText,voiceDescription,mithiVoice,provider:upstream.headers.get("x-audio-provider")||"local-tts"};
         const prior=dialogueTracks.findIndex(item=>item.characterId===characterId);if(prior>=0)dialogueTracks[prior]=next;else dialogueTracks.push(next);
         track.dialogueAudioTracks=dialogueTracks;
       }else{
@@ -197,7 +197,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
         const cast=track.sceneSpec&&Array.isArray((track.sceneSpec as Record<string,unknown>).characters)?(track.sceneSpec as {characters:Array<Record<string,unknown>>}).characters:[];for(const actor of cast){actor.mouthCues=[];if(actor.action==="talk")actor.action="idle";}
       }
       if(subtitlesFollowNarration)manifest.subtitles.content=buildNarrationSrt(manifest.voiceoverTracks);
-      manifest.programmaticAudioMode="narration_with_music";
+      if(manifest.programmaticAudioMode!=="silent")manifest.programmaticAudioMode="narration_with_music";
       await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(manifest),{expirationTtl:30*24*60*60});
       const sceneCast=track.sceneSpec&&Array.isArray((track.sceneSpec as Record<string,unknown>).characters)?(track.sceneSpec as {characters:Array<Record<string,unknown>>}).characters:[];
       const singleCharacterId=sceneCast.length===1?String(sceneCast[0].id??""):"";
@@ -262,7 +262,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       await env.OAUTH_KV.put(audioKey(userId,jobId,sceneNumber),btoa(binary),{expirationTtl:30*24*60*60});
       track.audioArtifactRef="local-tts-mix";track.audioMimeType=upstream.headers.get("x-audio-mime-type")||"audio/mpeg";track.narrationText=[...dialogueTracks].sort((a,b)=>(Number(a.startSeconds)||0)-(Number(b.startSeconds)||0)).map(item=>String(item.text||"")).join(" ");
       if(subtitlesFollowNarration)manifest.subtitles.content=buildNarrationSrt(manifest.voiceoverTracks);
-      manifest.programmaticAudioMode="narration_with_music";await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(manifest),{expirationTtl:30*24*60*60});
+      if(manifest.programmaticAudioMode!=="silent")manifest.programmaticAudioMode="narration_with_music";await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(manifest),{expirationTtl:30*24*60*60});
       return response({jobId,sceneNumber,speakerCount:inputs.length,audioBytes:bytes.length,provider:"ffmpeg-local-mix",status:"saved",nextAction:"Call align_video_scene_lipsync once per character, then revise_video_scene to queue the updated private render."});
     }catch(e){return failure(e);}
   });
@@ -330,9 +330,9 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
     }catch(error){return failure(error);}
   });
   server.registerTool("render_video_preview",{
-    description:"Render a private FFmpeg video preview from stored scene assets or a reusable generic character specification. Generic character mode uses procedural vector animation and local music when no scene audio exists; it never calls paid image, motion, or TTS providers. Creates a preview only; it does not upload or publish to YouTube.",
-    inputSchema:{jobId:z.string().uuid(),sceneNumber:z.number().int().positive().optional(),renderMode:z.enum(["generic_character","multi_character"]).optional().describe("Use the provider-free procedural character renderer; multi_character accepts a sceneSpec with 2 to 4 cast members."),characterSpec:z.record(z.string(),z.unknown()).optional(),sceneSpec:z.record(z.string(),z.unknown()).optional(),characterAction:z.enum(["idle","wave","talk","walk","run","jump","dance","point","turn","sit"]).optional(),characterExpression:z.enum(["happy","sad","surprised","angry","thinking","neutral"]).optional(),backgroundSpec:z.object({environment:z.enum(["meadow","forest","city","space","beach","room","mountain"]).optional(),skyColor:z.string().optional(),groundColor:z.string().optional(),accentColor:z.string().optional()}).optional(),programmaticAudioMode:z.enum(["narration_with_music","music_only"]).optional().describe("Provider-free modes only. narration_with_music mixes an existing scene voiceover with quiet locally generated music; music_only uses local instrumental audio only.")},
-  },async({jobId,sceneNumber,renderMode,characterSpec,sceneSpec,characterAction,characterExpression,backgroundSpec,programmaticAudioMode})=>{
+    description:"Render a private video preview using the selected HyperFrames or FFmpeg composition runtime from stored scene assets or a reusable generic character specification. Generic character mode uses procedural vector animation and local music when no scene audio exists; it never calls paid image, motion, or TTS providers. Creates a preview only; it does not upload or publish to YouTube.",
+    inputSchema:{jobId:z.string().uuid(),sceneNumber:z.number().int().positive().optional(),renderRuntime:z.enum(["ffmpeg","hyperframes"]).optional().describe("Choose the scene composition engine; HyperFrames uses the HTML timeline runtime, FFmpeg keeps the existing join path."),renderMode:z.enum(["generic_character","multi_character"]).optional().describe("Use the provider-free procedural character renderer; multi_character accepts a sceneSpec with 2 to 4 cast members."),characterSpec:z.record(z.string(),z.unknown()).optional(),sceneSpec:z.record(z.string(),z.unknown()).optional(),characterAction:z.enum(["idle","wave","talk","walk","run","jump","dance","point","turn","sit"]).optional(),characterExpression:z.enum(["happy","sad","surprised","angry","thinking","neutral"]).optional(),backgroundSpec:z.object({environment:z.enum(["meadow","forest","city","space","beach","room","mountain"]).optional(),skyColor:z.string().optional(),groundColor:z.string().optional(),accentColor:z.string().optional()}).optional(),programmaticAudioMode:z.enum(["narration_with_music","music_only","silent"]).optional().describe("Provider-free modes only. narration_with_music mixes an existing scene voiceover with quiet locally generated music; music_only uses local instrumental audio only.")},
+  },async({jobId,sceneNumber,renderRuntime,renderMode,characterSpec,sceneSpec,characterAction,characterExpression,backgroundSpec,programmaticAudioMode})=>{
     try{
       const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");
       const rawJob=await env.OAUTH_KV.get(jobKey(userId,jobId));if(!rawJob)throw new Error("Video job not found or expired.");
@@ -340,6 +340,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       if(job.stage!=="assets"&&job.stage!=="render")throw new Error("Rendering requires a job at assets or render stage.");
       const raw=await env.OAUTH_KV.get(manifestKey(userId,jobId));if(!raw)throw new Error("Media manifest not found.");
       const manifest=JSON.parse(raw) as Manifest;if(manifest.jobId!==jobId||!Array.isArray(manifest.voiceoverTracks)||!manifest.voiceoverTracks.length)throw new Error("Media manifest is invalid.");
+      const selectedRenderRuntime=renderRuntime??manifest.renderRuntime;
       const base=mediaBase(env);const now=Date.now();const tracks:Track[]=[];
       const selectedTracks = sceneNumber === undefined ? manifest.voiceoverTracks : manifest.voiceoverTracks.filter((track) => track.sceneNumber === sceneNumber);
       if (!selectedTracks.length) throw new Error(sceneNumber === undefined ? "Media manifest contains no scenes." : `Scene ${sceneNumber} does not exist in the media manifest.`);
@@ -385,6 +386,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const selectedTrack = selectedTracks[0];
       const renderManifest:Manifest={
         ...manifest,
+        ...(selectedRenderRuntime?{renderRuntime:selectedRenderRuntime}:{}),
         voiceoverTracks:tracks,
         ...(genericCharacterMode ? { renderMode: "generic_character", enableAiMotion: false, requireAiMotionForAllScenes: false, ...(programmaticAudioMode ? { programmaticAudioMode } : {}) } : multiCharacterMode ? { renderMode: "multi_character", enableAiMotion: false, requireAiMotionForAllScenes: false, ...(programmaticAudioMode ? { programmaticAudioMode } : {}) } : programmaticMode ? { renderMode: "programmatic", enableAiMotion: false, requireAiMotionForAllScenes: false, ...(programmaticAudioMode ? { programmaticAudioMode } : {}) } : {
           enableAiMotion: !tracks.some(track => typeof track.googleFlowAssetPath === "string"),
@@ -405,6 +407,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       });
       const persistedManifest={
         ...manifest,
+        ...(renderManifest.renderRuntime?{renderRuntime:renderManifest.renderRuntime}:{}),
         ...(renderManifest.renderMode?{renderMode:renderManifest.renderMode}:{}),
         ...(renderManifest.enableAiMotion===false?{enableAiMotion:false}:{}),
         ...(renderManifest.requireAiMotionForAllScenes===false?{requireAiMotionForAllScenes:false}:{}),
@@ -419,7 +422,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
   });
 
   server.registerTool("get_video_render_status",{
-    description:"Poll the external FFmpeg renderer for a job's queued/rendering/preview_ready/failed status. Moves the job to review only after the renderer confirms a ready preview.",
+    description:"Poll the external video renderer for a job's queued/rendering/preview_ready/failed status. Moves the job to review only after the renderer confirms a ready preview.",
     inputSchema:{jobId:z.string().uuid()},
   },async({jobId})=>{
     try{
@@ -474,7 +477,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
         sceneSpec:z.record(z.string(),z.unknown()).optional(),
         backgroundSpec:z.record(z.string(),z.unknown()).optional(),
         subtitleSrt:z.string().min(1).max(200000).optional(),
-        programmaticAudioMode:z.enum(["narration_with_music","music_only"]).optional(),
+        programmaticAudioMode:z.enum(["narration_with_music","music_only","silent"]).optional(),
       }).default({}),
     },
   },async({jobId,sceneNumber,patch})=>{

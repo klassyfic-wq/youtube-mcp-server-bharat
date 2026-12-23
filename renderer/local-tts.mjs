@@ -12,6 +12,27 @@ export async function cloudRunIdentityToken(audience){
  if(token.split(".").length!==3)throw new Error("Cloud Run metadata returned an invalid identity token.");
  return token;
 }
+async function synthesizeMithi({text,language,voiceModel}){
+ const base=process.env.MITHI_TTS_API_URL;
+ const apiKey=process.env.MITHI_TTS_API_KEY;
+ if(!base)throw new Error("MITHI_TTS_API_URL is not configured.");
+ if(!apiKey)throw new Error("MITHI_TTS_API_KEY is not configured; refusing unauthenticated Mithi requests.");
+ let serviceUrl;
+ try{serviceUrl=new URL(base);}catch{throw new Error("MITHI_TTS_API_URL must be a valid HTTPS URL.");}
+ if(serviceUrl.protocol!=="https:"||serviceUrl.username||serviceUrl.password||serviceUrl.search||serviceUrl.hash)throw new Error("MITHI_TTS_API_URL must be a clean HTTPS URL without credentials, query or fragment.");
+ const langMap={Marathi:"mr",Hindi:"hi",English:"en"};
+ const lang=langMap[language];if(!lang)throw new Error("Unsupported Mithi TTS language: "+language);
+ const voices=new Set(["satvik","anirban","nakul","vasant","siddhant","charvi","ahana","vaidehi","malini","jahnavi"]);
+ const voice=voices.has(voiceModel)?voiceModel:(process.env.MITHI_TTS_VOICE||"charvi");
+ if(!voices.has(voice))throw new Error("MITHI_TTS_VOICE must be one of the supported Mithi voices.");
+ const identityToken=await cloudRunIdentityToken(serviceUrl.origin);
+ const response=await fetch(new URL("/synthesize",serviceUrl),{method:"POST",headers:{"Content-Type":"application/json","Accept":"audio/wav","X-API-Key":apiKey,"Authorization":"Bearer "+identityToken},body:JSON.stringify({text,lang,voice}),signal:AbortSignal.timeout(240000)});
+ if(!response.ok)throw new Error("Mithi v2 Flash synthesis failed: HTTP "+response.status);
+ const bytes=Buffer.from(await response.arrayBuffer());
+ if(!bytes.length||bytes.length>15*1024*1024)throw new Error("Mithi returned empty or oversized audio.");
+ if(bytes.length<12||bytes.toString("ascii",0,4)!=="RIFF"||bytes.toString("ascii",8,12)!=="WAVE")throw new Error("Mithi returned audio that is not a valid WAV file.");
+ return {bytes,mimeType:"audio/wav",provider:"mithi-v2-flash",voiceModel:voice};
+}
 async function synthesizeIndicParler({text,language,style="default",description}){
  const base=process.env.INDIC_TTS_API_URL;
  const apiKey=process.env.INDIC_TTS_API_KEY;
@@ -59,6 +80,7 @@ function execute(command,args,{input,timeoutMs=90000}={}){
 }
 export async function synthesizeLocalSpeech({text,voiceModel,language,style="default",description,outputDir=tmpdir(),piperBin=process.env.PIPER_BIN||"piper",ffmpegBin=process.env.FFMPEG_BIN||"ffmpeg"}={}){
  if(typeof text!=="string"||!text.trim()||text.length>5000)throw new Error("TTS text must contain 1 to 5000 characters.");
+ if(process.env.MITHI_TTS_API_URL){return synthesizeMithi({text,language,voiceModel});}
  if(process.env.INDIC_TTS_API_URL){return synthesizeIndicParler({text,language,style,description});}
  const model=voiceModel||process.env.PIPER_VOICE_MODEL;
  if(typeof model!=="string"||!path.isAbsolute(model))throw new Error("Local Piper voice model is not configured. Set PIPER_VOICE_MODEL to an absolute path; paid TTS fallback is disabled.");
