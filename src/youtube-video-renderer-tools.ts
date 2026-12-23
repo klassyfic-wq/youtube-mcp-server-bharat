@@ -330,7 +330,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
     }catch(error){return failure(error);}
   });
   server.registerTool("render_video_preview",{
-    description:"Render a private FFmpeg video preview from stored scene assets or a reusable generic character specification. Generic character mode uses procedural vector animation and local music when no scene audio exists; it never calls paid image, motion, or TTS providers. Creates a preview only; it does not upload or publish to YouTube.",
+    description:"Render a private video preview using the selected HyperFrames or FFmpeg composition runtime from stored scene assets or a reusable generic character specification. Generic character mode uses procedural vector animation and local music when no scene audio exists; it never calls paid image, motion, or TTS providers. Creates a preview only; it does not upload or publish to YouTube.",
     inputSchema:{jobId:z.string().uuid(),sceneNumber:z.number().int().positive().optional(),renderRuntime:z.enum(["ffmpeg","hyperframes"]).optional().describe("Choose the scene composition engine; HyperFrames uses the HTML timeline runtime, FFmpeg keeps the existing join path."),renderMode:z.enum(["generic_character","multi_character"]).optional().describe("Use the provider-free procedural character renderer; multi_character accepts a sceneSpec with 2 to 4 cast members."),characterSpec:z.record(z.string(),z.unknown()).optional(),sceneSpec:z.record(z.string(),z.unknown()).optional(),characterAction:z.enum(["idle","wave","talk","walk","run","jump","dance","point","turn","sit"]).optional(),characterExpression:z.enum(["happy","sad","surprised","angry","thinking","neutral"]).optional(),backgroundSpec:z.object({environment:z.enum(["meadow","forest","city","space","beach","room","mountain"]).optional(),skyColor:z.string().optional(),groundColor:z.string().optional(),accentColor:z.string().optional()}).optional(),programmaticAudioMode:z.enum(["narration_with_music","music_only"]).optional().describe("Provider-free modes only. narration_with_music mixes an existing scene voiceover with quiet locally generated music; music_only uses local instrumental audio only.")},
   },async({jobId,sceneNumber,renderRuntime,renderMode,characterSpec,sceneSpec,characterAction,characterExpression,backgroundSpec,programmaticAudioMode})=>{
     try{
@@ -422,7 +422,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
   });
 
   server.registerTool("get_video_render_status",{
-    description:"Poll the external FFmpeg renderer for a job's queued/rendering/preview_ready/failed status. Moves the job to review only after the renderer confirms a ready preview.",
+    description:"Poll the external video renderer for a job's queued/rendering/preview_ready/failed status. Moves the job to review only after the renderer confirms a ready preview.",
     inputSchema:{jobId:z.string().uuid()},
   },async({jobId})=>{
     try{
