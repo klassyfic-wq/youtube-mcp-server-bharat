@@ -398,12 +398,14 @@ async function render(jobId, manifest, edits = {}) {
       }
       if ((programmaticMode || genericCharacterMode || multiCharacterMode) && typeof track.audioUrl === "string" && manifest.programmaticAudioMode !== "music_only") {
         await download(track.audioUrl, audio, 20*1024*1024);
-        const music = path.join(work, `scene-${index}.music.mp3`);
-        const mixed = path.join(work, `scene-${index}.mixed.m4a`);
-        await run("ffmpeg", buildProgrammaticAudioArgs({ durationSeconds: track.durationSeconds, outputPath: music }));
-        await run("ffmpeg", buildProgrammaticAudioMixArgs({ durationSeconds: track.durationSeconds, narrationPath: audio, musicPath: music, outputPath: mixed }));
-        await rm(audio, { force: true });
-        await writeFile(audio, await readFile(mixed));
+        if (manifest.programmaticAudioMode !== "silent") {
+          const music = path.join(work, `scene-${index}.music.mp3`);
+          const mixed = path.join(work, `scene-${index}.mixed.m4a`);
+          await run("ffmpeg", buildProgrammaticAudioArgs({ durationSeconds: track.durationSeconds, outputPath: music }));
+          await run("ffmpeg", buildProgrammaticAudioMixArgs({ durationSeconds: track.durationSeconds, narrationPath: audio, musicPath: music, outputPath: mixed }));
+          await rm(audio, { force: true });
+          await writeFile(audio, await readFile(mixed));
+        }
       } else if (programmaticMode || genericCharacterMode || multiCharacterMode) {
         if (manifest.programmaticAudioMode === "silent") {
           await run("ffmpeg", ["-y","-f","lavfi","-i","anullsrc=channel_layout=stereo:sample_rate=48000","-t",String(track.durationSeconds),"-c:a","aac","-b:a","192k",audio]);
@@ -543,7 +545,10 @@ async function render(jobId, manifest, edits = {}) {
     await writeFile(subtitle, edits.subtitleSrt ?? buildTimedSubtitles(tracks, actualDurations), "utf8");
     // FFmpeg faststart seeks backwards while writing MP4; keep that on local disk.
     const localOutput = path.join(work, "preview.mp4");
-    await run("ffmpeg", ["-y","-i",rawVideo,"-vf",`subtitles=${subtitle.replaceAll("\\","/").replaceAll(":","\\:")}:force_style='FontName=${programmaticFontFamily(manifest.language ?? "Marathi")},Outline=1,Shadow=0'`,"-r",String(fps),"-c:v","libx264","-preset","slow","-crf","18","-pix_fmt","yuv420p","-c:a","copy","-movflags","+faststart",localOutput]);
+    const finalArgs = ["-y","-i",rawVideo];
+    if (manifest.subtitles.content.trim()) finalArgs.push("-vf", "subtitles=" + subtitle.replaceAll("\\\\","/").replaceAll(":","\\\\:"));
+    finalArgs.push("-r",String(fps),"-c:v","libx264","-preset","slow","-crf","18","-pix_fmt","yuv420p","-c:a","copy","-movflags","+faststart",localOutput);
+    await run("ffmpeg", finalArgs);
     const finalDuration = await probeDuration(localOutput);
     const bytes = await readFile(localOutput);
     if (!bytes.length) throw new Error("FFmpeg returned an empty render preview.");
