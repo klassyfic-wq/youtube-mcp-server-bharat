@@ -28,6 +28,8 @@ jobs:
         run: |
           bash -n .github/scripts/production-e2e-render-shorts.sh
           bash -n infra/indic-tts/deploy.sh
+          bash -n infra/mithi-tts/deploy.sh
+          python3 -m py_compile infra/mithi-tts/server.py
       - run: npm install --no-audit --no-fund
       - run: npx wrangler types
       - run: npm run type-check
