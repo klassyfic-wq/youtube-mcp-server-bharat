@@ -290,7 +290,7 @@ form.addEventListener('submit',event=>{
   ReferenceImage:document.getElementById('reference-image').files?.[0]?.name||'Not provided',
   Character:document.getElementById('character').value.trim()||'Not specified'
  };
- const summary=Object.entries(data).map(([key,value])=>key+': '+value).join('\\n');
+ const summary=Object.entries(data).map(([key,value])=>key+': '+value).join('\n');
  document.getElementById('preview-title').textContent=data.Character==='Not specified'?'Brief ready to review':data.Character;
  document.getElementById('preview-copy').textContent=data.Style+' · '+data.Duration+' · '+data.Format;
  const output=document.getElementById('summary');
