@@ -44,7 +44,7 @@ function execute(command, args, cwd) {
   });
 }
 
-export async function renderHyperframesTimeline({ clipPaths, durations, width, height, outputPath, workDir }) {
+export async function renderHyperframesTimeline({ clipPaths, durations, width, height, fps = 30, outputPath, workDir }) {
   if (!Array.isArray(clipPaths) || !clipPaths.length || clipPaths.length !== durations.length) throw new Error("HyperFrames clip and duration counts do not match.");
   const projectDir = path.join(workDir, "hyperframes-project");
   const assetsDir = path.join(projectDir, "assets");
@@ -52,6 +52,7 @@ export async function renderHyperframesTimeline({ clipPaths, durations, width, h
   const assetNames = clipPaths.map((_, index) => `scene-${index}.mp4`);
   await Promise.all(clipPaths.map((source, index) => copyFile(source, path.join(assetsDir, assetNames[index]))));
   await writeFile(path.join(projectDir, "index.html"), buildHyperframesHtml({ durations, width, height, assetNames }), "utf8");
-  await execute("hyperframes", ["render", "--output", outputPath, "--fps", "30", "--quality", "high"], projectDir);
+  if (!Number.isInteger(fps) || fps < 1 || fps > 60) throw new Error("HyperFrames frame rate must be between 1 and 60 fps.");
+  await execute("hyperframes", ["render", "--output", outputPath, "--fps", String(fps), "--quality", "high"], projectDir);
   return outputPath;
 }
