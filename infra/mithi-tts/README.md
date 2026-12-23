@@ -4,17 +4,16 @@ Optional self-hosted Marathi, Hindi and Indian-English TTS candidate. The model 
 
 ## Build and deploy
 
-From repository root, create the secret once and deploy the private service:
+From repository root:
 
 ```bash
-export GCP_PROJECT_ID=crafty-isotope-515315-n7
-export GCP_REGION=asia-south1
-openssl rand -hex 32 | gcloud secrets create klassyfic-mithi-tts-api-key --project="$GCP_PROJECT_ID" --replication-policy=automatic --data-file=-
-gcloud builds submit infra/mithi-tts --project="$GCP_PROJECT_ID" --tag "$GCP_REGION-docker.pkg.dev/$GCP_PROJECT_ID/klassyfic-media/mithi-tts:latest"
-gcloud run deploy klassyfic-mithi-tts --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --image="$GCP_REGION-docker.pkg.dev/$GCP_PROJECT_ID/klassyfic-media/mithi-tts:latest" --cpu=4 --memory=8Gi --concurrency=1 --min=1 --max=1 --no-cpu-throttling --timeout=3600 --port=8080 --set-secrets="MITHI_TTS_API_KEY=klassyfic-mithi-tts-api-key:latest" --set-env-vars="MITHI_CPU_THREADS=4"
+GCP_PROJECT_ID=crafty-isotope-515315-n7 GCP_REGION=asia-south1 bash infra/mithi-tts/deploy.sh > ~/mithi-deploy.txt 2>&1
+cat ~/mithi-deploy.txt
 ```
 
-Grant the renderer service identity `roles/run.invoker` on this service. Configure both the renderer dispatcher and renderer Job with `MITHI_TTS_API_URL` (the service URL), `MITHI_TTS_API_KEY` from Secret Manager, and optionally `MITHI_TTS_VOICE` (default `charvi`). Do not put the key in source control or logs.
+The script creates/rotates the Mithi API key in Secret Manager, builds the image, deploys a private Cloud Run service with 4 vCPU / 8 GiB / one warm instance, and grants the renderer service identity `roles/run.invoker`. A warm instance incurs ongoing Cloud Run charges even when idle. The script does not change renderer traffic or its environment.
+
+After benchmarking, configure both the renderer dispatcher service and renderer Job with `MITHI_TTS_API_URL` (the service URL), `MITHI_TTS_API_KEY` from Secret Manager, and optionally `MITHI_TTS_VOICE` (default `charvi`). Do not put the key in source control or logs. Do not switch production traffic until audio quality and CPU latency pass the benchmark.
 
 ## API
 
