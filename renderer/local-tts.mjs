@@ -49,7 +49,11 @@ async function synthesizeIndicParler({text,language,style="default",description}
  const submit=await fetch(new URL("/batch/synthesize",serviceUrl),{method:"POST",headers,body:JSON.stringify({text,lang,style,...(typeof description==="string"&&description.trim()?{description:description.trim().slice(0,300)}:{})}),signal:AbortSignal.timeout(30000)});
  if(!submit.ok)throw new Error("Self-hosted Indic TTS submit failed: HTTP "+submit.status);
  const queued=await submit.json();if(typeof queued.job_id!=="string"||!/^batch_[A-Za-z0-9_-]{1,120}$/.test(queued.job_id))throw new Error("Indic TTS returned an invalid batch job ID.");
- const deadline=Date.now()+240000;let wait=1000;
+ // The self-hosted Parler model can take several minutes on CPU. Its batch API
+ // returns immediately and keeps the job alive independently; poll within the
+ // renderer Cloud Run Job's 90-minute execution budget instead of abandoning it
+ // after four minutes while inference is still running.
+ const deadline=Date.now()+30*60*1000;let wait=1000;
  while(Date.now()<deadline){
   await new Promise(resolve=>setTimeout(resolve,wait));
   const status=await fetch(new URL("/batch/status/"+encodeURIComponent(queued.job_id),serviceUrl),{headers,signal:AbortSignal.timeout(20000)});
@@ -66,7 +70,7 @@ async function synthesizeIndicParler({text,language,style="default",description}
   if(!["queued","pending","processing","running"].includes(result.status))throw new Error("Self-hosted Indic TTS returned an unknown job state.");
   wait=Math.min(wait*1.5,8000);
  }
- throw new Error("Self-hosted Indic TTS timed out after 4 minutes.");
+ throw new Error("Self-hosted Indic TTS timed out after 30 minutes.");
 }
 function execute(command,args,{input,timeoutMs=90000}={}){
  return new Promise((resolve,reject)=>{
