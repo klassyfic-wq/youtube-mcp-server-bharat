@@ -304,6 +304,44 @@ text = text.replace(old_http_auth, new_http_auth, 1)
 path.write_text(text)
 print("Patched async startup, health readiness reporting, and 503 guards.")
 PY
+python3 - "$TMP_DIR/vexyl-tts/vexyl_tts_server.py" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+text = path.read_text()
+
+needle = '    log.info(f"Loading ai4bharat/indic-parler-tts on {device}...")\n'
+replacement = """    # Parler-TTS was previously loaded as FP16 even on CPU. Most Cloud Run
+    # CPU hosts do not accelerate FP16 well; use optimized FP32 CPU kernels.
+    # Keep FP16 for CUDA/MPS where it is supported and beneficial.
+    cpu_threads = max(1, int(os.getenv("VEXYL_TTS_CPU_THREADS", "4")))
+    if device == "cpu":
+        torch.set_num_threads(cpu_threads)
+        try:
+            torch.set_num_interop_threads(1)
+        except RuntimeError:
+            log.warning("PyTorch inter-op thread pool was already initialized")
+    model_dtype = torch.float16 if device in ("cuda", "mps") else torch.float32
+    log.info(
+        "Inference configuration: device=%s dtype=%s cpu_threads=%s",
+        device, model_dtype, cpu_threads if device == "cpu" else "n/a",
+    )
+    log.info(f"Loading ai4bharat/indic-parler-tts on {device}...")
+"""
+if text.count(needle) != 1:
+    raise SystemExit("Pinned upstream model-loader insertion point changed; refusing CPU optimization patch.")
+text = text.replace(needle, replacement, 1)
+
+count = text.count("torch_dtype=torch.float16,")
+if count != 2:
+    raise SystemExit(f"Expected two pinned model dtype arguments, found {count}; refusing unsafe patch.")
+text = text.replace("torch_dtype=torch.float16,", "torch_dtype=model_dtype,")
+
+path.write_text(text)
+print("Patched CPU inference to FP32 and bounded PyTorch CPU threads.")
+PY
+
 python3 -m py_compile "$TMP_DIR/vexyl-tts/vexyl_tts_server.py"
 
 cat > "$TMP_DIR/vexyl-tts/cloudbuild-klassyfic.yaml" <<'YAML'
@@ -351,7 +389,7 @@ gcloud run deploy "$TTS_SERVICE" \
   --cpu-boost \
   --startup-probe="httpGet.path=/health,httpGet.port=8080,initialDelaySeconds=0,timeoutSeconds=5,periodSeconds=10,failureThreshold=60" \
   --no-allow-unauthenticated \
-  --set-env-vars="VEXYL_TTS_HOST=0.0.0.0,VEXYL_TTS_DEVICE=cpu" \
+  --set-env-vars="VEXYL_TTS_HOST=0.0.0.0,VEXYL_TTS_DEVICE=cpu,VEXYL_TTS_CPU_THREADS=4,OMP_NUM_THREADS=4,MKL_NUM_THREADS=4,OPENBLAS_NUM_THREADS=1,TOKENIZERS_PARALLELISM=false" \
   --set-secrets="VEXYL_TTS_API_KEY=$API_SECRET:latest" \
   --service-account "$TTS_RUNTIME_SA"
 
