@@ -176,7 +176,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
         speechText=typeof track.narrationText==="string"?track.narrationText:undefined;
       }
       if(typeof speechText!=="string"||!speechText.trim())throw new Error("No dialogue text is available for this scene or character.");
-      const endpoint=rendererBase(env);const upstream=await fetch(new URL("/v1/audio/local-speech",endpoint),{method:"POST",headers:{Authorization:`Bearer ${rendererApiKey(env)}`,"Content-Type":"application/json"},body:JSON.stringify({text:speechText,language:language??manifest.language,style,voiceDescription,mithiVoice}),signal:AbortSignal.timeout(300000)});
+      const endpoint=rendererBase(env);const upstream=await fetch(new URL("/v1/audio/local-speech",endpoint),{method:"POST",headers:{Authorization:`Bearer ${rendererApiKey(env)}`,"Content-Type":"application/json"},body:JSON.stringify({text:speechText,language:language??manifest.language,style,voiceDescription,mithiVoice}),signal:AbortSignal.timeout(30*60*1000)});
       if(!upstream.ok)throw await rendererFailure(upstream,"Local TTS provider returned");
       const bytes=new Uint8Array(await upstream.arrayBuffer());if(!bytes.length||bytes.length>(characterId?4:15)*1024*1024)throw new Error("Local TTS audio is empty or exceeds the private artifact limit.");
       let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));
