@@ -44,3 +44,18 @@ test("composes portrait scenes with a portrait viewport and vertically staged ca
  assert.ok(viewBox && Math.abs(viewBox[2]/viewBox[3] - 1080/1920) < 1e-6);
  assert.match(frames[0],/width="1080" height="1920"/);
 });
+
+test("accepts MCP characterSpec/characterId aliases and timed action/expression cues",()=>{
+ const aliasScene={characters:[{characterId:"mira",characterSpec:character("mira","Mira"),dialogue:"Hello",dialogueStartSeconds:1,actionCues:[{startSeconds:2,endSeconds:3,action:"wave"}],expressionCues:[{startSeconds:1,endSeconds:2,expression:"surprised"}]}]};
+ const normalized=validateMultiCharacterScene(aliasScene);
+ assert.equal(normalized.characters[0].id,"mira");
+ assert.equal(normalized.characters[0].dialogueStartSeconds,1);
+ assert.equal(normalized.characters[0].actionCues[0].action,"wave");
+ assert.equal(normalized.characters[0].expressionCues[0].expression,"surprised");
+ const frames=buildMultiCharacterFrames({scene:aliasScene,durationSeconds:3,fps:2});
+ assert.match(frames[2],/Mira/);
+});
+test("rejects invalid timed animation cues without rejecting the full cast",()=>{
+ const normalized=validateMultiCharacterScene({characters:[{id:"mira",character:character("mira","Mira"),actionCues:[{startSeconds:2,endSeconds:1,action:"wave"},{startSeconds:0,endSeconds:1,action:"explode"}]}]});
+ assert.equal(normalized.characters[0].actionCues.length,0);
+});
