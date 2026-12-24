@@ -647,12 +647,12 @@ const app = http.createServer(async (req,res) => {
     if (req.method === "POST" && url.pathname === "/v1/audio/local-speech/submit") {
       const payload = await body(req, 64 * 1024);
       const queued = await submitIndicParlerSpeech({ text: payload.text, language: payload.language, style: payload.style, description: payload.description });
-      return send(res, 202, queued, { "cache-control": "private, no-store" });
+      return send(res, 202, queued);
     }
     if (req.method === "POST" && url.pathname === "/v1/audio/local-speech/status") {
       const payload = await body(req, 16 * 1024);
       const result = await getIndicParlerSpeechStatus({ batchId: payload.batchId });
-      return send(res, 200, result, { "cache-control": "private, no-store" });
+      return send(res, 200, result);
     }
     if (req.method === "POST" && url.pathname === "/v1/audio/local-speech") {
       const payload = await body(req, 64 * 1024);
