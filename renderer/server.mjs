@@ -16,7 +16,7 @@ import { reconcileCloudRunResult } from "./cloud-run-reconcile.mjs";
 import { generateImageToVideo, imageToVideoPrompt, isAiMotionProviderUnavailable, resolveAiMotionPolicy } from "./ai-motion.mjs";
 import { resolveGoogleFlowAssetPath } from "./google-flow-assets.mjs";
 import { saveCharacter, listCharacters, getCharacter, deleteCharacter, listCharacterVersions, getCharacterVersion } from "./character-library.mjs";
-import { cloudRunIdentityToken, synthesizeLocalSpeech } from "./local-tts.mjs";
+import { cloudRunIdentityToken, synthesizeLocalSpeech, submitIndicParlerSpeech, getIndicParlerSpeechStatus } from "./local-tts.mjs";
 import { mixDialogueTracks } from "./audio-mix.mjs";
 import { createLipSyncCues } from "./lip-sync.mjs";
 import { renderHyperframesTimeline } from "./hyperframes.mjs";
