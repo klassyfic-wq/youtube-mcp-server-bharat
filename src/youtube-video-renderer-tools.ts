@@ -166,7 +166,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const rawJob=await env.OAUTH_KV.get(jobKey(userId,jobId));if(!rawJob)throw new Error("Video job not found or expired.");
       const job=JSON.parse(rawJob) as Job;if(job.userId!==userId||job.stage!=="review")throw new Error("Voice submission requires this account's private preview at review stage.");
       const rawManifest=await env.OAUTH_KV.get(manifestKey(userId,jobId));if(!rawManifest)throw new Error("Video manifest not found.");
-      const manifest=JSON.parse(rawManifest) as Manifest;const track=manifest.voiceoverTracks.find(item=>item.sceneNumber===sceneNumber);if(!track)throw new Error("Scene not found.");
+      const manifest=JSON.parse(rawManifest) as Manifest;const subtitlesFollowNarration=manifest.subtitles.content===buildNarrationSrt(manifest.voiceoverTracks);const track=manifest.voiceoverTracks.find(item=>item.sceneNumber===sceneNumber);if(!track)throw new Error("Scene not found.");
       let speechText=text,startSeconds=requestedStartSeconds??0;
       if(characterId){
         const cast=track.sceneSpec&&Array.isArray((track.sceneSpec as Record<string,unknown>).characters)?(track.sceneSpec as {characters:Array<Record<string,unknown>>}).characters:[];
@@ -225,6 +225,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
         await env.OAUTH_KV.put(audioKey(userId,jobId,sceneNumber),result.audioBase64,{expirationTtl:30*24*60*60});
         track.audioArtifactRef="local-tts";track.audioMimeType=mimeType;track.narrationText=pending.text;
       }
+      if(subtitlesFollowNarration)manifest.subtitles.content=buildNarrationSrt(manifest.voiceoverTracks);
       if(manifest.programmaticAudioMode!=="silent")manifest.programmaticAudioMode="narration_with_music";
       await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(manifest),{expirationTtl:30*24*60*60});
       await env.OAUTH_KV.delete(pendingKey);
