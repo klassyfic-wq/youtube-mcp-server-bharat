@@ -45,6 +45,8 @@ This document records the code paths added to the instruction-driven Studio bran
 - Rhubarb adapter converts MP3 to WAV and supports language-aware recognizer selection: PocketSphinx for English and phonetic recognition for non-English.
 - Docker image now downloads the pinned Rhubarb Lip Sync 1.14.0 Linux release and configures RHUBARB_BIN. The MIT license notice is included in docs/licenses/RHUBARB-LICENSE.md; preserve upstream third-party notices from the release archive.
 - Lip-sync cues can be assigned to a selected character and mapped to mouth shapes A-H/X during multi-character frame rendering. Phonetic recognition is language-independent but less precise than English word recognition.
+- Indic Parler speech now has a non-blocking submit/status MCP workflow. The submit call returns the upstream batch ID immediately; status polling retrieves the finished WAV and attaches it to the private scene manifest, avoiding a single long Cloudflare request and reducing the risk of HTTP 524.
+- Cast members accept nested character specifications and compatibility aliases, timed action/expression cues, dialogue offsets, and gaze targets. Procedural characters include subtle idle breathing/gaze motion and articulated finger marks in the fallback rig.
 
 ### Project revision workflow
 - revise_video_scene applies a targeted scene patch and queues a private re-render. It also issues short-lived authenticated audio grants for locally synthesized scene audio so narration and multi-speaker mixes remain attached during revisions.
@@ -70,7 +72,7 @@ This document records the code paths added to the instruction-driven Studio bran
 2. Provision the self-hosted Indic Parler/VEXYL TTS service, accept the model access conditions, configure its API key on both services, and validate CPU/RAM/cold-start budgets. Piper remains the lightweight fallback for languages with compatible voice models.
 3. Add distinct per-character voice identities/voice profiles and richer prosody; the current mixer supports separate timed speaker tracks but voice selection is currently style-based per TTS call.
 4. Improve arbitrary reference-image reconstruction with layered segmentation and multi-view consistency; current output remains stylized vector approximation.
-5. Add richer character-specific rig profiles, hand/finger poses, contact-aware prop interaction, and advanced facial acting.
+5. Continue expanding character-specific rig profiles, contact-aware prop interaction, and advanced facial acting; current hand details and micro-motion are procedural approximations, not a full 3D rig.
 6. Add a true Blender 3D rig/render path. Current production renderer remains 2D SVG frame generation plus FFmpeg.
 7. Add a general web-search provider adapter for broader source coverage beyond Wikipedia/Wikidata/Commons.
 8. Verify persistent /data mount permissions and capacity in the deployed Cloud Run configuration.
