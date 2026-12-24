@@ -644,6 +644,16 @@ const app = http.createServer(async (req,res) => {
       res.writeHead(200, { "content-type": mixed.mimeType, "content-length": mixed.bytes.length, "cache-control": "private, no-store", "x-content-type-options": "nosniff", "x-audio-provider": mixed.provider, "x-audio-mime-type": mixed.mimeType });
       return res.end(mixed.bytes);
     }
+    if (req.method === "POST" && url.pathname === "/v1/audio/local-speech/submit") {
+      const payload = await body(req, 64 * 1024);
+      const queued = await submitIndicParlerSpeech({ text: payload.text, language: payload.language, style: payload.style, description: payload.description });
+      return send(res, 202, queued, { "cache-control": "private, no-store" });
+    }
+    if (req.method === "POST" && url.pathname === "/v1/audio/local-speech/status") {
+      const payload = await body(req, 16 * 1024);
+      const result = await getIndicParlerSpeechStatus({ batchId: payload.batchId });
+      return send(res, 200, result, { "cache-control": "private, no-store" });
+    }
     if (req.method === "POST" && url.pathname === "/v1/audio/local-speech") {
       const payload = await body(req, 64 * 1024);
       const audio = await synthesizeLocalSpeech({ text: payload.text, voiceModel: process.env.MITHI_TTS_API_URL ? payload.mithiVoice : process.env.PIPER_VOICE_MODEL, language: payload.language, style: payload.style, description: payload.voiceDescription });
