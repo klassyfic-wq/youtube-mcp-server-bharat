@@ -18,6 +18,7 @@ const manifestKey = (u:string,j:string)=>`youtube:video-media-manifest:${u}:${j}
 const revisionKey = (u:string,j:string,r:number)=>`youtube:video-revision:${u}:${j}:${r}`;
 const audioKey = (u:string,j:string,n:number)=>`youtube:video-audio:${u}:${j}:${n}`;
 const speakerAudioKey = (u:string,j:string,n:number,c:string)=>`youtube:video-speaker-audio:${u}:${j}:${n}:${c}`;
+const pendingVoiceKey = (u:string,j:string,n:number,c:string)=>`youtube:video-pending-voice:${u}:${j}:${n}:${c||"narration"}`;
 const imageKey = (u:string,j:string,n:number)=>`youtube:video-image:${u}:${j}:${n}`;
 const previewGrantKey = (t:string)=>`youtube:video-preview-grant:${t}`;
 const audioGrantKey = (t:string)=>`youtube:audio-download-grant:${t}`;
@@ -155,6 +156,83 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
   server.registerTool("delete_animation_character",{description:"Delete one saved character from the authenticated user's private library.",inputSchema:{characterId:z.string().regex(/^[a-z0-9_-]{1,64}$/i)}},async({characterId})=>{
     try{const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");const endpoint=rendererBase(env);const upstream=await fetch(new URL("/v1/characters/"+encodeURIComponent(characterId)+"?owner="+encodeURIComponent(userId),endpoint),{method:"DELETE",headers:{Authorization:`Bearer ${rendererApiKey(env)}`},signal:AbortSignal.timeout(30000)});if(!upstream.ok)throw await rendererFailure(upstream,"Character library returned");return response(await upstream.json());}catch(e){return failure(e);}
   });
+
+  server.registerTool("submit_video_scene_voice",{
+    description:"Submit Marathi/Hindi/English speech to the self-hosted Indic Parler batch queue and return immediately. This avoids long Cloudflare requests and 524 timeouts. Call get_video_scene_voice_status until completed; it then saves the private audio artifact. No paid TTS fallback.",
+    inputSchema:{jobId:z.string().uuid(),sceneNumber:z.number().int().positive(),language:z.enum(["Marathi","Hindi","English"]).optional(),style:z.enum(["default","warm","formal"]).default("default"),characterId:z.string().regex(/^[a-z0-9_-]{1,64}$/i).optional(),startSeconds:z.number().min(0).max(30).optional(),voiceDescription:z.string().trim().max(300).optional(),text:z.string().trim().min(1).max(5000).optional()},
+  },async({jobId,sceneNumber,language,style,characterId,startSeconds:requestedStartSeconds,voiceDescription,text})=>{
+    try{
+      const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");
+      const rawJob=await env.OAUTH_KV.get(jobKey(userId,jobId));if(!rawJob)throw new Error("Video job not found or expired.");
+      const job=JSON.parse(rawJob) as Job;if(job.userId!==userId||job.stage!=="review")throw new Error("Voice submission requires this account's private preview at review stage.");
+      const rawManifest=await env.OAUTH_KV.get(manifestKey(userId,jobId));if(!rawManifest)throw new Error("Video manifest not found.");
+      const manifest=JSON.parse(rawManifest) as Manifest;const track=manifest.voiceoverTracks.find(item=>item.sceneNumber===sceneNumber);if(!track)throw new Error("Scene not found.");
+      let speechText=text,startSeconds=requestedStartSeconds??0;
+      if(characterId){
+        const cast=track.sceneSpec&&Array.isArray((track.sceneSpec as Record<string,unknown>).characters)?(track.sceneSpec as {characters:Array<Record<string,unknown>>}).characters:[];
+        const actor=cast.find(item=>item.id===characterId||item.character&&typeof item.character==="object"&&(item.character as Record<string,unknown>).id===characterId);
+        if(!actor)throw new Error("The selected character is not in this scene cast.");
+        if(!speechText&&typeof actor.dialogue==="string")speechText=actor.dialogue;
+        if(requestedStartSeconds===undefined&&Number.isFinite(actor.dialogueStartSeconds))startSeconds=Number(actor.dialogueStartSeconds);
+        if(!speechText?.trim())throw new Error("The selected character has no dialogue; supply text or add dialogue to the cast.");
+      }else if(!speechText){speechText=typeof track.narrationText==="string"?track.narrationText:undefined;}
+      if(typeof speechText!=="string"||!speechText.trim())throw new Error("No dialogue text is available for this scene.");
+      const pendingKey=pendingVoiceKey(userId,jobId,sceneNumber,characterId??"");
+      if(await env.OAUTH_KV.get(pendingKey))throw new Error("A voice batch is already pending for this scene and speaker. Check get_video_scene_voice_status before submitting another.");
+      const endpoint=rendererBase(env);
+      const upstream=await fetch(new URL("/v1/audio/local-speech/submit",endpoint),{method:"POST",headers:{Authorization:`Bearer ${rendererApiKey(env)}`,"Content-Type":"application/json"},body:JSON.stringify({text:speechText,language:language??manifest.language,style,description:voiceDescription}),signal:AbortSignal.timeout(30000)});
+      if(!upstream.ok)throw await rendererFailure(upstream,"Self-hosted Indic TTS submit returned");
+      const queued=await upstream.json() as {batchId?:string;provider?:string;status?:string};
+      if(typeof queued.batchId!=="string"||!/^batch_[A-Za-z0-9_-]{1,120}$/.test(queued.batchId))throw new Error("Self-hosted Indic TTS returned an invalid batch ID.");
+      await env.OAUTH_KV.put(pendingKey,JSON.stringify({batchId:queued.batchId,text:speechText,characterId:characterId??null,startSeconds,language:language??manifest.language,style,voiceDescription,provider:queued.provider??"indic-parler-self-hosted"}),{expirationTtl:30*24*60*60});
+      return response({jobId,sceneNumber,characterId:characterId??null,batchId:queued.batchId,status:"queued",provider:queued.provider??"indic-parler-self-hosted",nextAction:"Call get_video_scene_voice_status with this jobId, sceneNumber and optional characterId until status is completed. Audio will then be saved privately."});
+    }catch(e){return failure(e);}
+  });
+
+  server.registerTool("get_video_scene_voice_status",{
+    description:"Check a previously submitted self-hosted Indic Parler voice batch. When completed, securely saves the audio to the private scene manifest and returns the next lip-sync/mix step. This is the polling half of submit_video_scene_voice.",
+    inputSchema:{jobId:z.string().uuid(),sceneNumber:z.number().int().positive(),characterId:z.string().regex(/^[a-z0-9_-]{1,64}$/i).optional()},
+  },async({jobId,sceneNumber,characterId})=>{
+    try{
+      const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");
+      const rawJob=await env.OAUTH_KV.get(jobKey(userId,jobId));if(!rawJob)throw new Error("Video job not found or expired.");
+      const job=JSON.parse(rawJob) as Job;if(job.userId!==userId||job.stage!=="review")throw new Error("Voice status requires this account's private preview at review stage.");
+      const pendingKey=pendingVoiceKey(userId,jobId,sceneNumber,characterId??"");
+      const pendingRaw=await env.OAUTH_KV.get(pendingKey);if(!pendingRaw)throw new Error("No pending voice batch exists for this scene and speaker.");
+      const pending=JSON.parse(pendingRaw) as {batchId:string;text:string;characterId:string|null;startSeconds:number;language:string;style:string;voiceDescription?:string;provider:string};
+      const endpoint=rendererBase(env);
+      const upstream=await fetch(new URL("/v1/audio/local-speech/status",endpoint),{method:"POST",headers:{Authorization:`Bearer ${rendererApiKey(env)}`,"Content-Type":"application/json"},body:JSON.stringify({batchId:pending.batchId}),signal:AbortSignal.timeout(30000)});
+      if(!upstream.ok)throw await rendererFailure(upstream,"Self-hosted Indic TTS status returned");
+      const result=await upstream.json() as {status:string;audioBase64?:string;mimeType?:string;provider?:string;latencyMs?:number};
+      if(result.status!=="completed")return response({jobId,sceneNumber,characterId:characterId??null,batchId:pending.batchId,status:result.status,nextAction:"Wait briefly, then call get_video_scene_voice_status again. Do not submit a duplicate batch."});
+      if(typeof result.audioBase64!=="string")throw new Error("Completed TTS batch did not include audio.");
+      const audioBytes=Uint8Array.from(atob(result.audioBase64),c=>c.charCodeAt(0));
+      const maxBytes=pending.characterId?4*1024*1024:15*1024*1024;
+      if(!audioBytes.length||audioBytes.length>maxBytes)throw new Error("Generated audio is empty or exceeds the private artifact size limit.");
+      const rawManifest=await env.OAUTH_KV.get(manifestKey(userId,jobId));if(!rawManifest)throw new Error("Video manifest not found.");
+      const manifest=JSON.parse(rawManifest) as Manifest;const track=manifest.voiceoverTracks.find(item=>item.sceneNumber===sceneNumber);if(!track)throw new Error("Scene not found.");
+      const mimeType=result.mimeType??"audio/wav";
+      if(pending.characterId){
+        const cast=track.sceneSpec&&Array.isArray((track.sceneSpec as Record<string,unknown>).characters)?(track.sceneSpec as {characters:Array<Record<string,unknown>>}).characters:[];
+        const actor=cast.find(item=>item.id===pending.characterId||item.character&&typeof item.character==="object"&&(item.character as Record<string,unknown>).id===pending.characterId);
+        if(!actor)throw new Error("The speaker is no longer in this scene cast; the generated audio was not attached.");
+        await env.OAUTH_KV.put(speakerAudioKey(userId,jobId,sceneNumber,pending.characterId),result.audioBase64,{expirationTtl:30*24*60*60});
+        const dialogueTracks=Array.isArray(track.dialogueAudioTracks)?track.dialogueAudioTracks as Array<Record<string,unknown>>:[];
+        const next={characterId:pending.characterId,audioMimeType:mimeType,startSeconds:pending.startSeconds,text:pending.text,voiceDescription:pending.voiceDescription,provider:result.provider??pending.provider};
+        const prior=dialogueTracks.findIndex(item=>item.characterId===pending.characterId);if(prior>=0)dialogueTracks[prior]=next;else dialogueTracks.push(next);
+        track.dialogueAudioTracks=dialogueTracks;track.audioArtifactRef="pending-dialogue-mix";delete track.audioMimeType;
+      }else{
+        await env.OAUTH_KV.put(audioKey(userId,jobId,sceneNumber),result.audioBase64,{expirationTtl:30*24*60*60});
+        track.audioArtifactRef="local-tts";track.audioMimeType=mimeType;track.narrationText=pending.text;
+      }
+      if(manifest.programmaticAudioMode!=="silent")manifest.programmaticAudioMode="narration_with_music";
+      await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(manifest),{expirationTtl:30*24*60*60});
+      await env.OAUTH_KV.delete(pendingKey);
+      const nextAction=pending.characterId?"Call mix_video_scene_dialogue after all speaker tracks are ready, then align_video_scene_lipsync for each speaker and revise_video_scene.":"Call revise_video_scene to queue the private narration-backed render.";
+      return response({jobId,sceneNumber,characterId:pending.characterId,provider:result.provider??pending.provider,audioMimeType:mimeType,audioBytes:audioBytes.length,latencyMs:result.latencyMs,status:"completed",nextAction,paidFallback:false});
+    }catch(e){return failure(e);}
+  });
+
   server.registerTool("synthesize_video_scene_voice",{
     description:"Generate local speech using Mithi v2 Flash when configured, otherwise the existing self-hosted Indic Parler service or compatible Piper voice model. No paid TTS fallback. Can create scene narration or a timed character-specific dialogue track.",
     inputSchema:{jobId:z.string().uuid(),sceneNumber:z.number().int().positive(),language:z.enum(["Marathi","Hindi","English"]).optional(),style:z.enum(["default","warm","formal"]).default("default"),characterId:z.string().regex(/^[a-z0-9_-]{1,64}$/i).optional(),startSeconds:z.number().min(0).max(30).optional().describe("Optional dialogue offset in seconds; defaults to the selected cast member's dialogueStartSeconds when present."),voiceDescription:z.string().trim().max(300).optional(),mithiVoice:z.enum(["satvik","anirban","nakul","vasant","siddhant","charvi","ahana","vaidehi","malini","jahnavi"]).optional().describe("Optional Mithi v2 Flash voice; only used when the Mithi self-hosted provider is configured."),text:z.string().trim().min(1).max(5000).optional()},
