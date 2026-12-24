@@ -444,6 +444,21 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
     }catch(e){return failure(e);}
   });
 
+  server.registerTool("inspect_video_render",{
+    description:"Inspect an owned private preview without downloading it: returns ffprobe container/stream metadata and three representative JPEG frames (start, middle, end). Available only after the render is preview_ready. Frame images are returned as base64 JPEG data.",
+    inputSchema:{jobId:z.string().uuid()},
+  },async({jobId})=>{
+    try{
+      const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");
+      const raw=await env.OAUTH_KV.get(jobKey(userId,jobId));if(!raw)throw new Error("Video job not found or expired.");
+      const job=JSON.parse(raw) as Job;if(job.userId!==userId||job.stage!=="review")throw new Error("A completed private preview owned by this account is required.");
+      const upstream=await fetch(new URL(`/jobs/${jobId}/inspect`,rendererBase(env)),{headers:{Authorization:`Bearer ${rendererApiKey(env)}`},signal:AbortSignal.timeout(90_000)});
+      if(!upstream.ok)throw new Error(`Renderer inspection returned HTTP ${upstream.status}: ${(await upstream.text()).slice(0,500)}`);
+      const inspection=await upstream.json() as Record<string,unknown>;
+      return response(inspection);
+    }catch(e){return failure(e);}
+  });
+
   server.registerTool("edit_video_subtitles",{
     description:"Submit revised SRT subtitle text for an existing preview and queue an FFmpeg re-render. This initial editing workflow supports subtitle changes only.",
     inputSchema:{jobId:z.string().uuid(),subtitleSrt:z.string().min(1).max(200000)},

@@ -717,6 +717,39 @@ const app = http.createServer(async (req,res) => {
       const { manifest: _manifest, previewPath: _path, ...publicRecord } = record;
       return send(res,200,publicRecord);
     }
+    const inspectMatch = url.pathname.match(new RegExp("^/jobs/([0-9a-f-]{36})/inspect$", "i"));
+    if (req.method === "GET" && inspectMatch) {
+      const jobId = inspectMatch[1];
+      const record = await loadJob(jobId);
+      if (!record || record.status !== "preview_ready" || !record.previewPath) return send(res,404,{error:"A completed preview for this job was not found"});
+      const probeText = await capture("ffprobe", ["-v","error","-show_format","-show_streams","-of","json",record.previewPath]);
+      const probe = JSON.parse(probeText);
+      const duration = Number(probe.format?.duration || record.durationSeconds || 0);
+      if (!Number.isFinite(duration) || duration <= 0 || duration > 3600) return send(res,422,{error:"Video duration is invalid"});
+      const sampleTimes = [...new Set([0, Math.max(0,duration/2), Math.max(0,duration-0.15)])];
+      const dir = await mkdtemp(path.join(tmpdir(),"video-inspect-"));
+      try {
+        const frames = [];
+        for (let index=0; index<sampleTimes.length; index++) {
+          const timestamp = sampleTimes[index];
+          const target = path.join(dir, "frame-"+index+".jpg");
+          await run("ffmpeg", ["-hide_banner","-loglevel","error","-ss",String(timestamp),"-i",record.previewPath,"-frames:v","1","-vf","scale='min(480,iw)':-2","-q:v","5","-y",target]);
+          const bytes = await readFile(target);
+          frames.push({timestampSeconds:Number(timestamp.toFixed(3)),mimeType:"image/jpeg",base64:bytes.toString("base64")});
+        }
+        const streams = (probe.streams || []).map(stream => ({
+          index:stream.index,codecType:stream.codec_type,codecName:stream.codec_name,
+          width:stream.width,height:stream.height,frameRate:stream.avg_frame_rate,
+          sampleRate:stream.sample_rate,channels:stream.channels,duration:stream.duration
+        }));
+        return send(res,200,{
+          jobId,durationSeconds:duration,formatName:probe.format?.format_name || null,
+          sizeBytes:Number(probe.format?.size || record.byteLength || 0),
+          bitRate:Number(probe.format?.bit_rate || 0),streams,frames,
+          inspection:"ffprobe metadata and three representative JPEG frames"
+        });
+      } finally { await rm(dir,{recursive:true,force:true}); }
+    }
     const match = url.pathname.match(new RegExp("^/preview/([0-9a-f-]{36})$", "i"));
     if (req.method === "GET" && match) {
       const jobId = match[1]; const record = await loadJob(jobId);
