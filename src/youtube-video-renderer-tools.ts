@@ -210,7 +210,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const maxBytes=pending.characterId?4*1024*1024:15*1024*1024;
       if(!audioBytes.length||audioBytes.length>maxBytes)throw new Error("Generated audio is empty or exceeds the private artifact size limit.");
       const rawManifest=await env.OAUTH_KV.get(manifestKey(userId,jobId));if(!rawManifest)throw new Error("Video manifest not found.");
-      const manifest=JSON.parse(rawManifest) as Manifest;const track=manifest.voiceoverTracks.find(item=>item.sceneNumber===sceneNumber);if(!track)throw new Error("Scene not found.");
+      const manifest=JSON.parse(rawManifest) as Manifest;const subtitlesFollowNarration=manifest.subtitles.content===buildNarrationSrt(manifest.voiceoverTracks);const track=manifest.voiceoverTracks.find(item=>item.sceneNumber===sceneNumber);if(!track)throw new Error("Scene not found.");
       const mimeType=result.mimeType??"audio/wav";
       if(pending.characterId){
         const cast=track.sceneSpec&&Array.isArray((track.sceneSpec as Record<string,unknown>).characters)?(track.sceneSpec as {characters:Array<Record<string,unknown>>}).characters:[];
