@@ -44,3 +44,12 @@ test("generic character SVG escapes XML-sensitive names and titles",()=>{
  assert.match(svg,/Mitra &amp; &lt;Friend&gt;/);
  assert.match(svg,/<\/svg>$/);
 });
+
+test("idle character frames include subtle micro-motion and articulated hands",()=>{
+ const character={name:"Mira",archetype:"human",palette:{body:"#d9a06c",clothing:"#4e79a7"},appearance:{headShape:"round"}};
+ const first=renderGenericCharacterFrame({character,timeSeconds:0,action:"idle",expression:"neutral"});
+ const later=renderGenericCharacterFrame({character,timeSeconds:1.1,action:"idle",expression:"neutral"});
+ assert.notEqual(first,later);
+ assert.match(first,/M-96 145q-12 15-5 27/);
+ assert.match(first,/54 145q-12 15-5 27/);
+});

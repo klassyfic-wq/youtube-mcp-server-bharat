@@ -33,6 +33,39 @@ async function synthesizeMithi({text,language,voiceModel}){
  if(bytes.length<12||bytes.toString("ascii",0,4)!=="RIFF"||bytes.toString("ascii",8,12)!=="WAVE")throw new Error("Mithi returned audio that is not a valid WAV file.");
  return {bytes,mimeType:"audio/wav",provider:"mithi-v2-flash",voiceModel:voice};
 }
+export async function submitIndicParlerSpeech({text,language,style="default",description}={}) {
+ if(typeof text!=="string"||!text.trim()||text.length>5000)throw new Error("TTS text must contain 1 to 5000 characters.");
+ const base=process.env.INDIC_TTS_API_URL,apiKey=process.env.INDIC_TTS_API_KEY;
+ if(!base||!apiKey)throw new Error("Asynchronous speech requires the self-hosted Indic Parler service and API key.");
+ let serviceUrl;try{serviceUrl=new URL(base);}catch{throw new Error("INDIC_TTS_API_URL must be a valid HTTPS URL.");}
+ if(serviceUrl.protocol!=="https:"||serviceUrl.username||serviceUrl.password||serviceUrl.search||serviceUrl.hash)throw new Error("INDIC_TTS_API_URL must be a clean HTTPS URL.");
+ const langMap={Marathi:"mr-IN",Hindi:"hi-IN",English:"en-IN"},lang=langMap[language];
+ if(!lang)throw new Error("Unsupported Indic TTS language: "+language);
+ if(!["default","warm","formal"].includes(style))throw new Error("Unsupported Indic TTS voice style.");
+ const identityToken=await cloudRunIdentityToken(serviceUrl.origin);
+ const response=await fetch(new URL("/batch/synthesize",serviceUrl),{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json","X-API-Key":apiKey,"Authorization":"Bearer "+identityToken},body:JSON.stringify({text,lang,style,...(typeof description==="string"&&description.trim()?{description:description.trim().slice(0,300)}:{})}),signal:AbortSignal.timeout(30000)});
+ if(!response.ok)throw new Error("Self-hosted Indic TTS submit failed: HTTP "+response.status);
+ const queued=await response.json();
+ if(typeof queued.job_id!=="string"||!/^batch_[A-Za-z0-9_-]{1,120}$/.test(queued.job_id))throw new Error("Indic TTS returned an invalid batch job ID.");
+ return {batchId:queued.job_id,provider:"indic-parler-self-hosted",language:lang,status:"queued"};
+}
+export async function getIndicParlerSpeechStatus({batchId}={}) {
+ if(typeof batchId!=="string"||!/^batch_[A-Za-z0-9_-]{1,120}$/.test(batchId))throw new Error("Invalid Indic TTS batch ID.");
+ const base=process.env.INDIC_TTS_API_URL,apiKey=process.env.INDIC_TTS_API_KEY;
+ if(!base||!apiKey)throw new Error("Self-hosted Indic Parler service is not configured.");
+ const serviceUrl=new URL(base);
+ if(serviceUrl.protocol!=="https:"||serviceUrl.username||serviceUrl.password||serviceUrl.search||serviceUrl.hash)throw new Error("INDIC_TTS_API_URL must be a clean HTTPS URL.");
+ const identityToken=await cloudRunIdentityToken(serviceUrl.origin);
+ const response=await fetch(new URL("/batch/status/"+encodeURIComponent(batchId),serviceUrl),{headers:{"Accept":"application/json","X-API-Key":apiKey,"Authorization":"Bearer "+identityToken},signal:AbortSignal.timeout(20000)});
+ if(!response.ok)throw new Error("Self-hosted Indic TTS status failed: HTTP "+response.status);
+ const result=await response.json();
+ if(result.status==="failed")throw new Error("Self-hosted Indic TTS failed: "+String(result.error_message||"unknown error").slice(0,500));
+ if(result.status!=="completed")return {status:result.status};
+ if(typeof result.audio_b64!=="string"||result.audio_b64.length>Math.ceil(15*1024*1024/3)*4||result.audio_b64.length%4!==0||!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(result.audio_b64))throw new Error("Indic TTS returned invalid or oversized audio data.");
+ const bytes=Buffer.from(result.audio_b64,"base64");
+ if(!bytes.length||bytes.length>15*1024*1024||bytes.toString("base64")!==result.audio_b64||bytes.length<12||bytes.toString("ascii",0,4)!=="RIFF"||bytes.toString("ascii",8,12)!=="WAVE")throw new Error("Indic TTS returned invalid WAV audio.");
+ return {status:"completed",audioBase64:result.audio_b64,mimeType:"audio/wav",provider:"indic-parler-self-hosted",latencyMs:result.latency_ms};
+}
 async function synthesizeIndicParler({text,language,style="default",description}){
  const base=process.env.INDIC_TTS_API_URL;
  const apiKey=process.env.INDIC_TTS_API_KEY;
@@ -49,7 +82,11 @@ async function synthesizeIndicParler({text,language,style="default",description}
  const submit=await fetch(new URL("/batch/synthesize",serviceUrl),{method:"POST",headers,body:JSON.stringify({text,lang,style,...(typeof description==="string"&&description.trim()?{description:description.trim().slice(0,300)}:{})}),signal:AbortSignal.timeout(30000)});
  if(!submit.ok)throw new Error("Self-hosted Indic TTS submit failed: HTTP "+submit.status);
  const queued=await submit.json();if(typeof queued.job_id!=="string"||!/^batch_[A-Za-z0-9_-]{1,120}$/.test(queued.job_id))throw new Error("Indic TTS returned an invalid batch job ID.");
- const deadline=Date.now()+240000;let wait=1000;
+ // The self-hosted Parler model can take several minutes on CPU. Its batch API
+ // returns immediately and keeps the job alive independently; poll within the
+ // renderer Cloud Run Job's 90-minute execution budget instead of abandoning it
+ // after four minutes while inference is still running.
+ const deadline=Date.now()+30*60*1000;let wait=1000;
  while(Date.now()<deadline){
   await new Promise(resolve=>setTimeout(resolve,wait));
   const status=await fetch(new URL("/batch/status/"+encodeURIComponent(queued.job_id),serviceUrl),{headers,signal:AbortSignal.timeout(20000)});
@@ -66,7 +103,7 @@ async function synthesizeIndicParler({text,language,style="default",description}
   if(!["queued","pending","processing","running"].includes(result.status))throw new Error("Self-hosted Indic TTS returned an unknown job state.");
   wait=Math.min(wait*1.5,8000);
  }
- throw new Error("Self-hosted Indic TTS timed out after 4 minutes.");
+ throw new Error("Self-hosted Indic TTS timed out after 30 minutes.");
 }
 function execute(command,args,{input,timeoutMs=90000}={}){
  return new Promise((resolve,reject)=>{

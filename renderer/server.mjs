@@ -16,7 +16,7 @@ import { reconcileCloudRunResult } from "./cloud-run-reconcile.mjs";
 import { generateImageToVideo, imageToVideoPrompt, isAiMotionProviderUnavailable, resolveAiMotionPolicy } from "./ai-motion.mjs";
 import { resolveGoogleFlowAssetPath } from "./google-flow-assets.mjs";
 import { saveCharacter, listCharacters, getCharacter, deleteCharacter, listCharacterVersions, getCharacterVersion } from "./character-library.mjs";
-import { cloudRunIdentityToken, synthesizeLocalSpeech } from "./local-tts.mjs";
+import { cloudRunIdentityToken, synthesizeLocalSpeech, submitIndicParlerSpeech, getIndicParlerSpeechStatus } from "./local-tts.mjs";
 import { mixDialogueTracks } from "./audio-mix.mjs";
 import { createLipSyncCues } from "./lip-sync.mjs";
 import { renderHyperframesTimeline } from "./hyperframes.mjs";
@@ -358,11 +358,17 @@ function validateManifest(m) {
       } catch { validGenericCharacterScene = false; }
     }
     let validMultiCharacterScene = false;
+    let multiCharacterValidationError = "";
     if (multiCharacter && typeof t.narrationText === "string" && t.narrationText.length <= 1000 && (t.audioUrl === undefined || typeof t.audioUrl === "string") && t.sceneSpec && typeof t.sceneSpec === "object" && !Array.isArray(t.sceneSpec)) {
-      try { validateMultiCharacterScene(t.sceneSpec); validMultiCharacterScene = true; } catch { validMultiCharacterScene = false; }
+      try { validateMultiCharacterScene(t.sceneSpec); validMultiCharacterScene = true; }
+      catch (error) { multiCharacterValidationError = error instanceof Error ? error.message : "Unknown character scene validation error."; }
     }
     const validProviderScene = typeof t.audioUrl === "string" && (hasFlowAsset ? t.googleFlowAssetPath === expectedFlowPath : typeof t.imageUrl === "string");
-    if (!Number.isInteger(t.sceneNumber) || !Number.isFinite(t.startSeconds) || !Number.isFinite(t.durationSeconds) || t.startSeconds < 0 || t.durationSeconds <= 0 || Math.abs(t.startSeconds-cursor) > 0.05 || (programmatic ? !validProgrammaticScene || hasFlowAsset : genericCharacter ? !validGenericCharacterScene || hasFlowAsset || t.durationSeconds > 30 : multiCharacter ? !validMultiCharacterScene || hasFlowAsset || t.durationSeconds > 30 : !validProviderScene)) throw new Error("Each scene needs sequential timing and either programmatic visualTheme/narrationText, a validated generic character specification, imageUrl/audioUrl, or its exact private Google Flow MP4 path.");
+    const invalidTiming = !Number.isInteger(t.sceneNumber) || !Number.isFinite(t.startSeconds) || !Number.isFinite(t.durationSeconds) || t.startSeconds < 0 || t.durationSeconds <= 0 || Math.abs(t.startSeconds-cursor) > 0.05;
+    if (invalidTiming) throw new Error(`Scene ${t.sceneNumber ?? "?"} has invalid or non-sequential timing; expected startSeconds=${cursor.toFixed(3)}.`);
+    if (multiCharacter && !validMultiCharacterScene) throw new Error(`Scene ${t.sceneNumber} has an invalid multi-character sceneSpec: ${multiCharacterValidationError || "expected 1 to 4 cast members, each with a valid character object and unique id"}.`);
+    if (multiCharacter && (hasFlowAsset || t.durationSeconds > 30)) throw new Error(`Scene ${t.sceneNumber} multi-character duration must be at most 30 seconds and cannot include a Google Flow asset.`);
+    if ((programmatic && (!validProgrammaticScene || hasFlowAsset)) || (genericCharacter && (!validGenericCharacterScene || hasFlowAsset || t.durationSeconds > 30)) || (!programmatic && !genericCharacter && !multiCharacter && !validProviderScene)) throw new Error(`Scene ${t.sceneNumber} is missing its required provider-free visual specification or licensed media assets.`);
     cursor += t.durationSeconds;
   }
   if (cursor > 3600) throw new Error("Render duration exceeds the one-hour safety limit.");
@@ -637,6 +643,16 @@ const app = http.createServer(async (req,res) => {
       const mixed = await mixDialogueTracks({ tracks: payload.tracks });
       res.writeHead(200, { "content-type": mixed.mimeType, "content-length": mixed.bytes.length, "cache-control": "private, no-store", "x-content-type-options": "nosniff", "x-audio-provider": mixed.provider, "x-audio-mime-type": mixed.mimeType });
       return res.end(mixed.bytes);
+    }
+    if (req.method === "POST" && url.pathname === "/v1/audio/local-speech/submit") {
+      const payload = await body(req, 64 * 1024);
+      const queued = await submitIndicParlerSpeech({ text: payload.text, language: payload.language, style: payload.style, description: payload.description });
+      return send(res, 202, queued);
+    }
+    if (req.method === "POST" && url.pathname === "/v1/audio/local-speech/status") {
+      const payload = await body(req, 16 * 1024);
+      const result = await getIndicParlerSpeechStatus({ batchId: payload.batchId });
+      return send(res, 200, result);
     }
     if (req.method === "POST" && url.pathname === "/v1/audio/local-speech") {
       const payload = await body(req, 64 * 1024);

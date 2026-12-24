@@ -12,8 +12,12 @@ export function validateMultiCharacterScene(input) {
   const ids = new Set();
   const characters = input.characters.map((actor,index)=>{
     if (!actor || typeof actor !== "object") throw new Error("Every cast member must be an object.");
-    const character = validateCharacterSpec(actor.character);
-    const id = typeof actor.id === "string" && /^[a-z0-9_-]{1,64}$/i.test(actor.id) ? actor.id : character.id;
+    // Accept the canonical {character:{...}} form plus common MCP aliases.
+    // This prevents harmless wrapper naming differences from invalidating an otherwise valid cast.
+    const rawCharacter = actor.character ?? actor.characterSpec ?? actor.spec ?? (typeof actor.name === "string" ? actor : undefined);
+    const character = validateCharacterSpec(rawCharacter);
+    const requestedId = actor.id ?? actor.characterId;
+    const id = typeof requestedId === "string" && /^[a-z0-9_-]{1,64}$/i.test(requestedId) ? requestedId : character.id;
     if (ids.has(id)) throw new Error("Character IDs must be unique within a scene.");
     ids.add(id);
     const x = Number.isFinite(actor.positionX) ? clamp(actor.positionX,180,1740) : input.characters.length === 1 ? 960 : [610,1310,850,1070][index];
@@ -21,7 +25,12 @@ export function validateMultiCharacterScene(input) {
     const scale = Number.isFinite(actor.scale) ? clamp(actor.scale,.35,.9) : input.characters.length > 2 ? .62 : .82;
     const action = ACTIONS.has(actor.action) ? actor.action : "idle";
     const expression = EXPRESSIONS.has(actor.expression) ? actor.expression : "happy";
-    return {id,character,positionX:x,positionY:y,scale,action,expression,dialogue:typeof actor.dialogue==="string"?actor.dialogue.slice(0,1000):"",gazeTarget:typeof actor.gazeTarget==="string"?actor.gazeTarget.slice(0,64):undefined,mouthCues:Array.isArray(actor.mouthCues)?actor.mouthCues.filter(c=>c&&Number.isFinite(c.start)&&Number.isFinite(c.end)&&c.end>c.start&&/^[A-HX]$/.test(c.shape)).slice(0,5000):[]};
+    const timedCues = (items, key, allowed) => Array.isArray(items) ? items.filter(c => c && Number.isFinite(c.startSeconds) && Number.isFinite(c.endSeconds) && c.startSeconds >= 0 && c.endSeconds > c.startSeconds && allowed.has(c[key])).slice(0,100) : [];
+    const actionCues = timedCues(actor.actionCues, "action", ACTIONS);
+    const expressionCues = timedCues(actor.expressionCues, "expression", EXPRESSIONS);
+    const dialogueStartSeconds = Number.isFinite(actor.dialogueStartSeconds) ? clamp(actor.dialogueStartSeconds,0,30) : 0;
+    const dialogueDurationSeconds = Number.isFinite(actor.dialogueDurationSeconds) ? clamp(actor.dialogueDurationSeconds,0,30) : undefined;
+    return {id,character,positionX:x,positionY:y,scale,action,expression,dialogue:typeof actor.dialogue==="string"?actor.dialogue.slice(0,1000):"",dialogueStartSeconds,dialogueDurationSeconds,gazeTarget:typeof actor.gazeTarget==="string"?actor.gazeTarget.slice(0,64):undefined,actionCues,expressionCues,mouthCues:Array.isArray(actor.mouthCues)?actor.mouthCues.filter(c=>c&&Number.isFinite(c.start)&&Number.isFinite(c.end)&&c.start>=0&&c.end>c.start&&/^[A-HX]$/.test(c.shape)).slice(0,5000):[]};
   });
   const interactions=Array.isArray(input.interactions)?input.interactions.slice(0,12).map(item=>({actorId:String(item.actorId||""),targetId:String(item.targetId||""),type:["approach","wave_to","point_to","react_to","handoff"].includes(item.type)?item.type:"react_to",startSeconds:Number.isFinite(item.startSeconds)?clamp(item.startSeconds,0,30):0,endSeconds:Number.isFinite(item.endSeconds)?clamp(item.endSeconds,0,30):30})):[];
   for(const interaction of interactions){if(!ids.has(interaction.actorId)||!ids.has(interaction.targetId)||interaction.actorId===interaction.targetId||interaction.endSeconds<=interaction.startSeconds)throw new Error("Character interaction references must identify two different cast members and a valid time range.");}
@@ -42,7 +51,11 @@ export function buildMultiCharacterFrames({scene,durationSeconds,fps=24,width=19
     const timeSeconds=frameIndex/fps;
     const layers=spec.characters.map((actor,index)=>{
       const cue=actor.mouthCues.find(c=>timeSeconds>=c.start&&timeSeconds<c.end);
-      let positionX=stagePositions[index].x,positionY=stagePositions[index].y, action=cue?"talk":actor.action, expression=actor.expression, gazeX=0,gazeY=0;
+      const actionCue=actor.actionCues.find(c=>timeSeconds>=c.startSeconds&&timeSeconds<c.endSeconds);
+      const expressionCue=actor.expressionCues.find(c=>timeSeconds>=c.startSeconds&&timeSeconds<c.endSeconds);
+      const estimatedDialogueDuration=actor.dialogueDurationSeconds ?? Math.min(30,Math.max(1,actor.dialogue.length/12));
+      const dialogueActive=actor.dialogue.length>0&&timeSeconds>=actor.dialogueStartSeconds&&timeSeconds<actor.dialogueStartSeconds+estimatedDialogueDuration;
+      let positionX=stagePositions[index].x,positionY=stagePositions[index].y, action=cue||dialogueActive?"talk":actionCue?.action??actor.action, expression=expressionCue?.expression??actor.expression, gazeX=0,gazeY=0;
       const targetIndex=spec.characters.findIndex(item=>item.id===actor.gazeTarget);
       const target=targetIndex>=0?stagePositions[targetIndex]:null;
       if(target&&!compactStage)gazeX=target.x<positionX?-7:7;
