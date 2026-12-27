@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import type { Props } from "./utils.ts";
 import { decryptToken, encryptToken, getValidGoogleAccessToken } from "./utils.ts";
+import { logGoogleApiError } from "./google-api-error.ts";
 
 type UploadEnv = Env;
 
@@ -153,7 +154,7 @@ export function registerYoutubeUploadTools(
           },
         );
         if (!response.ok) {
-          console.error("YouTube resumable session creation failed:", response.status);
+          await logGoogleApiError("upload_session_create", response);
           throw new Error(`YouTube could not start the upload (HTTP ${response.status}). Check channel permissions, quota, and metadata.`);
         }
         const sessionUri = response.headers.get("Location");
@@ -298,7 +299,7 @@ export function registerYoutubeUploadTools(
           await env.OAUTH_KV.delete(sessionKey(userId!, uploadId));
           throw new Error("YouTube upload session expired. Start a new upload.");
         }
-        console.error("YouTube chunk upload failed:", response.status);
+        await logGoogleApiError("upload_chunk", response);
         throw new Error(`YouTube rejected the video chunk (HTTP ${response.status}). Check upload status before retrying.`);
       } catch (error) {
         return failure(error);
@@ -374,7 +375,7 @@ export function registerYoutubeUploadTools(
           await env.OAUTH_KV.delete(sessionKey(userId!, uploadId));
           throw new Error("YouTube upload session expired. Start a new upload.");
         }
-        console.error("YouTube upload status query failed:", response.status);
+        await logGoogleApiError("upload_status", response);
         throw new Error(`Could not confirm YouTube upload status (HTTP ${response.status}).`);
       } catch (error) {
         return failure(error);
@@ -422,7 +423,7 @@ export function registerYoutubeUploadTools(
           },
         );
         if (!response.ok) {
-          console.error("YouTube thumbnail upload failed:", response.status);
+          await logGoogleApiError("thumbnail_upload", response);
           throw new Error(`YouTube rejected the thumbnail (HTTP ${response.status}). Verify video ownership and custom-thumbnail eligibility.`);
         }
         const data = await response.json() as { items?: Array<Record<string, unknown>> };
