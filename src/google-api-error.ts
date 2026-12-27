@@ -1,19 +1,19 @@
 const clipCode = (value: unknown): string | undefined =>
-  typeof value === "string" && /^[\\w.-]{1,64}$/.test(value) ? value : undefined;
+  typeof value === "string" && /^[\w.-]{1,64}$/.test(value) ? value : undefined;
 
 /** Keep useful Google API diagnostics while removing credentials and personal identifiers. */
 export function sanitizeGoogleErrorMessage(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
   return value
     .replace(/<[^>]*>/g, "")
-    .replace(/https?:\\/\\/\\S+/gi, "[url]")
-    .replace(/[\\w.+-]+@[\\w-]+\\.[\\w.-]+/g, "[email]")
-    .replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]")
-    .replace(/(?:ya29\\.|1\\/\\/)[A-Za-z0-9._/-]+/g, "[token]")
-    .replace(/\\beyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\b/g, "[token]")
-    .replace(/\\b[A-Fa-f0-9]{32,}\\b/g, "[id]")
-    .replace(/\\b[A-Za-z0-9_-]{40,}\\b/g, "[id]")
-    .replace(/\\b\\d{6,}\\b/g, "[number]")
+    .replace(/https?:\/\/\S+/gi, "[url]")
+    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[email]")
+    .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+    .replace(/(?:ya29\.|1\/\/)[A-Za-z0-9._/-]+/g, "[token]")
+    .replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, "[token]")
+    .replace(/\b[A-Fa-f0-9]{32,}\b/g, "[id]")
+    .replace(/\b[A-Za-z0-9_-]{40,}\b/g, "[id]")
+    .replace(/\b\d{6,}\b/g, "[number]")
     .slice(0, 300);
 }
 
