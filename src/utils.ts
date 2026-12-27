@@ -104,8 +104,22 @@ export async function fetchUpstreamAuthToken({
 	});
 
 	if (!response.ok) {
-		// Do not log tokens, client secrets, or Google's raw response.
-		console.error("Google token exchange failed:", response.status);
+		// Google returns a short OAuth error code (for example invalid_grant or
+		// invalid_client). Log only that code and the HTTP status: never tokens,
+		// client secrets, or Google's raw response / error description.
+		const errorPayload = (await response.clone().json().catch(() => null)) as
+			| { error?: unknown }
+			| null;
+		const rawErrorCode = errorPayload?.error;
+		const errorCode =
+			typeof rawErrorCode === "string" && /^[a-z_]+$/i.test(rawErrorCode)
+				? rawErrorCode.slice(0, 64)
+				: "unknown";
+		console.error("Google token exchange failed:", {
+			status: response.status,
+			grantType,
+			errorCode,
+		});
 
 		return [
 			null,
