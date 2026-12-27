@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import type { Props } from "./utils";
 import { getValidGoogleAccessToken } from "./utils";
+import { logGoogleApiError } from "./google-api-error.ts";
 
 type YouTubeEnv = Env;
 
@@ -21,8 +22,7 @@ async function youtubeRequest(url: string, token: string, init: RequestInit = {}
   });
 
   if (!response.ok) {
-    const detail = await response.text();
-    console.error("YouTube API request failed:", response.status, detail.slice(0, 500));
+    await logGoogleApiError("youtube_management", response);
     throw new Error(`YouTube API request failed (${response.status}). Check API permissions and input.`);
   }
   if (response.status === 204) return null;
