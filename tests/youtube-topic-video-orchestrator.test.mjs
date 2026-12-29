@@ -241,3 +241,30 @@ test("Studio routes a single-character brief to the Blender 3D CPU renderer", as
     assert.equal(sentManifest.programmaticAudioMode, "music_only");
   } finally { globalThis.fetch = originalFetch; }
 });
+
+test("Studio blocks Blender 3D requests until the deployed renderer advertises the capability", async () => {
+  const server = fakeServer(), kv = new Map();
+  const env = {
+    OAUTH_KV: { async get(key) { return kv.get(key) ?? null; }, async put(key, value) { kv.set(key, value); } },
+    RENDERER_API_URL: "https://renderer.example", RENDERER_API_KEY: "renderer-key", MEDIA_BASE_URL: "https://worker.example",
+    AI_FREE_API_URL: "https://ai.example/v1/chat/completions", AI_FREE_API_KEY: "free-key", AI_FREE_MODEL: "vision-free"
+  };
+  registerTopicVideoOrchestrator(server, { userId: "user-4" }, env);
+  const originalFetch = globalThis.fetch; let calls = 0;
+  globalThis.fetch = async input => {
+    calls++;
+    assert.equal(new URL(String(input)).pathname, "/health");
+    return Response.json({ status: "ok", capabilities: { blender3d: false } });
+  };
+  try {
+    const result = await server.handlers.get("create_topic_video_private_preview")({
+      topic: "A child explores a magical forest",
+      script: "The child waves. The child walks. The child jumps.",
+      title: "Forest Adventure", language: "English", durationMinutes: 0.5,
+      audience: "General audience", research: false, characterEngine: "blender_3d"
+    });
+    assert.equal(result.isError, true);
+    assert.match(result.content[0].text, /Blender 3D renderer is not deployed yet/);
+    assert.equal(calls, 1);
+  } finally { globalThis.fetch = originalFetch; }
+});
