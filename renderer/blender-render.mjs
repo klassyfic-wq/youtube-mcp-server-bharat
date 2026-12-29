@@ -36,7 +36,15 @@ export function validateBlenderScene(scene, options = {}) {
       eyes: color(scene.character.appearance?.eyeColor, "#292525")
     },
     environment: ["meadow","forest","city","space","beach","room","mountain"].includes(scene.background?.environment) ? scene.background.environment : "meadow",
-    mouthCues: (() => {\n      const cues = Array.isArray(scene.mouthCues) ? scene.mouthCues : [];\n      if (cues.length > 1000) throw new Error("Blender mouth cue count cannot exceed 1000.");\n      return cues.map(cue => {\n        if (!cue || !Number.isFinite(cue.start) || !Number.isFinite(cue.end) || cue.start < 0 || cue.end <= cue.start || cue.end > durationSeconds + 0.25 || !["A","B","C","D","E","F","G","H","X"].includes(cue.shape)) throw new Error("Blender mouth cue is invalid.");\n        return { start: cue.start, end: cue.end, shape: cue.shape };\n      });\n    })(),\n    seed: Number.isInteger(scene.seed) ? scene.seed : 17
+    mouthCues: (() => {
+      const cues = Array.isArray(scene.mouthCues) ? scene.mouthCues : [];
+      if (cues.length > 1000) throw new Error("Blender mouth cue count cannot exceed 1000.");
+      return cues.map(cue => {
+        if (!cue || !Number.isFinite(cue.start) || !Number.isFinite(cue.end) || cue.start < 0 || cue.end <= cue.start || cue.end > durationSeconds + 0.25 || !["A","B","C","D","E","F","G","H","X"].includes(cue.shape)) throw new Error("Blender mouth cue is invalid.");
+        return { start: cue.start, end: cue.end, shape: cue.shape };
+      });
+    })(),
+    seed: Number.isInteger(scene.seed) ? scene.seed : 17
   };
 }
 
