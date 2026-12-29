@@ -93,6 +93,9 @@ export function validateBlenderScene(scene, options = {}) {
     const expression = actor.expression ?? "happy";
     if (!ACTIONS.has(action)) throw new Error("Unsupported 3D cast member action.");
     if (!EXPRESSIONS.has(expression)) throw new Error("Unsupported 3D cast member expression.");
+    if (actor.actionCues !== undefined && (!Array.isArray(actor.actionCues) || actor.actionCues.length > 64)) throw new Error("3D cast action cues must be an array of at most 64 entries.");
+    if (actor.mouthCues !== undefined && (!Array.isArray(actor.mouthCues) || actor.mouthCues.length > 1000)) throw new Error("3D cast mouth cues must be an array of at most 1000 entries.");
+    if (actor.expressionCues !== undefined && (!Array.isArray(actor.expressionCues) || actor.expressionCues.length > 64)) throw new Error("3D cast expression cues must be an array of at most 64 entries.");
     const positionX = Number.isFinite(actor.positionX) ? Math.max(-4, Math.min(4, actor.positionX)) : (index % 2 === 0 ? -2.1 : 2.1);
     const scale = Number.isFinite(actor.scale) ? Math.max(0.55, Math.min(0.95, actor.scale)) : 0.78;
     const paletteInput = actor.palette && typeof actor.palette === "object" ? actor.palette : {};
@@ -101,17 +104,17 @@ export function validateBlenderScene(scene, options = {}) {
     const dialogueStartSeconds = Number.isFinite(actor.dialogueStartSeconds) ? Math.max(0, Math.min(durationSeconds, actor.dialogueStartSeconds)) : 0;
     const dialogueDurationSeconds = Number.isFinite(actor.dialogueDurationSeconds) ? Math.max(0.1, Math.min(durationSeconds, actor.dialogueDurationSeconds)) : Math.min(durationSeconds, Math.max(1, dialogue.length / 12));
     if (dialogueStartSeconds + dialogueDurationSeconds > durationSeconds + 0.001) throw new Error("3D cast dialogue timing exceeds the scene duration.");
-    const actionCues = Array.isArray(actor.actionCues) ? actor.actionCues.slice(0, 64).map(cue => {
+    const actionCues = Array.isArray(actor.actionCues) ? actor.actionCues.map(cue => {
       if (!cue || !["idle","wave","talk","walk","run","jump","dance","point","turn","sit"].includes(cue.action) || !Number.isFinite(cue.startSeconds) || !Number.isFinite(cue.endSeconds) || cue.startSeconds < 0 || cue.endSeconds <= cue.startSeconds || cue.endSeconds > durationSeconds) throw new Error("3D cast action cue is outside the scene duration.");
       const blendSeconds = cue.blendSeconds === undefined ? 0.22 : cue.blendSeconds;
       if (!Number.isFinite(blendSeconds) || blendSeconds < 0 || blendSeconds > 1 || blendSeconds * 2 > cue.endSeconds - cue.startSeconds) throw new Error("3D cast action cue blendSeconds must fit inside the cue.");
       return { action: cue.action, startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, blendSeconds };
     }).sort((a, b) => a.startSeconds - b.startSeconds) : [];
-    const mouthCues = Array.isArray(actor.mouthCues) ? actor.mouthCues.slice(0, 1000).map(cue => {
+    const mouthCues = Array.isArray(actor.mouthCues) ? actor.mouthCues.map(cue => {
       if (!cue || !Number.isFinite(cue.start) || !Number.isFinite(cue.end) || cue.start < 0 || cue.end <= cue.start || cue.end > durationSeconds + 0.25 || !["A","B","C","D","E","F","G","H","X"].includes(cue.shape)) throw new Error("3D cast mouth cue is invalid.");
       return { start: cue.start, end: cue.end, shape: cue.shape };
     }) : [];
-    const expressionCues = Array.isArray(actor.expressionCues) ? actor.expressionCues.slice(0, 64).map(cue => {
+    const expressionCues = Array.isArray(actor.expressionCues) ? actor.expressionCues.map(cue => {
       if (!cue || !["happy","sad","surprised","angry","thinking","neutral"].includes(cue.expression) || !Number.isFinite(cue.startSeconds) || !Number.isFinite(cue.endSeconds) || cue.startSeconds < 0 || cue.endSeconds <= cue.startSeconds || cue.endSeconds > durationSeconds) throw new Error("3D cast expression cue is invalid.");
       const blendSeconds = cue.blendSeconds === undefined ? 0.2 : cue.blendSeconds;
       if (!Number.isFinite(blendSeconds) || blendSeconds < 0 || blendSeconds > 1 || blendSeconds * 2 > cue.endSeconds - cue.startSeconds) throw new Error("3D cast expression cue blendSeconds must fit inside the cue.");
