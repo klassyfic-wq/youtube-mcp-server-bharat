@@ -22,6 +22,7 @@ import { createLipSyncCues } from "./lip-sync.mjs";
 import { renderHyperframesTimeline } from "./hyperframes.mjs";
 import { resolveRenderConfig } from "./render-config.mjs";
 import { renderBlenderScene } from "./blender-render.mjs";
+import { inspectMediaFile } from "./media-qa.mjs";
 
 const PORT = Number(process.env.PORT || 8787);
 const SECRET = process.env.RENDERER_SHARED_SECRET;
@@ -592,13 +593,15 @@ async function render(jobId, manifest, edits = {}) {
     finalArgs.push("-r",String(fps),"-c:v","libx264","-preset","slow","-crf","18","-pix_fmt","yuv420p","-c:a","copy","-movflags","+faststart",localOutput);
     await run("ffmpeg", finalArgs);
     const finalDuration = await probeDuration(localOutput);
+    const qa = await inspectMediaFile({ file: localOutput, expected: { width, height, fps } });
+    if (qa.status !== "pass") throw new Error("Automated media QA failed: " + qa.checks.filter(item => item.status === "fail").map(item => item.name + ": " + item.details).join("; "));
     const bytes = await readFile(localOutput);
     if (!bytes.length) throw new Error("FFmpeg returned an empty render preview.");
     // Upload only the completed MP4 to GCSFuse, avoiding seek/out-of-order writes.
     const output = path.join(finalDir, "preview.mp4");
     await writeFile(output, bytes);
     const info = await stat(output);
-    return { jobId, status: "preview_ready", previewPath: output, byteLength: info.size, durationSeconds: finalDuration, sceneCount: tracks.length, aiMotionScenes, renderRuntime: renderConfig.renderRuntime || "ffmpeg", revision: (jobs.get(jobId)?.revision || 0) + 1 };
+    return { jobId, status: "preview_ready", previewPath: output, byteLength: info.size, durationSeconds: finalDuration, sceneCount: tracks.length, aiMotionScenes, mediaQa: qa, renderRuntime: renderConfig.renderRuntime || "ffmpeg", revision: (jobs.get(jobId)?.revision || 0) + 1 };
   } finally { await rm(work, { recursive: true, force: true }); }
 }
 const app = http.createServer(async (req,res) => {
