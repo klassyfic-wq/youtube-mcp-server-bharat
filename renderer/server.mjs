@@ -502,6 +502,7 @@ async function render(jobId, manifest, edits = {}) {
             cameraSpec: track.sceneSpec?.cameraSpec,
             cameraMovement: manifest.cameraMovement || "automatic",
             cameraCues: track.cameraCues,
+            rigProfile: track.rigProfile,
             motionCues: track.motionCues,
             propInteractions: track.propInteractions,
             lookPreset: track.lookPreset,
