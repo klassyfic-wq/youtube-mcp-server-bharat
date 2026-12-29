@@ -493,3 +493,34 @@ test("MCP exposes renderer and self-hosted Indic TTS readiness checks", async ()
     globalThis.fetch = originalFetch;
   }
 });
+
+test("soundscape mixer stores a dialogue-backed private mix and disables duplicate procedural music", async () => {
+  const kv=fakeKv();seed(kv);
+  const jobKeyValue=`youtube:video-job:${userId}:${jobId}`;
+  kv.values.set(jobKeyValue,JSON.stringify({jobId,userId,stage:"review",artifacts:{},updatedAt:new Date().toISOString()}));
+  const manifestKeyValue=`youtube:video-media-manifest:${userId}:${jobId}`;
+  const manifest=JSON.parse(kv.values.get(manifestKeyValue));
+  manifest.voiceoverTracks[0].audioMimeType="audio/mpeg";
+  kv.values.set(manifestKeyValue,JSON.stringify(manifest));
+  const server=fakeServer();registerVideoRendererTools(server,auth,{...env,OAUTH_KV:kv});
+  const originalFetch=globalThis.fetch;let sent;
+  globalThis.fetch=async(url,init)=>{
+    assert.equal(new URL(url).pathname,"/v1/audio/mix");
+    sent=JSON.parse(init.body);
+    return new Response(new Uint8Array([73,68,51,4]),{status:200,headers:{"x-audio-mime-type":"audio/mpeg"}});
+  };
+  try{
+    const result=parse(await server.handlers.get("mix_video_scene_soundscape")({
+      jobId,sceneNumber:1,ducking:true,
+      tracks:[{role:"music",audioBase64:"SUQz",mimeType:"audio/mpeg",startSeconds:0,gainDb:-14}]
+    }));
+    assert.equal(result.status,"saved");
+    assert.equal(sent.soundscapeTracks[0].role,"dialogue");
+    assert.equal(sent.soundscapeTracks[1].role,"music");
+    assert.equal(sent.ducking,true);
+    assert.equal(kv.values.get(`youtube:video-soundscape-source:${userId}:${jobId}:1`),"audio");
+    const saved=JSON.parse(kv.values.get(manifestKeyValue));
+    assert.equal(saved.programmaticAudioMode,"silent");
+    assert.deepEqual(saved.voiceoverTracks[0].soundscapeRoles,["music"]);
+  }finally{globalThis.fetch=originalFetch;}
+});
