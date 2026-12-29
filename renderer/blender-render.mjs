@@ -38,11 +38,15 @@ export function validateBlenderScene(scene, options = {}) {
     const scale = Number.isFinite(actor.scale) ? Math.max(0.55, Math.min(0.95, actor.scale)) : 0.78;
     const paletteInput = actor.palette && typeof actor.palette === "object" ? actor.palette : {};
     const palette = Object.fromEntries(["body","hair","clothing","accent"].filter(key => typeof paletteInput[key] === "string" && /^#[0-9a-f]{6}$/i.test(paletteInput[key])).map(key => [key, paletteInput[key]]));
+    const dialogue = typeof actor.dialogue === "string" ? actor.dialogue.trim().slice(0, 1000) : "";
+    const dialogueStartSeconds = Number.isFinite(actor.dialogueStartSeconds) ? Math.max(0, Math.min(durationSeconds, actor.dialogueStartSeconds)) : 0;
+    const dialogueDurationSeconds = Number.isFinite(actor.dialogueDurationSeconds) ? Math.max(0.1, Math.min(durationSeconds, actor.dialogueDurationSeconds)) : Math.min(durationSeconds, Math.max(1, dialogue.length / 12));
+    if (dialogueStartSeconds + dialogueDurationSeconds > durationSeconds + 0.001) throw new Error("3D cast dialogue timing exceeds the scene duration.");
     const actionCues = Array.isArray(actor.actionCues) ? actor.actionCues.slice(0, 64).map(cue => {
       if (!cue || !["idle","wave","talk","walk","run","jump","dance","point","turn","sit"].includes(cue.action) || !Number.isFinite(cue.startSeconds) || !Number.isFinite(cue.endSeconds) || cue.startSeconds < 0 || cue.endSeconds <= cue.startSeconds || cue.endSeconds > durationSeconds) throw new Error("3D cast action cue is outside the scene duration.");
       return { action: cue.action, startSeconds: cue.startSeconds, endSeconds: cue.endSeconds };
     }) : [];
-    return { id: actor.id, action, expression, positionX, scale, palette, actionCues };
+    return { id: actor.id, action, expression, positionX, scale, palette, dialogue, dialogueStartSeconds, dialogueDurationSeconds, actionCues };
   }) : [];
   if (actors.length > 3) throw new Error("A Blender scene supports up to four characters including the lead character.");
   const palette = scene.character.palette ?? {};
