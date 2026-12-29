@@ -215,6 +215,7 @@ test("Studio routes a single-character brief to the Blender 3D CPU renderer", as
   let sentManifest;
   globalThis.fetch = async (input, init = {}) => {
     const url = new URL(String(input));
+    if (url.hostname === "renderer.example" && url.pathname === "/health") return Response.json({ status: "ok", capabilities: { blender3d: true } });
     if (url.hostname === "ai.example") return aiResponse();
     if (url.hostname === "renderer.example" && url.pathname === "/v1/characters" && init.method === "POST") {
       const body = JSON.parse(init.body);
