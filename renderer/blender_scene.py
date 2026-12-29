@@ -878,37 +878,46 @@ for prop_id, prop in prop_objects.items():
             prop.keyframe_insert(data_path="location", frame=physics_frame)
 
 # Resolve deterministic prop-to-prop overlaps after hand constraints and drop physics.
+# A few bounded relaxation passes avoid residual overlaps in dense three-plus prop scenes.
 if len(prop_objects) > 1:
     prop_items = list(prop_objects.items())
     for collision_frame in range(frames):
         scene.frame_set(collision_frame)
         bpy.context.view_layer.update()
-        for first_index in range(len(prop_items)):
-            first_id, first_prop = prop_items[first_index]
-            first_held = any(constraint.type == "CHILD_OF" and constraint.influence > 0.5 for constraint in first_prop.constraints)
-            for second_index in range(first_index + 1, len(prop_items)):
-                second_id, second_prop = prop_items[second_index]
-                second_held = any(constraint.type == "CHILD_OF" and constraint.influence > 0.5 for constraint in second_prop.constraints)
-                first_position = first_prop.matrix_world.translation.copy()
-                second_position = second_prop.matrix_world.translation.copy()
-                delta = second_position - first_position
-                distance = delta.length
-                minimum_distance = prop_radii[first_id] + prop_radii[second_id]
-                if distance >= minimum_distance:
-                    continue
-                direction = delta.normalized() if distance > 0.0001 else Vector((1, 0, 0))
-                correction = direction * (minimum_distance - distance + 0.001)
-                if not first_held and not second_held:
-                    first_prop.location -= correction * 0.5
-                    second_prop.location += correction * 0.5
-                    key(first_prop, collision_frame, location=first_prop.location.copy())
-                    key(second_prop, collision_frame, location=second_prop.location.copy())
-                elif not first_held:
-                    first_prop.location -= correction
-                    key(first_prop, collision_frame, location=first_prop.location.copy())
-                elif not second_held:
-                    second_prop.location += correction
-                    key(second_prop, collision_frame, location=second_prop.location.copy())
+        for collision_pass in range(4):
+            changed = False
+            for first_index in range(len(prop_items)):
+                first_id, first_prop = prop_items[first_index]
+                first_held = any(constraint.type == "CHILD_OF" and constraint.influence > 0.5 for constraint in first_prop.constraints)
+                for second_index in range(first_index + 1, len(prop_items)):
+                    second_id, second_prop = prop_items[second_index]
+                    second_held = any(constraint.type == "CHILD_OF" and constraint.influence > 0.5 for constraint in second_prop.constraints)
+                    first_position = first_prop.matrix_world.translation.copy()
+                    second_position = second_prop.matrix_world.translation.copy()
+                    delta = second_position - first_position
+                    distance = delta.length
+                    minimum_distance = prop_radii[first_id] + prop_radii[second_id]
+                    if distance >= minimum_distance:
+                        continue
+                    direction = delta.normalized() if distance > 0.0001 else Vector((1, 0, 0))
+                    correction = direction * (minimum_distance - distance + 0.001)
+                    if not first_held and not second_held:
+                        first_prop.location -= correction * 0.5
+                        second_prop.location += correction * 0.5
+                        key(first_prop, collision_frame, location=first_prop.location.copy())
+                        key(second_prop, collision_frame, location=second_prop.location.copy())
+                        changed = True
+                    elif not first_held:
+                        first_prop.location -= correction
+                        key(first_prop, collision_frame, location=first_prop.location.copy())
+                        changed = True
+                    elif not second_held:
+                        second_prop.location += correction
+                        key(second_prop, collision_frame, location=second_prop.location.copy())
+                        changed = True
+            if not changed:
+                break
+            bpy.context.view_layer.update()
 
 # Smooth interpolation and render.
 for obj in scene.objects:
