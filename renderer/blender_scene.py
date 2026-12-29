@@ -134,6 +134,10 @@ HAND_POSE_CURLS = {
     "pinch": [0.58, 0.08, 0.08, 0.08, 0.46],
     "wave": [0.04, 0.04, 0.04, 0.04, 0.06]
 }
+EXPRESSION_BROW_ANGLES = {
+    "neutral": (0, 0), "happy": (0, 2), "sad": (7, -3),
+    "angry": (-5, 4), "surprised": (-3, 0), "thinking": (2, -4)
+}
 
 def hand_cue_weight(cue, time_seconds):
     blend = float(cue.get("blendSeconds", 0.18))
@@ -563,26 +567,28 @@ for frame in range(0, frames):
     # Brows provide a readable secondary expression channel. Keep motion small
     # so the stylized face stays clean at short-form video resolutions.
     expression = cfg.get("expression", "happy")
+    frame_expression = expression
+    expression_weight = 0.0
+    expression_cue = next((cue for cue in cfg.get("expressionCues", []) if cue["startSeconds"] <= t < cue["endSeconds"]), None)
+    if expression_cue:
+        frame_expression = expression_cue["expression"]
+        expression_weight = hand_cue_weight(expression_cue, t)
+    base_brow = EXPRESSION_BROW_ANGLES.get(expression, EXPRESSION_BROW_ANGLES["neutral"])
+    target_brow = EXPRESSION_BROW_ANGLES.get(frame_expression, EXPRESSION_BROW_ANGLES["neutral"])
     for brow, side in brow_parts:
-        brow.rotation_euler.x = math.radians(
-            -5 if expression == "angry" else
-            7 if expression == "sad" else
-            (-3 if expression == "surprised" else 0)
-        )
-        brow.rotation_euler.z = math.radians(side * (
-            4 if expression == "angry" else
-            -3 if expression == "sad" else
-            2 if expression == "happy" else 0
-        ))
+        brow_x = base_brow[0] + (target_brow[0] - base_brow[0]) * expression_weight
+        brow_z = base_brow[1] + (target_brow[1] - base_brow[1]) * expression_weight
+        brow.rotation_euler.x = math.radians(brow_x)
+        brow.rotation_euler.z = math.radians(side * brow_z)
         brow.keyframe_insert(data_path="rotation_euler", frame=frame)
     viseme = next((cue for cue in cfg.get("mouthCues", []) if cue["start"] <= t < cue["end"]), None)
     if viseme:
         mouth.scale = mouth_scale_for_viseme(viseme["shape"])
     elif action == "talk":
         mouth.scale = (0.16, 0.045, 0.055 + 0.035*abs(math.sin(phase*5)))
-    elif expression == "surprised":
+    elif frame_expression == "surprised":
         mouth.scale = (0.18, 0.045, 0.11)
-    elif expression == "angry":
+    elif frame_expression == "angry":
         mouth.scale = (0.16, 0.045, 0.045)
     else:
         mouth.scale = (0.16, 0.045, 0.055)
@@ -657,9 +663,16 @@ if cast:
         actor_thumbs = {label: object_map[shoulders[label]["thumbPivot"]] for label in ("L", "R")}
         actor_cues = actor_cfg.get("actionCues", [])
         actor_base_action = actor_cfg.get("action", "idle")
-        actor_expression = actor_cfg.get("expression", "happy")
+        actor_base_expression = actor_cfg.get("expression", "happy")
         for frame in range(frames):
             time_seconds = frame / fps
+            actor_expression = actor_base_expression
+            actor_frame_expression = actor_base_expression
+            actor_expression_weight = 0.0
+            actor_expression_cue = next((item for item in actor_cfg.get("expressionCues", []) if item["startSeconds"] <= time_seconds < item["endSeconds"]), None)
+            if actor_expression_cue:
+                actor_frame_expression = actor_expression_cue["expression"]
+                actor_expression_weight = hand_cue_weight(actor_expression_cue, time_seconds)
             cue = next((item for item in actor_cues if item["startSeconds"] <= time_seconds < item["endSeconds"]), None)
             dialogue_active = bool(actor_cfg.get("dialogue")) and float(actor_cfg.get("dialogueStartSeconds", 0)) <= time_seconds < float(actor_cfg.get("dialogueStartSeconds", 0)) + float(actor_cfg.get("dialogueDurationSeconds", 0))
             actor_action = "talk" if dialogue_active else (cue["action"] if cue else actor_base_action)
@@ -733,16 +746,20 @@ if cast:
             for eye in actor_eyes:
                 eye.scale.z = (0.18 if eye.name.startswith("Eye white") else 0.095) * blink_actor
                 eye.keyframe_insert(data_path="scale", frame=frame)
+            actor_base_brow = EXPRESSION_BROW_ANGLES.get(actor_expression, EXPRESSION_BROW_ANGLES["neutral"])
+            actor_target_brow = EXPRESSION_BROW_ANGLES.get(actor_frame_expression, EXPRESSION_BROW_ANGLES["neutral"])
             for brow, side in actor_brows:
-                brow.rotation_euler.x = math.radians(-5 if actor_expression == "angry" else 7 if actor_expression == "sad" else -3 if actor_expression == "surprised" else 0)
-                brow.rotation_euler.z = math.radians(side * (4 if actor_expression == "angry" else -3 if actor_expression == "sad" else 2 if actor_expression == "happy" else 0))
+                brow_x = actor_base_brow[0] + (actor_target_brow[0] - actor_base_brow[0]) * actor_expression_weight
+                brow_z = actor_base_brow[1] + (actor_target_brow[1] - actor_base_brow[1]) * actor_expression_weight
+                brow.rotation_euler.x = math.radians(brow_x)
+                brow.rotation_euler.z = math.radians(side * brow_z)
                 brow.keyframe_insert(data_path="rotation_euler", frame=frame)
             actor_viseme = next((cue for cue in actor_cfg.get("mouthCues", []) if cue["start"] <= time_seconds < cue["end"]), None)
             if actor_viseme:
                 actor_mouth.scale = mouth_scale_for_viseme(actor_viseme["shape"])
-            elif actor_expression == "surprised":
+            elif actor_frame_expression == "surprised":
                 actor_mouth.scale = (0.18, 0.045, 0.11)
-            elif actor_expression == "angry":
+            elif actor_frame_expression == "angry":
                 actor_mouth.scale = (0.16, 0.045, 0.045)
             elif actor_action == "talk":
                 actor_mouth.scale = (0.16, 0.045, 0.055 + 0.035 * abs(math.sin(phase_actor * 5)))
