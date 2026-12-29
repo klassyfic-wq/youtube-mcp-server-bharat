@@ -33,6 +33,40 @@ async function synthesizeMithi({text,language,voiceModel}){
  if(bytes.length<12||bytes.toString("ascii",0,4)!=="RIFF"||bytes.toString("ascii",8,12)!=="WAVE")throw new Error("Mithi returned audio that is not a valid WAV file.");
  return {bytes,mimeType:"audio/wav",provider:"mithi-v2-flash",voiceModel:voice};
 }
+
+const EDGE_TTS_VOICES = Object.freeze({
+  Marathi: Object.freeze({ female: "mr-IN-AarohiNeural", male: "mr-IN-ManoharNeural" }),
+  Hindi: Object.freeze({ female: "hi-IN-SwaraNeural", male: "hi-IN-MadhurNeural" }),
+  English: Object.freeze({ female: "en-IN-NeerjaNeural", male: "en-IN-PrabhatNeural" })
+});
+export function resolveEdgeTtsVoice(language, requestedVoice) {
+  const voices = EDGE_TTS_VOICES[language];
+  if (!voices) throw new Error("Edge TTS supports Marathi, Hindi and English only.");
+  if (requestedVoice === undefined || requestedVoice === null || requestedVoice === "") return voices.female;
+  if (requestedVoice !== voices.female && requestedVoice !== voices.male) throw new Error("The selected Edge TTS voice does not match the requested language.");
+  return requestedVoice;
+}
+async function synthesizeEdgeTts({ text, language, voiceModel, style = "default", outputDir = tmpdir() }) {
+  if (!language) throw new Error("Edge TTS requires an explicit Marathi, Hindi or English language.");
+  if (!["default", "warm", "formal"].includes(style)) throw new Error("Unsupported Edge TTS voice style.");
+  const voice = resolveEdgeTtsVoice(language, voiceModel);
+  const binary = process.env.EDGE_TTS_BIN || "/opt/edge-tts/bin/edge-tts";
+  const dir = await mkdtemp(path.join(outputDir, "klassyfic-edge-tts-"));
+  try {
+    const mp3 = path.join(dir, "speech.mp3");
+    const srt = path.join(dir, "speech.srt");
+    const rate = style === "warm" ? "-3%" : style === "formal" ? "-2%" : "+0%";
+    await execute(binary, ["--no-progress", "--voice", voice, "--rate=" + rate, "--write-media", mp3, "--write-subtitles", srt, "--text", text], { timeoutMs: 180000 });
+    const bytes = await readFile(mp3);
+    if (!bytes.length || bytes.length > 15 * 1024 * 1024) throw new Error("Edge TTS returned empty or oversized MP3 audio.");
+    if (bytes.length < 3 || !(bytes.toString("ascii", 0, 3) === "ID3" || (bytes[0] === 255 && (bytes[1] & 224) === 224))) throw new Error("Edge TTS returned audio that is not a valid MP3 file.");
+    const subtitles = await readFile(srt, "utf8").catch(() => "");
+    return { bytes, mimeType: "audio/mpeg", provider: "edge-tts", voiceModel: voice, subtitles };
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
 export async function submitIndicParlerSpeech({text,language,style="default",description}={}) {
  if(typeof text!=="string"||!text.trim()||text.length>5000)throw new Error("TTS text must contain 1 to 5000 characters.");
  const base=process.env.INDIC_TTS_API_URL,apiKey=process.env.INDIC_TTS_API_KEY;
@@ -127,8 +161,10 @@ function execute(command,args,{input,timeoutMs=90000}={}){
   child.stdin.end(input);
  });
 }
-export async function synthesizeLocalSpeech({text,voiceModel,language,style="default",description,outputDir=tmpdir(),piperBin=process.env.PIPER_BIN||"piper",ffmpegBin=process.env.FFMPEG_BIN||"ffmpeg"}={}){
+export async function synthesizeLocalSpeech({text,voiceModel,language,style="default",description,provider,outputDir=tmpdir(),piperBin=process.env.PIPER_BIN||"piper",ffmpegBin=process.env.FFMPEG_BIN||"ffmpeg"}={}){
  if(typeof text!=="string"||!text.trim()||text.length>5000)throw new Error("TTS text must contain 1 to 5000 characters.");
+ if(provider==="edge-tts")return synthesizeEdgeTts({text,language,voiceModel,style,outputDir});
+ if(provider!==undefined&&provider!=="auto")throw new Error("Unsupported TTS provider selection.");
  if(process.env.MITHI_TTS_API_URL){return synthesizeMithi({text,language,voiceModel});}
  if(process.env.INDIC_TTS_API_URL){return synthesizeIndicParler({text,language,style,description});}
  const model=voiceModel||process.env.PIPER_VOICE_MODEL;
