@@ -83,6 +83,10 @@ The renderer image includes local Piper support, FFmpeg mixing, and Rhubarb Lip 
 
 Changing narration or speaker dialogue after speech has been generated requires regenerating the affected voice track(s), mixing multi-speaker dialogue again, and re-aligning lip sync before queuing the revised render. This prevents an edited script from silently retaining stale speech audio.
 
+### Optional Edge TTS provider
+
+The renderer image includes the pinned Edge TTS CLI in an isolated Python virtual environment. Studio can explicitly select Edge TTS for Marathi (Aarohi/Manohar), Hindi (Swara/Madhur) or Indian English (Neerja/Prabhat), or retain the configured self-hosted provider with automatic selection. Edge TTS uses an unofficial online service integration; it is not offline, does not provide an SLA, and may be subject to upstream availability or service terms. The explicit provider choice fails closed if synthesis fails and never falls back to a paid provider.
+
 ## Portal AI configuration and limitations
 
 The Studio orchestration flow requires `AI_FREE_API_URL`, `AI_FREE_API_KEY`, and `AI_FREE_MODEL` to point to an OpenAI-compatible chat-completions endpoint whose selected model supports JSON output. If a reference image is uploaded, that model must also support OpenAI-compatible `image_url` multimodal input. The Studio call explicitly disables paid fallback even if paid credentials are configured. If the configured endpoint is missing or fails, the job fails closed and no paid model is called. The application cannot verify the vendor's pricing or quota terms: configure an endpoint you have independently confirmed is free or self-hosted. The app reports unknown provider cost rather than falsely asserting that every endpoint named AI_FREE costs zero.
@@ -93,7 +97,7 @@ The current research adapter performs a small public Wikipedia search and return
 
 Custom vector parts may define one `motion` channel or up to six unique `motions` channels. Supported channels include bob, sway, wave, walk, blink, talk, tail, jump, dance, turn, point and sit. Motion channels are blended for the current scene action; parent pivots let child parts inherit torso, shoulder, elbow, hip or neck transforms. Pupil parts can set `gaze: true` and follow horizontal or vertical gaze offsets. Expression visibility and A-H/X viseme layers remain independently addressable.
 
-Multi-character scenes support up to four cast members. Interaction cues affect both participants: the actor performs the requested approach/wave/point/reaction and the target receives a corresponding expression and gaze response. Portrait and square layouts use cropped aspect-aware viewports rather than stretching the character artwork. Handoff currently represents a directed pointing/reaction beat; it is not yet a physics-based prop transfer.
+Multi-character scenes support up to four cast members. Interaction cues affect both participants: the actor performs the requested approach/wave/point/reaction and the target receives a corresponding expression and gaze response. Portrait and square layouts use cropped aspect-aware viewports rather than stretching the character artwork. In vector multi-character mode, handoff remains a directed pointing/reaction beat. In Blender 3D mode, handoff interactions create a generic prop, attach it to each participant wrist with a timed constraint transfer, and support release gravity, damped ground bounce and deterministic loose-prop collision resolution.
 
 ## Private Indic TTS service authentication
 
@@ -102,20 +106,24 @@ The optional self-hosted Indic TTS Cloud Run service is deployed without unauthe
 
 ## Blender 3D character mode (provider-free)
 
-A manifest may set `renderMode: "blender_3d"` and provide a validated `characterSpec`, `characterAction`, `characterExpression`, and optional `backgroundSpec` on each scene. The renderer launches the pinned container's Blender executable in background mode with a fixed, repository-owned Python scene script; user input is JSON data only and is never executed as Python. The script builds a stylized 3D character with separate shoulder, elbow, wrist, hip, knee and ankle pivots, individually animated fingers, facial features, key lighting, environment props and an animated camera with static, slow-pan, push-in and tracking presets. Cycles CPU rendering produces PNG frames; FFmpeg combines them with the scene audio and existing subtitle pipeline.
+A manifest may set `renderMode: "blender_3d"` and provide a validated `characterSpec`, `characterAction`, `characterExpression`, and optional `backgroundSpec` on each scene. The renderer launches the pinned container's Blender executable in background mode with a fixed, repository-owned Python scene script; user input is JSON data only and is never executed as Python. The script builds a stylized 3D lead rig plus up to three independent cast rigs, with separate shoulder, elbow, wrist, hip, knee and ankle pivots, independent finger-base joints, timed hand poses, facial expression and viseme cues, procedural materials, environment props and shot-level camera choreography (wide, medium, close-up, over-shoulder, orbit and tracking). Eight lighting looks include cinematic, warm, night, magic, studio, dramatic, softbox and golden-hour. Cycles CPU rendering produces PNG frames; FFmpeg combines them with the scene audio and existing subtitle pipeline.
 
 - Supported actions: idle, wave, talk, walk, run, jump, dance, point, turn and sit.
 - Supported expressions: happy, sad, surprised, angry, thinking and neutral.
 - Scene duration is limited to 30 seconds; frame rate is 24 or 30; dimensions follow the validated 720p/1080p manifest.
 - Blender renders on CPU in the current Cloud Run Job; this is not a GPU render farm. Long scenes can be slow and are subject to the Cloud Run Job's total execution budget.
-- This is a procedural starter character, not yet an imported production rig or photorealistic model. Custom licensed Blender rigs, detailed skin/hair/cloth shaders, physics simulations, and advanced facial shape-key libraries remain follow-up work.
-- Blender mode never enables paid AI image, video, motion or TTS providers. Existing local audio generation and per-scene dialogue assets remain the audio path. Rhubarb A–H/X viseme cues attached to the single cast member are passed into Blender and animate the mouth shape over time.
+- This is a procedural starter character, not an imported production humanoid rig or photorealistic model. Reusable stylized/chibi/heroic proportion profiles are available; custom licensed Blender rig retargeting, advanced skin/hair/cloth shaders, full rigid-body simulation and production facial shape-key libraries remain follow-up work.
+- Blender mode never enables paid AI image, video or motion providers. Existing local speech and per-scene dialogue assets remain the audio path. Rhubarb A–H/X viseme cues are applied independently to the lead and each cast rig; timed expression cues blend brow and mouth shapes.
 - The output is a private preview only. No public upload is performed.
 
 
-### Blender 3D multi-character cast
+#### Per-scene soundscape mixing
 
-Blender scenes accept a lead character plus up to three additional cast members through the `actors` array. Each cast member has a unique safe ID, independent root placement and scale, its own action/expression, optional timed action cues, a per-character skin/hair/clothing/accent palette, and a dialogue text window. The renderer duplicates the articulated lead rig into independent object/action data for each cast member, then animates each duplicate on its own timeline. Timed dialogue opens that speaker's mouth while the dialogue window is active. This is a procedural rig-cloning path, not yet an imported humanoid retargeting system or phoneme-level lip-sync for each speaker; those remain separate implementation tasks.
+Private scene revisions can accept licensed WAV/MP3 music, ambience and SFX tracks with independent start offsets and gain. The local FFmpeg mixer keeps dialogue as the foreground, applies optional dialogue-sidechain music ducking, and stores the resulting audio artifact privately. Studio exposes per-role file upload and gain controls plus a dialogue-only restore action. External tracks remain the user's responsibility to license; no paid music or sound-effect provider is called.
+
+## Blender 3D multi-character cast
+
+Blender scenes accept a lead character plus up to three additional cast members through the `actors` array. Each cast member has a unique safe ID, independent root placement and scale, its own action/expression, optional timed action cues, a per-character skin/hair/clothing/accent palette, and a dialogue text window. The renderer duplicates the articulated lead rig into independent object/action data for each cast member, then animates each duplicate on its own timeline. Timed dialogue opens that speaker's mouth while the dialogue window is active. This is a procedural rig-cloning path, not an imported humanoid retargeting system. Speaker-specific Rhubarb visemes, timed expressions and per-character action cues are applied to each clone.
 
 Example cast entry:
 
