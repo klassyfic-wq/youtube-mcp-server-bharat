@@ -37,6 +37,7 @@ COPY google-flow-assets.mjs ./google-flow-assets.mjs
 COPY hyperframes.mjs ./hyperframes.mjs
 COPY render-config.mjs ./render-config.mjs
 COPY blender-render.mjs ./blender-render.mjs
+COPY media-qa.mjs ./media-qa.mjs
 COPY motion-library.mjs ./motion-library.mjs
 COPY blender_scene.py ./blender_scene.py
 RUN python3 -m py_compile ./blender_scene.py
