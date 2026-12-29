@@ -50,6 +50,8 @@ test("idle character frames include subtle micro-motion and articulated hands",(
  const first=renderGenericCharacterFrame({character,timeSeconds:0,action:"idle",expression:"neutral"});
  const later=renderGenericCharacterFrame({character,timeSeconds:1.1,action:"idle",expression:"neutral"});
  assert.notEqual(first,later);
- assert.match(first,/M-96 145q-12 15-5 27/);
- assert.match(first,/54 145q-12 15-5 27/);
+ assert.match(first,/<g transform="translate\\(-75 135\\)/);
+ assert.match(first,/<g transform="translate\\(75 135\\)/);
+ assert.match(first,/<stop offset="\\.42" stop-color="#d9a06c"\\/>/);
+ assert.match(first,/<stop offset="\\.55" stop-color="#4e79a7"\\/>/);
 });
