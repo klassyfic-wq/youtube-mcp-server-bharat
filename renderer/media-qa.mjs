@@ -32,9 +32,12 @@ export async function inspectMediaFile({file,expected={},ffprobeBin=process.env.
  const blackFrames=(diagnostics.stderr.match(/black_start:/g)||[]).length;
  const frozenSegments=(diagnostics.stderr.match(/freeze_start:/g)||[]).length;
  const peakMatch=diagnostics.stderr.match(/max_volume:\s*(-?Infinity|-?[0-9.]+) dB/);
+ const meanMatch=diagnostics.stderr.match(/mean_volume:\s*(-?Infinity|-?[0-9.]+) dB/);
  const peakDb=peakMatch?Number(peakMatch[1]):-Infinity;
+ const meanDb=meanMatch?Number(meanMatch[1]):-Infinity;
  check("black_frames",blackFrames===0,`Detected ${blackFrames} black segments lasting at least 1 second.`);
  check("frozen_frames",frozenSegments===0,`Detected ${frozenSegments} frozen segments lasting at least 3 seconds.`);
- check("audio_clipping",!Number.isFinite(peakDb)||peakDb<=-0.1,`Measured audio peak ${Number.isFinite(peakDb)?peakDb.toFixed(2):"unknown"} dBFS.`);
- return {status:checks.every(item=>item.status==="pass")?"pass":"fail",durationSeconds:duration,video:video?{codec:video.codec_name,width:video.width,height:video.height,fps:numericFps(video.avg_frame_rate||video.r_frame_rate)}:null,audio:audio?{codec:audio.codec_name,sampleRate:audio.sample_rate,channels:audio.channels}:null,checks};
+ check("audio_level",Boolean(audio)&&Number.isFinite(meanDb)&&meanDb>-65,`Measured mean audio level ${Number.isFinite(meanDb)?meanDb.toFixed(2):"silent or unknown"} dBFS; expected above -65 dBFS.`);
+ check("audio_clipping",Boolean(audio)&&Number.isFinite(peakDb)&&peakDb<=-0.1,`Measured audio peak ${Number.isFinite(peakDb)?peakDb.toFixed(2):"silent or unknown"} dBFS; expected at or below -0.1 dBFS.`);
+ return {status:checks.every(item=>item.status==="pass")?"pass":"fail",durationSeconds:duration,video:video?{codec:video.codec_name,width:video.width,height:video.height,fps:numericFps(video.avg_frame_rate||video.r_frame_rate)}:null,audio:audio?{codec:audio.codec_name,sampleRate:audio.sample_rate,channels:audio.channels,meanVolumeDb:Number.isFinite(meanDb)?meanDb:null,peakDb:Number.isFinite(peakDb)?peakDb:null}:null,checks};
 }
