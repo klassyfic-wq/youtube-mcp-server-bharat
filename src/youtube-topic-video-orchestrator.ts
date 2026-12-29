@@ -311,6 +311,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
         }
       }
       if (new Set(characterSpecs.map(character => character.id)).size !== characterSpecs.length) throw new Error("Storyboard character IDs must be unique.");
+      if (input.characterEngine === "blender_3d" && scenes.some(scene => scene.sceneCast.length > 1)) throw new Error("Blender 3D mode currently supports one character per scene. Multi-character 3D rigs are still being integrated; choose the vector multi-character renderer for 2–4 characters.");
       await Promise.all(characterSpecs.map(async (character, index) => {
         const saved = await fetch(new URL("/v1/characters", rendererBase), {
           method: "POST",
@@ -329,7 +330,6 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
         });
         if (!saved.ok) throw new Error("Persistent character library save failed with HTTP " + saved.status + ".");
       }));
-      if (input.characterEngine === "blender_3d" && scenes.some(scene => scene.sceneCast.length > 1)) throw new Error("Blender 3D mode currently supports one character per scene. Multi-character 3D rigs are still being integrated; choose the vector multi-character renderer for 2–4 characters.");
       const sceneTexts = scenes.map(scene => scene.narration);
       const brief = { topic, title, language, durationMinutes: input.durationMinutes, audience: input.audience, aspectRatio: input.aspectRatio, outputResolution: input.outputResolution ?? "1080p", frameRate: input.frameRate ?? "24", renderRuntime: input.renderRuntime ?? "hyperframes", characterEngine: input.characterEngine ?? "vector_2d", transitionStyle: input.transitionStyle ?? "cut", cameraMovement: input.cameraMovement ?? "automatic", motionIntensity: input.motionIntensity ?? "natural", subtitlesEnabled: input.subtitlesEnabled !== false, backgroundMusic: input.backgroundMusic ?? "instrumental", tone: input.tone, characterName: characterSpec.name ?? input.characterName, savedCharacterId: input.savedCharacterId ?? null, userScriptProvided: Boolean(scriptText), visualEngine: input.characterEngine === "blender_3d" ? "blender-cycles-cpu-character" : "generic-code-character-rig", mediaProviderCost: null, aiProvider: { tier: planned.provider, model: planned.model, estimatedMaxCostUsd: planned.estimatedMaxCostUsd } };
       const now = new Date().toISOString();
