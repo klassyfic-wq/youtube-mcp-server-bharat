@@ -229,7 +229,7 @@ test("Studio routes a single-character brief to the Blender 3D CPU renderer", as
   try {
     const result = await server.handlers.get("create_topic_video_private_preview")({
       topic: "A child explores a magical forest",
-      script: "A curious child enters a magical forest, meets a friendly bird, and discovers a glowing flower.",
+      script: "The child waves. The child walks. The child jumps.",
       title: "Forest Adventure", language: "English", durationMinutes: 0.5,
       audience: "General audience", research: false, characterEngine: "blender_3d"
     });
