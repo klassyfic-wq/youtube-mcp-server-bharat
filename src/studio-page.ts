@@ -57,7 +57,8 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 <div class="field"><label for="music">Background music</label><select id="music"><option value="local-instrumental" selected>Local instrumental</option><option value="none">None</option></select></div>
 </div>
 <p class="hint">720p/1080p and 24/30 FPS are applied by the renderer. Camera presets map to framing. Motion intensity and experimental visual styles guide storyboard planning only. HyperFrames uses FFmpeg for non-cut transitions.</p>
-<div class="field"><label for="creative-instructions">Additional creative instructions (optional)</label><textarea id="creative-instructions" maxlength="5000" placeholder="उदा. warm lighting, close-up expressions, slow camera movement, character consistency..."></textarea></div><div class="field"><label for="character">Character description (optional)</label><input id="character" maxlength="500" placeholder="उदा. लाल कपडे, काळे केस, मोठे डोळे असलेली लहान मुलगी"></div><div class="field"><label for="reference-image">Reference image (optional)</label><input id="reference-image" type="file" accept="image/png,image/jpeg,image/webp"><p class="hint">PNG, JPEG or WebP · maximum 5 MiB. The image is sent to your configured AI endpoint for visual analysis and stored privately with this job.</p></div>
+<div class="field"><label for="creative-instructions">Additional creative instructions (optional)</label><textarea id="creative-instructions" maxlength="5000" placeholder="उदा. warm lighting, close-up expressions, slow camera movement, character consistency..."></textarea></div><div class="field"><label for="saved-character">Reuse a saved character</label><select id="saved-character"><option value="">Create a new character</option></select><p class="hint" id="character-library-status">Connect Google / YouTube to load your private character library.</p></div>
+<div class="field"><label for="character">New character description (optional)</label><input id="character" maxlength="500" placeholder="उदा. लाल कपडे, काळे केस, मोठे डोळे असलेली लहान मुलगी"></div><div class="field"><label for="reference-image">Reference image (optional)</label><input id="reference-image" type="file" accept="image/png,image/jpeg,image/webp"><p class="hint">PNG, JPEG or WebP · maximum 5 MiB. The image is sent to your configured AI endpoint for visual analysis and stored privately with this job.</p></div>
 <button class="primary" type="submit">Preview video brief</button>
 </form>
 <div class="notice">Storyboard planning uses your configured AI endpoint. Character frames and instrumental audio are code-rendered locally. Optional speech uses your private self-hosted Indic TTS service; per-character lip-sync is added when the script can be aligned to identified speaker dialogue. Paid media-provider fallback is disabled.</div>
@@ -99,7 +100,7 @@ async function finishStudioOAuth(){
   if(typeof result.access_token!=='string')throw new Error('No access token was returned.');
   studioAccessToken=result.access_token;
   mcpSessionId=null;mcpInitialized=false;
-  authStatus.textContent='Google / YouTube connected for this page session.';
+  authStatus.textContent='Google / YouTube connected for this page session.';\n  await loadSavedCharacters();
  }catch(error){authStatus.textContent=error instanceof Error?error.message:'Could not complete sign-in.';}
  finally{sessionStorage.removeItem('studio_oauth_state');sessionStorage.removeItem('studio_oauth_verifier');sessionStorage.removeItem('studio_oauth_client');history.replaceState({},document.title,location.pathname);}
 }
@@ -165,6 +166,22 @@ async function callStudioTool(name,args){
  const textContent=(result?.content||[]).find(item=>item.type==='text')?.text;
  if(!textContent)throw new Error('Video workflow returned no job details.');
  try{return JSON.parse(textContent);}catch{throw new Error('Video workflow returned invalid job details.');}
+}
+async function loadSavedCharacters(){
+ const status=document.getElementById('character-library-status');
+ const select=document.getElementById('saved-character');
+ if(!studioAccessToken)return;
+ status.textContent='Loading your private character library…';
+ try{
+  const records=await callStudioTool('list_animation_characters',{});
+  const characters=Array.isArray(records)?records:(Array.isArray(records?.characters)?records.characters:[]);
+  select.replaceChildren(new Option('Create a new character',''));
+  for(const record of characters){
+   if(typeof record?.id!=='string'||typeof record?.character?.name!=='string')continue;
+   select.add(new Option(record.character.name+' · v'+(record.version||1),record.id));
+  }
+  status.textContent=characters.length?characters.length+' private saved character(s) available.':'No saved characters yet. New characters are saved automatically after planning.';
+ }catch(error){status.textContent=error instanceof Error?error.message:'Could not load the private character library.';}
 }
 const form=document.getElementById('brief-form');
 const jobControls=document.getElementById('job-controls');
@@ -269,6 +286,7 @@ createJobButton.addEventListener('click',async()=>{
    creativeInstructions:[document.getElementById('creative-instructions').value.trim(),
     'Studio production preferences (honour only where supported; never claim unsupported capabilities): '+JSON.stringify({resolution:document.getElementById('resolution').value,fps:Number(document.getElementById('fps').value),renderRuntime:document.getElementById('renderRuntime').value,camera:document.getElementById('camera').value,transitions:document.getElementById('transitions').value,motion:document.getElementById('motion').value,subtitles:document.getElementById('subtitles').value,music:document.getElementById('music').value,visualStyle:document.getElementById('style').value})].filter(Boolean).join('\n'),
    characterName:document.getElementById('character').value.trim()||'Create a character that fits the supplied script and reference.',
+   ...(document.getElementById('saved-character').value?{savedCharacterId:document.getElementById('saved-character').value}:{}),
   });
   if(!created.jobId)throw new Error('Animation workflow returned no job ID.');
   activeJobId=created.jobId;
