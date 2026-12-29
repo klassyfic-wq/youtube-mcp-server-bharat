@@ -41,6 +41,8 @@ export function validateBlenderScene(scene, options = {}) {
   const motionProfile = resolveMotionClip(action, scene.motionProfile ?? {});
   const rigInput = scene.rigProfile ?? scene.character.rigProfile ?? "stylized";
   const rigProfile = typeof rigInput === "string" ? resolveRigProfile(rigInput) : resolveRigProfile(rigInput?.name ?? "stylized", rigInput);
+  const lookPreset = scene.lookPreset ?? "cinematic";
+  if (!["cinematic","warm","night","magic","studio","dramatic","softbox","golden-hour"].includes(lookPreset)) throw new Error("Unsupported Blender lighting preset.");
   const motionCues = validateMotionCues(scene.motionCues, durationSeconds);
   const leadActorId = typeof scene.character.id === "string" ? scene.character.id : "lead";
   const propInteractions = validatePropInteractions(scene.propInteractions, durationSeconds).map(item => ({ ...item, actorId: item.actorId === leadActorId ? "lead" : item.actorId }));
@@ -112,7 +114,7 @@ export function validateBlenderScene(scene, options = {}) {
   const palette = scene.character.palette ?? {};
   const color = (value, fallback) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
   return {
-    name, action, expression, durationSeconds, width, height, fps, motionProfile, motionCues, propInteractions, handCues, expressionCues, cameraCues, rigProfile, actors,
+    name, action, expression, durationSeconds, width, height, fps, motionProfile, motionCues, propInteractions, handCues, expressionCues, cameraCues, rigProfile, lookPreset, actors,
     colors: {
       skin: color(palette.body, "#d9a06c"),
       hair: color(palette.hair, "#342b2a"),
