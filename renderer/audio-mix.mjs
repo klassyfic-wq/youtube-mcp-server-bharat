@@ -33,3 +33,51 @@ export async function mixDialogueTracks({tracks,outputDir=tmpdir(),ffmpegBin=pro
   return {bytes,mimeType:"audio/mpeg",provider:"ffmpeg-local-mix",trackCount:tracks.length};
  }finally{await rm(dir,{recursive:true,force:true});}
 }
+
+const SOUND_ROLES = new Set(["dialogue","music","ambience","sfx"]);
+export async function mixSoundscapeTracks({tracks,outputDir=tmpdir(),ffmpegBin=process.env.FFMPEG_BIN||"ffmpeg",ducking=true}={}) {
+ if(!Array.isArray(tracks)||tracks.length<1||tracks.length>12)throw new Error("Soundscape mixing requires 1 to 12 tracks.");
+ if(!tracks.some(track=>track?.role==="dialogue"))throw new Error("Soundscape mixing requires at least one dialogue track.");
+ const dir=await mkdtemp(path.join(outputDir,"klassyfic-soundscape-"));
+ try{
+  const inputs=[],filters=[],dialogue=[],beds=[],effects=[];
+  for(let i=0;i<tracks.length;i++){
+   const track=tracks[i];
+   if(!track||!SOUND_ROLES.has(track.role)||typeof track.audioBase64!=="string"||
+      track.audioBase64.length>Math.ceil(8*1024*1024/3)*4||track.audioBase64.length%4!==0||
+      !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(track.audioBase64))
+     throw new Error("Soundscape track is invalid or exceeds the encoded size limit.");
+   const bytes=Buffer.from(track.audioBase64,"base64");
+   if(!bytes.length||bytes.length>8*1024*1024||bytes.toString("base64")!==track.audioBase64)throw new Error("Soundscape track decoded empty or invalid.");
+   const isWav=track.mimeType==="audio/wav"&&bytes.length>=12&&bytes.toString("ascii",0,4)==="RIFF"&&bytes.toString("ascii",8,12)==="WAVE";
+   const isMp3=track.mimeType==="audio/mpeg"&&bytes.length>=3&&(bytes.toString("ascii",0,3)==="ID3"||(bytes[0]===255&&(bytes[1]&224)===224));
+   if(!isWav&&!isMp3)throw new Error("Soundscape track MIME type does not match a supported WAV or MP3 file.");
+   const start=track.startSeconds??0,gain=track.gainDb??0;
+   if(!Number.isFinite(start)||start<0||start>3600||!Number.isFinite(gain)||gain < -36||gain>12)throw new Error("Soundscape timing or gain is outside safe limits.");
+   const file=path.join(dir,"track-"+i+(isWav?".wav":".mp3"));await writeFile(file,bytes);inputs.push(file);
+   const label="s"+i,delay=Math.round(start*1000);
+   filters.push("["+i+":a]aresample=48000,adelay="+delay+":all=1,volume="+gain+"dB["+label+"]");
+   if(track.role==="dialogue")dialogue.push("["+label+"]");
+   else if(track.role==="sfx")effects.push("["+label+"]");
+   else beds.push("["+label+"]");
+  }
+  const parts=[];
+  const combine=(labels,name)=>{if(labels.length===1){parts.push(labels[0]+ "anull["+name+"]");return;}parts.push(labels.join("")+"amix=inputs="+labels.length+":duration=longest:dropout_transition=0["+name+"]");};
+  combine(dialogue,"dialogue");
+  if(beds.length)combine(beds,"bed");
+  if(effects.length)combine(effects,"effects");
+  const mixInputs=["[dialogue]"];
+  if(beds.length){
+   if(ducking){parts.push("[bed][dialogue]sidechaincompress=threshold=0.035:ratio=8:attack=18:release=420[duckedbed]");mixInputs.push("[duckedbed]");}
+   else mixInputs.push("[bed]");
+  }
+  if(effects.length)mixInputs.push("[effects]");
+  parts.push(mixInputs.join("")+"amix=inputs="+mixInputs.length+":duration=longest:dropout_transition=0,alimiter=limit=0.95[out]");
+  const output=path.join(dir,"soundscape-mix.mp3"),args=["-y"];
+  for(const file of inputs)args.push("-i",file);
+  args.push("-filter_complex",filters.concat(parts).join(";"),"-map","[out]","-codec:a","libmp3lame","-q:a","2",output);
+  await run(ffmpegBin,args,240000);
+  const bytes=await readFile(output);if(!bytes.length)throw new Error("FFmpeg produced an empty soundscape mix.");
+  return {bytes,mimeType:"audio/mpeg",provider:"ffmpeg-soundscape-mix",trackCount:tracks.length,ducking:ducking&&beds.length>0};
+ }finally{await rm(dir,{recursive:true,force:true});}
+}
