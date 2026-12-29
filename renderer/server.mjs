@@ -498,6 +498,7 @@ async function render(jobId, manifest, edits = {}) {
             action: track.characterAction || "idle",
             expression: track.characterExpression || "happy",
             background: track.backgroundSpec,
+            mouthCues: Array.isArray(track.sceneSpec?.characters) ? track.sceneSpec.characters[0]?.mouthCues ?? [] : [],
             seed: track.sceneNumber
           },
           durationSeconds: durationForScene,
@@ -505,7 +506,7 @@ async function render(jobId, manifest, edits = {}) {
           height,
           fps,
           workDir: work,
-          timeoutMs: Math.min(2700000, Math.max(180000, durationForScene * 60000))
+          timeoutMs: Math.min(2700000, Math.max(180000, durationForScene * 180000))
         });
         await run("ffmpeg", buildFrameSequenceVideoArgs({
           width, height, durationSeconds: durationForScene,
