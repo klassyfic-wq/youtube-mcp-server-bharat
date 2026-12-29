@@ -1,0 +1,40 @@
+import { spawn } from "node:child_process";
+
+function execute(command,args,timeoutMs=120000){
+ return new Promise((resolve,reject)=>{
+  const child=spawn(command,args,{stdio:["ignore","pipe","pipe"]});let stdout="",stderr="",settled=false;
+  const timer=setTimeout(()=>{child.kill("SIGKILL");if(!settled){settled=true;reject(new Error("Media QA command timed out."));}},timeoutMs);
+  child.stdout.on("data",chunk=>stdout=(stdout+chunk.toString()).slice(-200000));
+  child.stderr.on("data",chunk=>stderr=(stderr+chunk.toString()).slice(-200000));
+  child.on("error",error=>{clearTimeout(timer);if(!settled){settled=true;reject(new Error(command+" unavailable: "+error.message));}});
+  child.on("close",code=>{clearTimeout(timer);if(settled)return;settled=true;code===0?resolve({stdout,stderr}):reject(new Error(command+" exited "+code+": "+stderr.slice(-3000)));});
+ });
+}
+const numericFps=value=>{if(typeof value!=="string")return 0;const [a,b]=value.split("/").map(Number);return b? a/b:Number(a)||0;};
+export async function inspectMediaFile({file,expected={},ffprobeBin=process.env.FFPROBE_BIN||"ffprobe",ffmpegBin=process.env.FFMPEG_BIN||"ffmpeg"}={}){
+ if(typeof file!=="string"||!file)throw new Error("Media QA requires a file path.");
+ const probeResult=await execute(ffprobeBin,["-v","error","-show_format","-show_streams","-of","json",file]);
+ let probe;try{probe=JSON.parse(probeResult.stdout);}catch{throw new Error("ffprobe returned invalid JSON.");}
+ const streams=Array.isArray(probe.streams)?probe.streams:[];
+ const video=streams.find(item=>item.codec_type==="video"),audio=streams.find(item=>item.codec_type==="audio");
+ const duration=Number(probe.format?.duration||video?.duration||0);
+ const checks=[];
+ const check=(name,pass,details)=>checks.push({name,status:pass?"pass":"fail",details});
+ check("video_stream",Boolean(video),"A video stream must be present.");
+ check("audio_stream",Boolean(audio),"An audio stream must be present.");
+ check("duration",Number.isFinite(duration)&&duration>0&&duration<=3600,"Duration must be between 0 and 3600 seconds.");
+ if(video){
+  check("resolution",(!expected.width||video.width===expected.width)&&(!expected.height||video.height===expected.height),`Expected ${expected.width||"any"}x${expected.height||"any"}; got ${video.width}x${video.height}.`);
+  const fps=numericFps(video.avg_frame_rate||video.r_frame_rate);
+  check("frame_rate",!expected.fps||Math.abs(fps-expected.fps)<0.02,`Expected ${expected.fps||"any"} fps; got ${fps.toFixed(3)}.`);
+ }
+ const diagnostics=await execute(ffmpegBin,["-hide_banner","-i",file,"-vf","blackdetect=d=1:pix_th=0.10,freezedetect=n=-50dB:d=3","-af","volumedetect","-f","null","-"],180000);
+ const blackFrames=(diagnostics.stderr.match(/black_start:/g)||[]).length;
+ const frozenSegments=(diagnostics.stderr.match(/freeze_start:/g)||[]).length;
+ const peakMatch=diagnostics.stderr.match(/max_volume:\s*(-?Infinity|-?[0-9.]+) dB/);
+ const peakDb=peakMatch?Number(peakMatch[1]):-Infinity;
+ check("black_frames",blackFrames===0,`Detected ${blackFrames} black segments lasting at least 1 second.`);
+ check("frozen_frames",frozenSegments===0,`Detected ${frozenSegments} frozen segments lasting at least 3 seconds.`);
+ check("audio_clipping",!Number.isFinite(peakDb)||peakDb<=-0.1,`Measured audio peak ${Number.isFinite(peakDb)?peakDb.toFixed(2):"unknown"} dBFS.`);
+ return {status:checks.every(item=>item.status==="pass")?"pass":"fail",durationSeconds:duration,video:video?{codec:video.codec_name,width:video.width,height:video.height,fps:numericFps(video.avg_frame_rate||video.r_frame_rate)}:null,audio:audio?{codec:audio.codec_name,sampleRate:audio.sample_rate,channels:audio.channels}:null,checks};
+}
