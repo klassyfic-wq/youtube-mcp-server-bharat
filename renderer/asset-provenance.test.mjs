@@ -35,3 +35,9 @@ test("reports unknown or restricted rights instead of assuming permission",()=>{
  assert.equal(result.commercialUseBlocked,true);
  assert.equal(result.derivativesBlocked,true);
 });
+
+
+test("requires creator or attribution for attribution-based Creative Commons licenses",()=>{
+ assert.throws(()=>normalizeAssetProvenance([{...valid,creator:null,attribution:null}]),/creator or attribution/);
+ assert.equal(normalizeAssetProvenance([{...valid,creator:"Artist"}])[0].creator,"Artist");
+});
