@@ -158,3 +158,17 @@ test("Blender hand cues validate actor, hand, pose, timing and five finger curls
     handCues: [{ actorId: "lead", hand: "right", pose: "fist", startSeconds: 0, endSeconds: 1, fingerCurls: [0, 0, 0, 0] }]
   }, { durationSeconds: 3 }), /five values/);
 });
+
+test("Blender lead and cast rigs validate timed facial expression transitions", () => {
+  const value = validateBlenderScene({
+    ...base,
+    expressionCues: [{ expression: "surprised", startSeconds: 0.5, endSeconds: 2, blendSeconds: 0.2 }],
+    actors: [{ id: "friend", expression: "neutral", expressionCues: [{ expression: "happy", startSeconds: 1, endSeconds: 2 }] }]
+  }, { durationSeconds: 3 });
+  assert.equal(value.expressionCues[0].expression, "surprised");
+  assert.equal(value.actors[0].expressionCues[0].expression, "happy");
+  assert.throws(() => validateBlenderScene({
+    ...base,
+    expressionCues: [{ expression: "happy", startSeconds: 0, endSeconds: 0.3, blendSeconds: 0.2 }]
+  }, { durationSeconds: 3 }), /blendSeconds/);
+});
