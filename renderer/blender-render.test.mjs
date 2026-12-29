@@ -110,3 +110,21 @@ test("Blender cast action cues preserve bounded smooth blend windows", () => {
     actors: [{ id: "friend", actionCues: [{ action: "wave", startSeconds: 0, endSeconds: 0.3, blendSeconds: 0.2 }] }]
   }, { durationSeconds: 3 }), /blendSeconds/);
 });
+
+test("Blender camera choreography validates shot timing and actor targets", () => {
+  const value = validateBlenderScene({
+    ...base,
+    actors: [{ id: "friend", positionX: 2 }],
+    cameraCues: [{ shot: "over-shoulder", startSeconds: 0.5, endSeconds: 2.5, blendSeconds: 0.25, targetActorId: "friend" }]
+  }, { durationSeconds: 3 });
+  assert.equal(value.cameraCues[0].shot, "over-shoulder");
+  assert.equal(value.cameraCues[0].targetActorId, "friend");
+  assert.throws(() => validateBlenderScene({
+    ...base,
+    cameraCues: [{ shot: "orbit", startSeconds: 0, endSeconds: 1, targetActorId: "missing" }]
+  }, { durationSeconds: 3 }), /not present/);
+  assert.throws(() => validateBlenderScene({
+    ...base,
+    cameraCues: [{ shot: "orbit", startSeconds: 0, endSeconds: 0.3, blendSeconds: 0.2 }]
+  }, { durationSeconds: 3 }), /blendSeconds/);
+});
