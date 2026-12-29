@@ -153,6 +153,7 @@ const StudioPlanSchema = z.object({
       gazeTarget: z.string().max(64).optional(),
       actionCues: z.array(z.object({startSeconds:z.number().min(0).max(30),endSeconds:z.number().min(0).max(30),action:z.enum(["idle","wave","talk","walk","run","jump","dance","point","turn","sit"])})).max(20).optional(),
       expressionCues: z.array(z.object({startSeconds:z.number().min(0).max(30),endSeconds:z.number().min(0).max(30),expression:z.enum(["happy","sad","surprised","angry","thinking","neutral"]),blendSeconds:z.number().min(0).max(1).optional()})).max(20).optional(),
+      mouthCues: z.array(z.object({start:z.number().min(0).max(30),end:z.number().min(0).max(30),shape:z.enum(["A","B","C","D","E","F","G","H","X"])})).max(1000).optional(),
     })).max(4).optional(),
     interactions: z.array(z.object({
       actorId: z.string().max(64), targetId: z.string().max(64),
