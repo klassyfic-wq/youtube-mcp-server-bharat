@@ -170,6 +170,7 @@ hair_cap = uv("Hair cap", (0, 0.02, 4.05), (0.75, 0.64, 0.36), hair, 32, 16)
 hair_cap.parent = root
 # Fringe and ears.
 eye_parts = []
+pupil_parts = []
 brow_parts = []
 head_parts = []
 fringe = uv("Hair fringe", (-0.18, -0.52, 3.96), (0.40, 0.18, 0.24), hair)
@@ -186,6 +187,7 @@ for side in (-1, 1):
     pupil = uv("Pupil", (side*0.27, -0.642, 3.65), (0.064, 0.04, 0.095), eye_mat)
     pupil.parent = root
     eye_parts.append(pupil)
+    pupil_parts.append(pupil)
     head_parts.append(pupil)
     brow = cylinder_between("Eyebrow", (side*0.12, -0.60, 3.90), (side*0.43, -0.58, 3.91), 0.045, hair)
     brow.parent = root
@@ -221,6 +223,7 @@ hand_scale = float(rig_profile.get("handScale", 1.0))
 head_pivot = make_pivot("Head pivot", (0, 0, 3.55), root)
 for part in head_parts:
     parent_keep_world(part, head_pivot)
+pupil_base_locations = {pupil: pupil.location.copy() for pupil in pupil_parts}
 head_pivot.scale = (head_scale, head_scale, head_scale)
 torso.scale = tuple(value * torso_scale for value in torso.scale)
 
@@ -577,6 +580,13 @@ for frame in range(0, frames):
         base_eye_height = 0.18 if obj.name.startswith("Eye white") else 0.095
         obj.scale.z = base_eye_height * blink
         obj.keyframe_insert(data_path="scale", frame=frame)
+    # Small deterministic gaze shifts add life without noisy, frame-random motion.
+    lead_gaze_x = 0.018 * math.sin(t * 1.7) + (0.018 if action == "wave" else 0.0)
+    lead_gaze_y = 0.008 * math.sin(t * 0.9)
+    for pupil in pupil_parts:
+        base_location = pupil_base_locations[pupil]
+        pupil.location = base_location + Vector((lead_gaze_x, lead_gaze_y, 0))
+        pupil.keyframe_insert(data_path="location", frame=frame)
     # Brows provide a readable secondary expression channel. Keep motion small
     # so the stylized face stays clean at short-form video resolutions.
     expression = cfg.get("expression", "happy")
@@ -671,6 +681,8 @@ if cast:
         actor_knees = {label: object_map[legs[label]["knee"]] for label in ("L", "R")}
         actor_mouth = object_map[mouth]
         actor_eyes = [object_map[obj] for obj in eye_parts]
+        actor_pupils = [object_map[obj] for obj in pupil_parts]
+        actor_pupil_bases = {pupil: pupil.location.copy() for pupil in actor_pupils}
         actor_brows = [(object_map[brow], side) for brow, side in brow_parts]
         actor_fingers = {label: [object_map[pivot] for pivot in shoulders[label]["fingers"]] for label in ("L", "R")}
         actor_thumbs = {label: object_map[shoulders[label]["thumbPivot"]] for label in ("L", "R")}
@@ -759,6 +771,12 @@ if cast:
             for eye in actor_eyes:
                 eye.scale.z = (0.18 if eye.name.startswith("Eye white") else 0.095) * blink_actor
                 eye.keyframe_insert(data_path="scale", frame=frame)
+            actor_center_gaze = -0.018 if float(actor_cfg.get("positionX", 0)) > 0 else 0.018
+            actor_gaze_x = actor_center_gaze + 0.012 * math.sin(time_seconds * 1.9)
+            actor_gaze_y = 0.006 * math.sin(time_seconds * 0.8)
+            for pupil in actor_pupils:
+                pupil.location = actor_pupil_bases[pupil] + Vector((actor_gaze_x, actor_gaze_y, 0))
+                pupil.keyframe_insert(data_path="location", frame=frame)
             actor_base_brow = EXPRESSION_BROW_ANGLES.get(actor_expression, EXPRESSION_BROW_ANGLES["neutral"])
             actor_target_brow = EXPRESSION_BROW_ANGLES.get(actor_frame_expression, EXPRESSION_BROW_ANGLES["neutral"])
             for brow, side in actor_brows:
