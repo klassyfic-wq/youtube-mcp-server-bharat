@@ -603,7 +603,7 @@ async function render(jobId, manifest, edits = {}) {
     finalArgs.push("-r",String(fps),"-c:v","libx264","-preset","slow","-crf","18","-pix_fmt","yuv420p","-c:a","copy","-movflags","+faststart",localOutput);
     await run("ffmpeg", finalArgs);
     const finalDuration = await probeDuration(localOutput);
-    const qa = await inspectMediaFile({ file: localOutput, expected: { width, height, fps } });
+    const qa = await inspectMediaFile({ file: localOutput, expected: { width, height, fps, durationSeconds: Number(durationSeconds), durationToleranceSeconds: Math.max(0.25, 1 / fps) } });
     if (qa.status !== "pass") throw new Error("Automated media QA failed: " + qa.checks.filter(item => item.status === "fail").map(item => item.name + ": " + item.details).join("; "));
     const bytes = await readFile(localOutput);
     if (!bytes.length) throw new Error("FFmpeg returned an empty render preview.");
