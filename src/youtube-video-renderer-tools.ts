@@ -335,6 +335,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       await env.OAUTH_KV.delete(speakerAudioKey(userId,jobId,sceneNumber,characterId));
       const remainingDialogueTracks=dialogueTracks.filter(item=>item.characterId!==characterId);
       track.dialogueAudioTracks=remainingDialogueTracks;
+      await env.OAUTH_KV.delete(soundscapeSourceKey(userId,jobId,sceneNumber));
       track.narrationText=remainingDialogueTracks.map(item=>String(item.text||"")).join(" ");
       actor.dialogue="";actor.mouthCues=[];if(actor.isLeadRig)delete track.mouthCues;if(actor.action==="talk")actor.action="idle";
       if(remainingDialogueTracks.length){track.audioArtifactRef="pending-dialogue-mix";delete track.audioMimeType;}
