@@ -256,6 +256,42 @@ test("generic character mode supports local music without an existing narration 
   } finally { globalThis.fetch = originalFetch; }
 });
 
+test("natural-language scene revision uses the free AI provider and queues a targeted private render",async()=>{
+ const kv=fakeKv();seed(kv);
+ kv.values.set(`youtube:video-job:${userId}:${jobId}`,JSON.stringify({jobId,userId,stage:"review",revision:1,artifacts:{}}));
+ const manifestKey=`youtube:video-media-manifest:${userId}:${jobId}`,manifest=JSON.parse(kv.values.get(manifestKey));
+ manifest.renderMode="multi_character";
+ manifest.voiceoverTracks[0].sceneSpec={characters:[{id:"hero",character:{id:"hero",name:"Mira",archetype:"human"},action:"idle",expression:"neutral"}]};
+ kv.values.set(manifestKey,JSON.stringify(manifest));
+ const server=fakeServer();
+ registerVideoRendererTools(server,auth,{...env,OAUTH_KV:kv,AI_FREE_API_URL:"https://free-ai.example.test/v1/chat/completions",AI_FREE_API_KEY:"free-key",AI_FREE_MODEL:"free-model"});
+ const originalFetch=globalThis.fetch;let aiRequest,renderRequest;
+ globalThis.fetch=async(url,init)=>{
+  const target=new URL(url);
+  if(target.hostname==="free-ai.example.test"){
+   aiRequest=JSON.parse(init.body);
+   return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify({patch:{characterExpression:"surprised"}})}}]}),{status:200,headers:{"content-type":"application/json"}});
+  }
+  if(target.pathname===`/preview/${jobId}`&&init.method==="POST"){
+   renderRequest=JSON.parse(init.body);
+   return new Response(JSON.stringify({jobId,status:"rendering"}),{status:202});
+  }
+  throw new Error("Unexpected revision endpoint: "+target.href);
+ };
+ try{
+  const result=parse(await server.handlers.get("revise_video_scene")({jobId,sceneNumber:1,patch:{},instructions:"Make the character look surprised."}));
+  assert.equal(result.status,"rendering");
+  assert.equal(result.aiRevision.tier,"free-only");
+  assert.equal(result.aiRevision.paidFallbackAllowed,false);
+  assert.equal(aiRequest.model,"free-model");
+  assert.equal(aiRequest.messages[0].role,"system");
+  assert.match(aiRequest.messages[0].content,/Return JSON only/);
+  assert.equal(renderRequest.manifest.voiceoverTracks[0].sceneSpec.characters[0].expression,"surprised");
+  const revision=JSON.parse(kv.values.get(`youtube:video-revision:${userId}:${jobId}:2`));
+  assert.equal(revision.patch.characterExpression,"surprised");
+ }finally{globalThis.fetch=originalFetch;}
+});
+
 test("scene revisions retain locally synthesized audio through a short-lived worker grant",async()=>{
  const kv=fakeKv();seed(kv);
  const jobKey=`youtube:video-job:${userId}:${jobId}`;
