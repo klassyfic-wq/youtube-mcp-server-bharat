@@ -330,6 +330,17 @@ for frame in range(0, frames):
     action = active_cue["name"] if active_cue else base_action
     intensity = float(active_cue.get("intensity", 1.0)) if active_cue else float(motion_profile.get("intensity", 1.0))
     speed = float(active_cue.get("speed", 1.0)) if active_cue else float(motion_profile.get("speed", 1.0))
+    # Ease each timed clip from/to the neutral pose. This prevents abrupt
+    # pose snaps at cue boundaries while keeping the timeline deterministic.
+    blend_weight = 1.0
+    if active_cue:
+        blend_seconds = float(active_cue.get("blendSeconds", 0.22))
+        if blend_seconds > 0:
+            blend_in = max(0.0, min(1.0, (t - active_cue["startSeconds"]) / blend_seconds))
+            blend_out = max(0.0, min(1.0, (active_cue["endSeconds"] - t) / blend_seconds))
+            blend_weight = min(blend_in, blend_out)
+            blend_weight = blend_weight * blend_weight * (3.0 - 2.0 * blend_weight)
+    intensity *= blend_weight
     phase = t * (2 * math.pi) * speed
     gait = math.sin(phase * (3.2 if action == "run" else 1.8))
     bob = 0.035 * math.sin(phase * 2)
@@ -344,6 +355,10 @@ for frame in range(0, frames):
         root.rotation_euler.z = math.sin(phase * 0.7) * 0.25
     if action == "sit":
         root.location.z -= 0.32
+    root.location.z *= blend_weight
+    root.rotation_euler.x *= blend_weight
+    root.rotation_euler.y *= blend_weight
+    root.rotation_euler.z *= blend_weight
     key(root, frame, location=root.location.copy(), rotation=root.rotation_euler.copy())
     for label, sign in (("L", -1), ("R", 1)):
         arm = shoulders[label]
@@ -369,6 +384,9 @@ for frame in range(0, frames):
         elif action in ("walk", "run"):
             upper_rot = [0, 0, math.radians(22*gait*sign*intensity)]
             elbow_rot = [math.radians(10 + 9*abs(gait)), 0, 0]
+        upper_rot = [value * blend_weight for value in upper_rot]
+        elbow_rot = [value * blend_weight for value in elbow_rot]
+        wrist_rot = [value * blend_weight for value in wrist_rot]
         key(arm["shoulder"], frame, rotation=upper_rot)
         key(arm["elbow"], frame, rotation=elbow_rot)
         key(arm["wrist"], frame, rotation=wrist_rot)
@@ -378,8 +396,8 @@ for frame in range(0, frames):
         leg = legs[label]
         if action in ("walk", "run"):
             key(leg["hip"], frame, rotation=[math.radians(30*gait*sign*intensity), 0, 0])
-            key(leg["knee"], frame, rotation=[math.radians(max(0, -gait*sign)*35), 0, 0])
-            key(leg["ankle"], frame, rotation=[math.radians(8*gait*sign), 0, 0])
+            key(leg["knee"], frame, rotation=[math.radians(max(0, -gait*sign)*35*blend_weight), 0, 0])
+            key(leg["ankle"], frame, rotation=[math.radians(8*gait*sign*blend_weight), 0, 0])
         elif action == "dance":
             key(leg["hip"], frame, rotation=[math.radians(12*math.sin(phase*2+sign)), 0, 0])
             key(leg["knee"], frame, rotation=[math.radians(10*max(0, math.sin(phase*2+sign))), 0, 0])
