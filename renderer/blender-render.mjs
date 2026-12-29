@@ -120,7 +120,11 @@ export function validateBlenderScene(scene, options = {}) {
       if (!Number.isFinite(blendSeconds) || blendSeconds < 0 || blendSeconds > 1 || blendSeconds * 2 > cue.endSeconds - cue.startSeconds) throw new Error("3D cast expression cue blendSeconds must fit inside the cue.");
       return { expression: cue.expression, startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, blendSeconds };
     }).sort((a,b) => a.startSeconds - b.startSeconds) : [];
-    return { id: actor.id, action, expression, positionX, scale, palette, dialogue, dialogueStartSeconds, dialogueDurationSeconds, actionCues, mouthCues, expressionCues };
+    const actorRigInput = actor.rigProfile ?? rigProfile;
+    const actorRigProfile = typeof actorRigInput === "string"
+      ? resolveRigProfile(actorRigInput)
+      : resolveRigProfile(actorRigInput?.name ?? rigProfile.name, actorRigInput);
+    return { id: actor.id, action, expression, positionX, scale, palette, rigProfile: actorRigProfile, dialogue, dialogueStartSeconds, dialogueDurationSeconds, actionCues, mouthCues, expressionCues };
   }) : [];
   if (actors.length > 3) throw new Error("A Blender scene supports up to four characters including the lead character.");
   const validCameraTargets = new Set(["lead", ...actors.map(actor => actor.id)]);
