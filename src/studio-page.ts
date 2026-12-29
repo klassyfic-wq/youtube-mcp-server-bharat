@@ -42,8 +42,9 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 <div class="field"><label for="duration">Duration</label><select id="duration"><option value="15 seconds">15 seconds</option><option value="30 seconds">30 seconds</option><option value="1 minute">1 minute</option><option value="3 minutes" disabled>3 minutes · coming soon</option></select></div>
 <div class="field"><label for="ratio">Video format</label><select id="ratio"><option value="16:9">YouTube · 16:9</option><option value="9:16">Reels / Shorts · 9:16</option><option value="1:1">Square · 1:1</option></select></div>
 <div class="field"><label for="voice">Audio</label><select id="voice"><option value="instrumental">Local instrumental only</option><option value="self-hosted">Self-hosted voice + lip-sync where dialogue is identified</option></select></div>
+<div class="field"><label for="tts-provider">Speech provider</label><select id="tts-provider"><option value="indic-parler" selected>Indic Parler · asynchronous self-hosted</option><option value="mithi">Mithi v2 Flash · self-hosted experimental</option></select><p class="hint">Indic Parler uses queued synthesis to avoid long browser requests. Mithi is a separate self-hosted provider and may take longer.</p></div>
 <div class="field"><label for="voice-style">Voice style</label><select id="voice-style"><option value="default">Natural / default</option><option value="warm">Warm</option><option value="formal">Formal</option></select></div>
-<div class="field"><label for="mithi-voice">Mithi voice</label><select id="mithi-voice"><option value="satvik" selected>Satvik</option><option value="anirban">Anirban</option><option value="nakul">Nakul</option><option value="vasant">Vasant</option><option value="siddhant">Siddhant</option><option value="charvi">Charvi</option><option value="ahana">Ahana</option><option value="vaidehi">Vaidehi</option><option value="malini">Malini</option><option value="jahnavi">Jahnavi</option></select><p class="hint">Used only when the self-hosted Mithi provider is configured; otherwise the configured local Indic voice is used.</p></div>
+<div class="field"><label for="mithi-voice">Mithi voice</label><select id="mithi-voice"><option value="satvik" selected>Satvik</option><option value="anirban">Anirban</option><option value="nakul">Nakul</option><option value="vasant">Vasant</option><option value="siddhant">Siddhant</option><option value="charvi">Charvi</option><option value="ahana">Ahana</option><option value="vaidehi">Vaidehi</option><option value="malini">Malini</option><option value="jahnavi">Jahnavi</option></select><p class="hint">Used only with Mithi v2 Flash. Indic Parler uses its configured language/style voice.</p></div>
 </div>
 <div class="two">
 <div class="field"><label for="resolution">Output resolution</label><select id="resolution"><option value="1080p" selected>Full HD · 1080p</option><option value="720p">HD · 720p</option></select></div>
@@ -179,28 +180,50 @@ async function waitForInitialPreview(jobId){
  }
  throw new Error('Initial render is still running. Use Refresh render status, then continue voice work from Claude with this job ID: '+jobId);
 }
-async function addSelfHostedVoice(created,language,style,mithiVoice){
+async function pollQueuedVoice(jobId,sceneNumber,characterId){
+ for(let attempt=0;attempt<225;attempt++){
+  const status=await callStudioTool('get_video_scene_voice_status',{jobId,sceneNumber,...(characterId?{characterId}:{})});
+  if(status.status==='completed')return status;
+  if(status.status==='failed')throw new Error('Self-hosted speech failed for scene '+sceneNumber+'.');
+  jobStatus.textContent='Self-hosted speech is '+status.status+' · scene '+sceneNumber+(characterId?' · speaker '+characterId:'')+' · check '+(attempt+1)+'/225…';
+  await new Promise(resolve=>setTimeout(resolve,8000));
+ }
+ throw new Error('Speech is still processing. Your queued job is preserved; tap Resume voice processing to continue without submitting a duplicate.');
+}
+async function addSelfHostedVoice(created,language,style,mithiVoice,provider){
  const scenes=created.scenePlan&&Array.isArray(created.scenePlan.scenes)?created.scenePlan.scenes:[];
  if(!scenes.length)throw new Error('Storyboard scenes were not returned; cannot attach self-hosted voice.');
  await waitForInitialPreview(created.jobId);
  for(let index=0;index<scenes.length;index++){
   const scene=scenes[index],cast=Array.isArray(scene.sceneCast)?scene.sceneCast:[];
   const speakers=cast.filter(actor=>typeof actor.dialogue==='string'&&actor.dialogue.trim()).sort((a,b)=>(Number(a.dialogueStartSeconds)||0)-(Number(b.dialogueStartSeconds)||0));
-  const dialogueText=speakers.map(actor=>actor.dialogue.trim()).join(' ').replace(/\s+/g,' ').trim();
-  const narration=String(scene.narration||'').replace(/\s+/g,' ').trim();
+  const dialogueText=speakers.map(actor=>actor.dialogue.trim()).join(' ').replace(/\\s+/g,' ').trim();
+  const narration=String(scene.narration||'').replace(/\\s+/g,' ').trim();
   const speakerDialogueMatches=!!speakers.length&&dialogueText===narration;
-  if(speakerDialogueMatches){
-   for(const actor of speakers){
-    await callStudioTool('synthesize_video_scene_voice',{jobId:created.jobId,sceneNumber:scene.sceneNumber,language,style,mithiVoice,characterId:actor.id,startSeconds:Number(actor.dialogueStartSeconds)||0});
+  const submitAndWait=async(characterId,text,startSeconds)=>{
+   const args={jobId:created.jobId,sceneNumber:scene.sceneNumber,language,style,...(characterId?{characterId,startSeconds}:{text})};
+   const queued=await callStudioTool('submit_video_scene_voice',args);
+   if(queued.status!=='queued')throw new Error('Speech queue did not accept scene '+scene.sceneNumber+'.');
+   return pollQueuedVoice(created.jobId,scene.sceneNumber,characterId);
+  };
+  if(provider==='mithi'){
+   if(speakerDialogueMatches){
+    for(const actor of speakers)await callStudioTool('synthesize_video_scene_voice',{jobId:created.jobId,sceneNumber:scene.sceneNumber,language,style,mithiVoice,characterId:actor.id,startSeconds:Number(actor.dialogueStartSeconds)||0});
+    if(speakers.length>1||speakers.some(actor=>(Number(actor.dialogueStartSeconds)||0)>0))await callStudioTool('mix_video_scene_dialogue',{jobId:created.jobId,sceneNumber:scene.sceneNumber});
+    for(const actor of speakers)await callStudioTool('align_video_scene_lipsync',{jobId:created.jobId,sceneNumber:scene.sceneNumber,characterId:actor.id,language});
+   }else{
+    await callStudioTool('synthesize_video_scene_voice',{jobId:created.jobId,sceneNumber:scene.sceneNumber,language,style,mithiVoice,text:narration});
    }
-   if(cast.length>1||speakers.some(actor=>(Number(actor.dialogueStartSeconds)||0)>0)){
+  }else if(speakerDialogueMatches){
+   for(const actor of speakers)await submitAndWait(actor.id,undefined,Number(actor.dialogueStartSeconds)||0);
+   if(speakers.length>1||speakers.some(actor=>(Number(actor.dialogueStartSeconds)||0)>0)){
     await callStudioTool('mix_video_scene_dialogue',{jobId:created.jobId,sceneNumber:scene.sceneNumber});
-   }
-   for(const actor of speakers){
-    await callStudioTool('align_video_scene_lipsync',{jobId:created.jobId,sceneNumber:scene.sceneNumber,characterId:actor.id,language});
+    for(const actor of speakers)await callStudioTool('align_video_scene_lipsync',{jobId:created.jobId,sceneNumber:scene.sceneNumber,characterId:actor.id,language});
+   }else{
+    await callStudioTool('align_video_scene_lipsync',{jobId:created.jobId,sceneNumber:scene.sceneNumber,characterId:speakers[0].id,language});
    }
   }else{
-   await callStudioTool('synthesize_video_scene_voice',{jobId:created.jobId,sceneNumber:scene.sceneNumber,language,style,mithiVoice,text:String(scene.narration||'')});
+   await submitAndWait(undefined,narration,0);
   }
   jobStatus.textContent='Self-hosted voice processed · scene '+(index+1)+' of '+scenes.length+'…';
  }
@@ -242,7 +265,7 @@ createJobButton.addEventListener('click',async()=>{
   refreshJobButton.style.display='block';
   if(document.getElementById('voice').value==='self-hosted'){
    jobStatus.textContent='Initial private animation queued. Waiting for it to finish before adding self-hosted speech…';
-   await addSelfHostedVoice(created,language,document.getElementById('voice-style').value,document.getElementById('mithi-voice').value);
+   await addSelfHostedVoice(created,language,document.getElementById('voice-style').value,document.getElementById('mithi-voice').value,document.getElementById('tts-provider').value);
   }else{
    jobStatus.textContent='Animation job queued · '+created.jobId+'\nStage: '+created.stage+' · Status: '+created.status+'\nAI-planned scenes · reusable character rig · local frame-by-frame animation · Private preview only.';
   }
