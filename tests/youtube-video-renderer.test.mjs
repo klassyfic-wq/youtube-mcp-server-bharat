@@ -281,8 +281,9 @@ test("natural-language scene revision uses the free AI provider and queues a tar
  try{
   const result=parse(await server.handlers.get("revise_video_scene")({jobId,sceneNumber:1,patch:{},instructions:"Make the character look surprised."}));
   assert.equal(result.status,"rendering");
-  assert.equal(result.aiRevision.tier,"free-only");
+  assert.equal(result.aiRevision.tier,"free");
   assert.equal(result.aiRevision.paidFallbackAllowed,false);
+  assert.equal(result.aiRevision.model,"free-model");
   assert.equal(aiRequest.model,"free-model");
   assert.equal(aiRequest.messages[0].role,"system");
   assert.match(aiRequest.messages[0].content,/Return JSON only/);
