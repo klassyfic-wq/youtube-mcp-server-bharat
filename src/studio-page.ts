@@ -66,7 +66,7 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 <div id="job-controls" style="display:none;margin-top:14px">
 <button class="primary" id="create-job" type="button">Generate private animated video</button>
 <p class="hint" id="job-status" role="status" aria-live="polite">Preview your brief first. Code-based rendering starts without paid media-provider calls.</p>
-<button class="primary" id="refresh-job" type="button" style="display:none">Refresh render status</button>
+<button class="primary" id="refresh-job" type="button" style="display:none">Refresh render status</button><button class="primary" id="resume-voice" type="button" style="display:none">Resume voice processing</button>
 <video id="video-preview" controls playsinline style="display:none;width:100%;margin-top:14px;border-radius:12px;background:#000"></video><a id="download-preview" href="#" download style="display:none;color:#ffd39a;margin-top:10px">Download private MP4</a>
 </div>
 <div class="steps"><div class="step"><span class="num">1</span><span>Review your story and creative settings.</span></div><div class="step"><span class="num">2</span><span>Plan scenes, create a reusable character rig, render frame-by-frame movement, and optionally synthesize self-hosted speech with speaker lip-sync.</span></div><div class="step"><span class="num">3</span><span>Refresh render status, watch the private MP4, and download it for review.</span></div></div>
@@ -127,6 +127,7 @@ let mcpSessionId=null;
 let mcpInitialized=false;
 let mcpRequestId=0;
 let activeJobId=null;
+let voiceResumeContext=null;
 async function mcpRequest(method,params,notification=false){
  if(!studioAccessToken)throw new Error('Connect Google / YouTube first.');
  const headers={'Authorization':'Bearer '+studioAccessToken,'Content-Type':'application/json','Accept':'application/json, text/event-stream'};
@@ -170,6 +171,7 @@ const jobControls=document.getElementById('job-controls');
 const jobStatus=document.getElementById('job-status');
 const createJobButton=document.getElementById('create-job');
 const refreshJobButton=document.getElementById('refresh-job');
+const resumeVoiceButton=document.getElementById('resume-voice');
 async function waitForInitialPreview(jobId){
  for(let attempt=0;attempt<90;attempt++){
   const status=await callStudioTool('get_video_render_status',{jobId});
@@ -201,10 +203,18 @@ async function addSelfHostedVoice(created,language,style,mithiVoice,provider){
   const narration=String(scene.narration||'').replace(/\\s+/g,' ').trim();
   const speakerDialogueMatches=!!speakers.length&&dialogueText===narration;
   const submitAndWait=async(characterId,text,startSeconds)=>{
+   const marker='studio_voice_done:'+created.jobId+':'+scene.sceneNumber+':'+(characterId||'narration');
+   if(sessionStorage.getItem(marker)==='1')return {status:'completed',resumed:true};
    const args={jobId:created.jobId,sceneNumber:scene.sceneNumber,language,style,...(characterId?{characterId,startSeconds}:{text})};
-   const queued=await callStudioTool('submit_video_scene_voice',args);
-   if(queued.status!=='queued')throw new Error('Speech queue did not accept scene '+scene.sceneNumber+'.');
-   return pollQueuedVoice(created.jobId,scene.sceneNumber,characterId);
+   try{
+    const queued=await callStudioTool('submit_video_scene_voice',args);
+    if(queued.status!=='queued')throw new Error('Speech queue did not accept scene '+scene.sceneNumber+'.');
+   }catch(error){
+    if(!(error instanceof Error)||!error.message.toLowerCase().includes('already pending'))throw error;
+   }
+   const completed=await pollQueuedVoice(created.jobId,scene.sceneNumber,characterId);
+   sessionStorage.setItem(marker,'1');
+   return completed;
   };
   if(provider==='mithi'){
    if(speakerDialogueMatches){
@@ -265,12 +275,24 @@ createJobButton.addEventListener('click',async()=>{
   refreshJobButton.style.display='block';
   if(document.getElementById('voice').value==='self-hosted'){
    jobStatus.textContent='Initial private animation queued. Waiting for it to finish before adding self-hosted speech…';
-   await addSelfHostedVoice(created,language,document.getElementById('voice-style').value,document.getElementById('mithi-voice').value,document.getElementById('tts-provider').value);
+   voiceResumeContext={created,language,style:document.getElementById('voice-style').value,mithiVoice:document.getElementById('mithi-voice').value,provider:document.getElementById('tts-provider').value};
+   await addSelfHostedVoice(created,voiceResumeContext.language,voiceResumeContext.style,voiceResumeContext.mithiVoice,voiceResumeContext.provider);
+   resumeVoiceButton.style.display='none';voiceResumeContext=null;
   }else{
    jobStatus.textContent='Animation job queued · '+created.jobId+'\nStage: '+created.stage+' · Status: '+created.status+'\nAI-planned scenes · reusable character rig · local frame-by-frame animation · Private preview only.';
   }
- }catch(error){jobStatus.textContent=(error instanceof Error?error.message:'Could not start animation workflow.')+(activeJobId?'\nCurrent private job ID: '+activeJobId+'. You can continue voice/lip-sync steps from Claude without creating another job.':'');}
+ }catch(error){const message=error instanceof Error?error.message:'Could not start animation workflow.';jobStatus.textContent=message+(activeJobId?'\nCurrent private job ID: '+activeJobId+'.':'');if(voiceResumeContext&&voiceResumeContext.provider==='indic-parler'&&message.includes('Resume voice processing'))resumeVoiceButton.style.display='block';}
  finally{createJobButton.disabled=false;}
+});
+resumeVoiceButton.addEventListener('click',async()=>{
+ if(!voiceResumeContext)return;
+ resumeVoiceButton.disabled=true;jobStatus.textContent='Resuming queued self-hosted speech…';
+ try{
+  const ctx=voiceResumeContext;
+  await addSelfHostedVoice(ctx.created,ctx.language,ctx.style,ctx.mithiVoice,ctx.provider);
+  resumeVoiceButton.style.display='none';voiceResumeContext=null;
+ }catch(error){jobStatus.textContent=error instanceof Error?error.message:'Could not resume speech processing.';if(jobStatus.textContent.includes('Resume voice processing'))resumeVoiceButton.style.display='block';}
+ finally{resumeVoiceButton.disabled=false;}
 });
 refreshJobButton.addEventListener('click',async()=>{
  if(!activeJobId)return;
