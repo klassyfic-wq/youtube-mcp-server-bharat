@@ -33,8 +33,11 @@ test("Studio page serves a no-store HTML brief preview on GET", async () => {
   assert.match(html, /characterExpression/);
   assert.match(html, /Cinematic camera shot/);
   assert.match(html, /Camera focus character/);
-  assert.match(html, /Second camera shot/);
-  assert.match(html, /cameraCues\.push/);
+  assert.match(html, /Additional camera shots · up to 8 total/);
+  assert.match(html, /Add camera shot/);
+  assert.match(html, /cameraShotRows/);
+  assert.match(html, /cameraSegments/);
+  assert.match(html, /cameraStarts/);
   assert.match(html, /Reusable 3D character rig/);
   assert.match(html, /3D lighting preset/);
   assert.match(html, /3D particle effect/);
