@@ -44,7 +44,13 @@ export async function submitIndicParlerSpeech({text,language,style="default",des
  if(!["default","warm","formal"].includes(style))throw new Error("Unsupported Indic TTS voice style.");
  const identityToken=await cloudRunIdentityToken(serviceUrl.origin);
  const response=await fetch(new URL("/batch/synthesize",serviceUrl),{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json","X-API-Key":apiKey,"Authorization":"Bearer "+identityToken},body:JSON.stringify({text,lang,style,...(typeof description==="string"&&description.trim()?{description:description.trim().slice(0,300)}:{})}),signal:AbortSignal.timeout(30000)});
- if(!response.ok)throw new Error("Self-hosted Indic TTS submit failed: HTTP "+response.status);
+ if(!response.ok){
+  let detail="";
+  try{
+   detail=(await response.text()).replace(/Bearer\s+\S+/gi,"Bearer [redacted]").replace(/[\x00-\x1f\x7f]/g," ").replace(/\s+/g," ").trim().slice(0,300);
+  }catch{}
+  throw new Error("Self-hosted Indic TTS submit failed: HTTP "+response.status+(detail?"; response: "+detail:""));
+ }
  const queued=await response.json();
  if(typeof queued.job_id!=="string"||!/^batch_[A-Za-z0-9_-]{1,120}$/.test(queued.job_id))throw new Error("Indic TTS returned an invalid batch job ID.");
  return {batchId:queued.job_id,provider:"indic-parler-self-hosted",language:lang,status:"queued"};
