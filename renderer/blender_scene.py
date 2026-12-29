@@ -669,6 +669,35 @@ if cast:
                 continue
             clone.data.materials.clear()
             clone.data.materials.append(chosen_material)
+        # Apply the same reusable proportion contract to every cast rig, rather
+        # than scaling only the actor wrapper. This keeps hands, joint pivots and
+        # limb lengths consistent with the selected character profile.
+        actor_profile = actor_cfg.get("rigProfile", {})
+        def scale_axis(obj, axis, factor):
+            value = obj.location.copy()
+            value[axis] *= float(factor)
+            obj.location = value
+        def scale_object(obj, factor):
+            obj.scale = tuple(float(value) * float(factor) for value in obj.scale)
+        for original in source_objects:
+            clone = object_map[original]
+            object_name = original.name
+            if object_name == "Head pivot":
+                scale_object(clone, actor_profile.get("headScale", 1.0))
+            elif object_name == "Torso":
+                scale_object(clone, actor_profile.get("torsoScale", 1.0))
+            elif object_name.startswith("Shoulder pivot "):
+                scale_axis(clone, 0, actor_profile.get("shoulderWidth", 1.0))
+            elif object_name.startswith(("Elbow pivot ", "Wrist pivot ")):
+                clone.location *= float(actor_profile.get("armLength", 1.0))
+            elif object_name.startswith("Hip pivot "):
+                scale_axis(clone, 0, actor_profile.get("shoulderWidth", 1.0))
+            elif object_name.startswith("Knee pivot "):
+                scale_axis(clone, 2, actor_profile.get("legLength", 1.0))
+            elif object_name.startswith("Ankle pivot "):
+                scale_axis(clone, 2, actor_profile.get("legLength", 1.0))
+            elif object_name.startswith(("Palm ", "Finger base ", "Thumb base ")):
+                scale_object(clone, actor_profile.get("handScale", 1.0))
         actor_root = object_map[root]
         hand_targets[actor_cfg["id"]] = {
             "left": object_map[shoulders["L"]["wrist"]],
