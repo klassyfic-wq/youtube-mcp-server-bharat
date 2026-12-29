@@ -124,9 +124,13 @@ export function validateBlenderScene(scene, options = {}) {
     const actorRigProfile = typeof actorRigInput === "string"
       ? resolveRigProfile(actorRigInput)
       : resolveRigProfile(actorRigInput?.name ?? rigProfile.name, actorRigInput);
-    return { id: actor.id, action, expression, positionX, scale, palette, rigProfile: actorRigProfile, dialogue, dialogueStartSeconds, dialogueDurationSeconds, actionCues, mouthCues, expressionCues };
+    const gazeTarget = actor.gazeTarget === undefined ? "camera" : actor.gazeTarget;
+    if (typeof gazeTarget !== "string" || !/^(camera|lead|[a-z0-9_-]{1,64})$/i.test(gazeTarget) || gazeTarget === actor.id) throw new Error("3D cast gazeTarget must be camera, lead or another cast member.");
+    return { id: actor.id, action, expression, positionX, scale, palette, rigProfile: actorRigProfile, gazeTarget, dialogue, dialogueStartSeconds, dialogueDurationSeconds, actionCues, mouthCues, expressionCues };
   }) : [];
   if (actors.length > 3) throw new Error("A Blender scene supports up to four characters including the lead character.");
+  const validActorTargets = new Set(["lead", ...actors.map(actor => actor.id)]);
+  for (const actor of actors) if (actor.gazeTarget !== "camera" && !validActorTargets.has(actor.gazeTarget)) throw new Error("Cast gazeTarget references a character that is not present in this scene.");
   const validCameraTargets = new Set(["lead", ...actors.map(actor => actor.id)]);
   for (const cue of cameraCues) {
     if (cue.targetActorId && !validCameraTargets.has(cue.targetActorId)) throw new Error("Camera cue targets a character that is not present in this scene.");
