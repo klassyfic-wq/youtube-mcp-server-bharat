@@ -537,6 +537,10 @@ if cast:
         actor_legs = {label: object_map[legs[label]["hip"]] for label in ("L", "R")}
         actor_knees = {label: object_map[legs[label]["knee"]] for label in ("L", "R")}
         actor_mouth = object_map[mouth]
+        actor_eyes = [object_map[obj] for obj in eye_parts]
+        actor_brows = [(object_map[brow], side) for brow, side in brow_parts]
+        actor_fingers = {label: [object_map[pivot] for pivot in shoulders[label]["fingers"]] for label in ("L", "R")}
+        actor_thumbs = {label: object_map[shoulders[label]["thumbPivot"]] for label in ("L", "R")}
         actor_cues = actor_cfg.get("actionCues", [])
         actor_base_action = actor_cfg.get("action", "idle")
         actor_expression = actor_cfg.get("expression", "happy")
@@ -545,15 +549,23 @@ if cast:
             cue = next((item for item in actor_cues if item["startSeconds"] <= time_seconds < item["endSeconds"]), None)
             dialogue_active = bool(actor_cfg.get("dialogue")) and float(actor_cfg.get("dialogueStartSeconds", 0)) <= time_seconds < float(actor_cfg.get("dialogueStartSeconds", 0)) + float(actor_cfg.get("dialogueDurationSeconds", 0))
             actor_action = "talk" if dialogue_active else (cue["action"] if cue else actor_base_action)
+            actor_blend = 1.0
+            if cue and not dialogue_active:
+                blend_seconds = float(cue.get("blendSeconds", 0.22))
+                if blend_seconds > 0:
+                    blend_in = max(0.0, min(1.0, (time_seconds - cue["startSeconds"]) / blend_seconds))
+                    blend_out = max(0.0, min(1.0, (cue["endSeconds"] - time_seconds) / blend_seconds))
+                    actor_blend = min(blend_in, blend_out)
+                    actor_blend = actor_blend * actor_blend * (3.0 - 2.0 * actor_blend)
             phase_actor = time_seconds * (2 * math.pi) * (3.2 if actor_action == "run" else 1.8)
             gait_actor = math.sin(phase_actor)
-            bob_actor = 0.035 * math.sin(phase_actor * 2)
+            bob_actor = 0.035 * math.sin(phase_actor * 2) * actor_blend
             actor_root.location = (0, 0, bob_actor)
-            actor_root.rotation_euler = (0, 0, math.sin(phase_actor * 0.5) * 0.65 if actor_action == "turn" else 0)
+            actor_root.rotation_euler = (0, 0, math.sin(phase_actor * 0.5) * 0.65 * actor_blend if actor_action == "turn" else 0)
             if actor_action == "jump":
-                actor_root.location.z += max(0, math.sin(phase_actor * 1.5)) * 0.85
+                actor_root.location.z += max(0, math.sin(phase_actor * 1.5)) * 0.85 * actor_blend
             elif actor_action == "sit":
-                actor_root.location.z -= 0.32
+                actor_root.location.z -= 0.32 * actor_blend
             key(actor_root, frame, location=actor_root.location.copy(), rotation=actor_root.rotation_euler.copy())
             for label, sign in (("L", -1), ("R", 1)):
                 arm_rotation = [0, 0, 0]
@@ -573,16 +585,37 @@ if cast:
                     arm_rotation = [math.radians(8 * math.sin(phase_actor)), 0, math.radians((-48 if label == "R" else 48) + 18 * math.sin(phase_actor * 2))]
                 elif actor_action == "talk":
                     arm_rotation = [0, 0, math.radians((-10 if label == "R" else 10) + 6 * math.sin(phase_actor * 3))]
+                arm_rotation = [value * actor_blend for value in arm_rotation]
+                elbow_rotation = [value * actor_blend for value in elbow_rotation]
+                wrist_rotation = [value * actor_blend for value in wrist_rotation]
                 key(actor_shoulders[label], frame, rotation=arm_rotation)
                 key(actor_elbows[label], frame, rotation=elbow_rotation)
                 key(actor_wrists[label], frame, rotation=wrist_rotation)
+                for finger_index, finger_pivot in enumerate(actor_fingers[label]):
+                    if actor_action == "point" and label == "R":
+                        curl = 0.0 if finger_index == 1 else 0.72
+                    elif actor_action in ("wave", "talk"):
+                        curl = 0.16 + 0.10 * math.sin(phase_actor * 2 + finger_index)
+                    else:
+                        curl = 0.10 + 0.06 * math.sin(phase_actor * 2 + finger_index)
+                    key(finger_pivot, frame, rotation=[curl * actor_blend, 0, 0])
+                thumb_curl = 0.34 if actor_action == "point" and label == "R" else 0.12 + 0.05 * math.sin(phase_actor * 2)
+                key(actor_thumbs[label], frame, rotation=[thumb_curl * actor_blend, 0, math.radians(sign * 18) * actor_blend])
                 if actor_action in ("walk", "run"):
-                    key(actor_legs[label], frame, rotation=[math.radians(30 * gait_actor * sign), 0, 0])
-                    key(actor_knees[label], frame, rotation=[math.radians(max(0, -gait_actor * sign) * 35), 0, 0])
+                    key(actor_legs[label], frame, rotation=[math.radians(30 * gait_actor * sign * actor_blend), 0, 0])
+                    key(actor_knees[label], frame, rotation=[math.radians(max(0, -gait_actor * sign) * 35 * actor_blend), 0, 0])
                 elif actor_action == "sit":
-                    key(actor_legs[label], frame, rotation=[math.radians(72), 0, 0])
-                    key(actor_knees[label], frame, rotation=[math.radians(-82), 0, 0])
-            actor_mouth.scale.z = 0.11 if actor_expression == "surprised" else (0.055 + 0.035 * abs(math.sin(phase_actor * 5)) if actor_action == "talk" else 0.055)
+                    key(actor_legs[label], frame, rotation=[math.radians(72 * actor_blend), 0, 0])
+                    key(actor_knees[label], frame, rotation=[math.radians(-82 * actor_blend), 0, 0])
+            blink_actor = 0.08 if frame % max(18, fps * 3) in (0, 1) else 1.0
+            for eye in actor_eyes:
+                eye.scale.z = (0.18 if eye.name.startswith("Eye white") else 0.095) * blink_actor
+                eye.keyframe_insert(data_path="scale", frame=frame)
+            for brow, side in actor_brows:
+                brow.rotation_euler.x = math.radians(-5 if actor_expression == "angry" else 7 if actor_expression == "sad" else -3 if actor_expression == "surprised" else 0)
+                brow.rotation_euler.z = math.radians(side * (4 if actor_expression == "angry" else -3 if actor_expression == "sad" else 2 if actor_expression == "happy" else 0))
+                brow.keyframe_insert(data_path="rotation_euler", frame=frame)
+            actor_mouth.scale.z = 0.11 if actor_expression == "surprised" else (0.045 if actor_expression == "angry" else (0.055 + 0.035 * abs(math.sin(phase_actor * 5)) if actor_action == "talk" else 0.055))
             actor_mouth.keyframe_insert(data_path="scale", frame=frame)
 
 # Attach held props to the requested character hand with animated Child Of
