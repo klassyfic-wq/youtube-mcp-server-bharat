@@ -67,6 +67,10 @@ export function validateBlenderScene(scene, options = {}) {
     return { id: actor.id, action, expression, positionX, scale, palette, dialogue, dialogueStartSeconds, dialogueDurationSeconds, actionCues, mouthCues };
   }) : [];
   if (actors.length > 3) throw new Error("A Blender scene supports up to four characters including the lead character.");
+  const validCameraTargets = new Set(["lead", ...actors.map(actor => actor.id)]);
+  for (const cue of cameraCues) {
+    if (cue.targetActorId && !validCameraTargets.has(cue.targetActorId)) throw new Error("Camera cue targets a character that is not present in this scene.");
+  }
   const validPropActors = new Set(["lead", ...actors.map(actor => actor.id)]);
   for (const interaction of propInteractions) {
     if (!validPropActors.has(interaction.actorId)) throw new Error("Prop interaction references an actor that is not present in this scene.");
