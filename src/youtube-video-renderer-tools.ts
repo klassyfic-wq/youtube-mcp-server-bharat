@@ -249,8 +249,8 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
 
   server.registerTool("synthesize_video_scene_voice",{
     description:"Generate local speech using Mithi v2 Flash when configured, otherwise the existing self-hosted Indic Parler service or compatible Piper voice model. No paid TTS fallback. Can create scene narration or a timed character-specific dialogue track.",
-    inputSchema:{jobId:z.string().uuid(),sceneNumber:z.number().int().positive(),language:z.enum(["Marathi","Hindi","English"]).optional(),style:z.enum(["default","warm","formal"]).default("default"),characterId:z.string().regex(/^[a-z0-9_-]{1,64}$/i).optional(),startSeconds:z.number().min(0).max(30).optional().describe("Optional dialogue offset in seconds; defaults to the selected cast member's dialogueStartSeconds when present."),voiceDescription:z.string().trim().max(300).optional(),mithiVoice:z.enum(["satvik","anirban","nakul","vasant","siddhant","charvi","ahana","vaidehi","malini","jahnavi"]).optional().describe("Optional Mithi v2 Flash voice; only used when the Mithi self-hosted provider is configured."),text:z.string().trim().min(1).max(5000).optional()},
-  },async({jobId,sceneNumber,language,style,characterId,startSeconds:requestedStartSeconds,voiceDescription,mithiVoice,text})=>{
+    inputSchema:{jobId:z.string().uuid(),sceneNumber:z.number().int().positive(),language:z.enum(["Marathi","Hindi","English"]).optional(),style:z.enum(["default","warm","formal"]).default("default"),characterId:z.string().regex(/^[a-z0-9_-]{1,64}$/i).optional(),startSeconds:z.number().min(0).max(30).optional().describe("Optional dialogue offset in seconds; defaults to the selected cast member's dialogueStartSeconds when present."),voiceDescription:z.string().trim().max(300).optional(),mithiVoice:z.enum(["satvik","anirban","nakul","vasant","siddhant","charvi","ahana","vaidehi","malini","jahnavi"]).optional().describe("Optional Mithi v2 Flash voice; only used when the Mithi self-hosted provider is configured."),ttsProvider:z.enum(["auto","edge-tts"]).default("auto").describe("Use edge-tts explicitly for a benchmark; auto preserves the currently configured self-hosted provider."),edgeTtsVoice:z.enum(["mr-IN-AarohiNeural","mr-IN-ManoharNeural","hi-IN-SwaraNeural","hi-IN-MadhurNeural","en-IN-NeerjaNeural","en-IN-PrabhatNeural"]).optional().describe("Optional Edge TTS voice; must match the selected language."),text:z.string().trim().min(1).max(5000).optional()},
+  },async({jobId,sceneNumber,language,style,characterId,startSeconds:requestedStartSeconds,voiceDescription,mithiVoice,ttsProvider,edgeTtsVoice,text})=>{
     try{
       const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");
       const rawJob=await env.OAUTH_KV.get(jobKey(userId,jobId));if(!rawJob)throw new Error("Video job not found or expired.");
@@ -270,7 +270,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
         speechText=typeof track.narrationText==="string"?track.narrationText:undefined;
       }
       if(typeof speechText!=="string"||!speechText.trim())throw new Error("No dialogue text is available for this scene or character.");
-      const endpoint=rendererBase(env);const upstream=await fetch(new URL("/v1/audio/local-speech",endpoint),{method:"POST",headers:{Authorization:`Bearer ${rendererApiKey(env)}`,"Content-Type":"application/json"},body:JSON.stringify({text:speechText,language:language??manifest.language,style,voiceDescription,mithiVoice}),signal:AbortSignal.timeout(30*60*1000)});
+      const endpoint=rendererBase(env);const upstream=await fetch(new URL("/v1/audio/local-speech",endpoint),{method:"POST",headers:{Authorization:`Bearer ${rendererApiKey(env)}`,"Content-Type":"application/json"},body:JSON.stringify({text:speechText,language:language??manifest.language,style,voiceDescription,mithiVoice,provider:ttsProvider,edgeTtsVoice}),signal:AbortSignal.timeout(ttsProvider==="edge-tts"?240000:30*60*1000)});
       if(!upstream.ok)throw await rendererFailure(upstream,"Local TTS provider returned");
       const bytes=new Uint8Array(await upstream.arrayBuffer());if(!bytes.length||bytes.length>(characterId?4:15)*1024*1024)throw new Error("Local TTS audio is empty or exceeds the private artifact limit.");
       let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));
@@ -281,7 +281,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
         await env.OAUTH_KV.put(speakerAudioKey(userId,jobId,sceneNumber,characterId),encodedAudio,{expirationTtl:30*24*60*60});
         if(cast.length===1&&startSeconds===0){await env.OAUTH_KV.put(audioKey(userId,jobId,sceneNumber),encodedAudio,{expirationTtl:30*24*60*60});track.audioArtifactRef="local-tts-speaker";track.audioMimeType=audioMimeType;track.narrationText=speechText;}else{track.audioArtifactRef="pending-dialogue-mix";delete track.audioMimeType;}
         const dialogueTracks=Array.isArray(track.dialogueAudioTracks)?track.dialogueAudioTracks as Array<Record<string,unknown>>:[];
-        const next={characterId,audioMimeType,startSeconds,text:speechText,voiceDescription,mithiVoice,provider:upstream.headers.get("x-audio-provider")||"local-tts"};
+        const next={characterId,audioMimeType,startSeconds,text:speechText,voiceDescription,mithiVoice,edgeTtsVoice:ttsProvider==="edge-tts"?edgeTtsVoice:undefined,provider:upstream.headers.get("x-audio-provider")||"local-tts"};
         const prior=dialogueTracks.findIndex(item=>item.characterId===characterId);if(prior>=0)dialogueTracks[prior]=next;else dialogueTracks.push(next);
         track.dialogueAudioTracks=dialogueTracks;
       }else{
