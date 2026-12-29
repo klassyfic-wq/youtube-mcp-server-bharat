@@ -216,6 +216,7 @@ function renderSceneEditor(scenePlan,editable=false){
   const duration=document.createElement('input');duration.type='number';duration.min='3';duration.max='30';duration.step='1';duration.value=String(scene.durationSeconds);field('Duration (seconds)',duration);
   const action=document.createElement('select');for(const value of ['idle','wave','talk','walk','run','jump','dance','point','turn','sit'])action.add(new Option(value,value));action.value=scene.characterAction||'talk';field('Primary character action',action);
   const expression=document.createElement('select');for(const value of ['happy','sad','surprised','angry','thinking','neutral'])expression.add(new Option(value,value));expression.value=scene.characterExpression||'happy';field('Primary character expression',expression);
+  const shot=document.createElement('select');for(const value of ['wide','medium','close-up','over-shoulder','orbit','tracking'])shot.add(new Option(value,value));shot.value=Array.isArray(scene.cameraCues)&&scene.cameraCues[0]?.shot||'medium';field('Cinematic camera shot',shot);
   const instructions=document.createElement('textarea');instructions.rows=2;instructions.maxLength=2000;instructions.placeholder='उदा. Scene मध्ये character हळू चालू दे आणि चेहऱ्यावर आश्चर्य दाखव…';field('Natural-language revision (optional)',instructions);
   const soundscape=document.createElement('div');soundscape.style.cssText='margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:10px';
   const soundTitle=document.createElement('strong');soundTitle.textContent='Soundscape · music / ambience / SFX';soundscape.append(soundTitle);
@@ -266,7 +267,7 @@ function renderSceneEditor(scenePlan,editable=false){
    const seconds=Number(duration.value);
    if(!Number.isInteger(seconds)||seconds<3||seconds>30){jobStatus.textContent='Scene duration must be between 3 and 30 seconds.';return;}
    save.disabled=true;jobStatus.textContent='Saving scene '+scene.sceneNumber+' and queuing a private revision…';
-   const patch={narrationText:narration.value.trim(),onScreenText:caption.value.trim(),durationSeconds:seconds,characterAction:action.value,characterExpression:expression.value};
+   const patch={narrationText:narration.value.trim(),onScreenText:caption.value.trim(),durationSeconds:seconds,characterAction:action.value,characterExpression:expression.value,cameraCues:[{shot:shot.value,startSeconds:0,endSeconds:seconds,blendSeconds:0.25}]};
    try{
     const result=await callStudioTool('revise_video_scene',{jobId:activeJobId,sceneNumber:scene.sceneNumber,patch,...(instructions.value.trim()?{instructions:instructions.value.trim()}:{})});
     Object.assign(scene,{narration:patch.narrationText,onScreenText:patch.onScreenText,durationSeconds:seconds,characterAction:patch.characterAction,characterExpression:patch.characterExpression});
