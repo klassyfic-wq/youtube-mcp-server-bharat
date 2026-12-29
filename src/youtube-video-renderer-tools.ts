@@ -282,13 +282,13 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
         await env.OAUTH_KV.put(speakerAudioKey(userId,jobId,sceneNumber,characterId),encodedAudio,{expirationTtl:30*24*60*60});
         if(cast.length===1&&startSeconds===0){await env.OAUTH_KV.put(audioKey(userId,jobId,sceneNumber),encodedAudio,{expirationTtl:30*24*60*60});track.audioArtifactRef="local-tts-speaker";track.audioMimeType=audioMimeType;track.narrationText=speechText;}else{track.audioArtifactRef="pending-dialogue-mix";delete track.audioMimeType;}
         const dialogueTracks=Array.isArray(track.dialogueAudioTracks)?track.dialogueAudioTracks as Array<Record<string,unknown>>:[];
-        const next={characterId,audioMimeType,startSeconds,text:speechText,voiceDescription,mithiVoice,edgeTtsVoice:ttsProvider==="edge-tts"?edgeTtsVoice:undefined,provider:upstream.headers.get("x-audio-provider")||"local-tts"};
+        const next={characterId,audioMimeType,startSeconds,text:speechText,voiceDescription,mithiVoice,edgeTtsVoice:ttsProvider==="edge-tts"?actualVoice:undefined,provider:upstream.headers.get("x-audio-provider")||"local-tts",voice:actualVoice,latencyMs};
         const prior=dialogueTracks.findIndex(item=>item.characterId===characterId);if(prior>=0)dialogueTracks[prior]=next;else dialogueTracks.push(next);
         track.dialogueAudioTracks=dialogueTracks;
       }else{
         if(Array.isArray(track.dialogueAudioTracks)&&track.dialogueAudioTracks.length)throw new Error("This scene already has character-specific dialogue tracks. Remove those speaker tracks before replacing them with narration-only audio.");
         await env.OAUTH_KV.put(audioKey(userId,jobId,sceneNumber),encodedAudio,{expirationTtl:30*24*60*60});
-        track.audioArtifactRef="local-tts";track.audioMimeType=audioMimeType;track.narrationText=speechText;
+        track.audioArtifactRef="local-tts";track.audioMimeType=audioMimeType;track.narrationText=speechText;track.ttsProvider=upstream.headers.get("x-audio-provider")||"local-tts";track.ttsVoice=actualVoice;track.ttsLatencyMs=latencyMs;
         const cast=track.sceneSpec&&Array.isArray((track.sceneSpec as Record<string,unknown>).characters)?(track.sceneSpec as {characters:Array<Record<string,unknown>>}).characters:[];for(const actor of cast){actor.mouthCues=[];if(actor.action==="talk")actor.action="idle";}
       }
       if(subtitlesFollowNarration)manifest.subtitles.content=buildNarrationSrt(manifest.voiceoverTracks);
