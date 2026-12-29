@@ -606,7 +606,7 @@ async function render(jobId, manifest, edits = {}) {
     const sceneDurationTotal = actualDurations.reduce((total, seconds) => total + seconds, 0);
     const transitionOverlap = renderConfig.renderRuntime === "hyperframes" ? 0 : tracks.slice(1).reduce((total, track) => total + ((track.transition ?? "cut") === "cut" ? 0.01 : 0.35), 0);
     const expectedDurationSeconds = Number(Math.max(0.001, sceneDurationTotal - transitionOverlap).toFixed(3));
-    const qa = await inspectMediaFile({ file: localOutput, expected: { width, height, fps, durationSeconds: expectedDurationSeconds, durationToleranceSeconds: Math.max(0.25, 1 / fps) } });
+    const qa = await inspectMediaFile({ file: localOutput, expected: { width, height, fps, durationSeconds: expectedDurationSeconds, durationToleranceSeconds: Math.max(0.25, 1 / fps), maxSilenceSeconds: 8 } });
     if (qa.status !== "pass") throw new Error("Automated media QA failed: " + qa.checks.filter(item => item.status === "fail").map(item => item.name + ": " + item.details).join("; "));
     const bytes = await readFile(localOutput);
     if (!bytes.length) throw new Error("FFmpeg returned an empty render preview.");
