@@ -22,7 +22,11 @@ export function validateBlenderScene(scene, options = {}) {
   if (scene.cameraMovement !== undefined && !["automatic","static","slow-pan","push-in","tracking"].includes(scene.cameraMovement)) throw new Error("Unsupported Blender camera movement.");
   const leadActorId = typeof scene.character.id === "string" ? scene.character.id : "lead";
   if (!/^[a-z0-9_-]{1,64}$/i.test(leadActorId)) throw new Error("Blender lead character ID is invalid.");
-  const cameraCues = Array.isArray(scene.cameraCues) ? scene.cameraCues.slice(0, 32).map(cue => {
+  if (scene.cameraCues !== undefined && (!Array.isArray(scene.cameraCues) || scene.cameraCues.length > 32)) throw new Error("Blender camera cues must be an array of at most 32 entries.");
+  if (scene.actors !== undefined && (!Array.isArray(scene.actors) || scene.actors.length > 3)) throw new Error("A Blender scene supports an array of up to three additional cast members.");
+  if (scene.handCues !== undefined && (!Array.isArray(scene.handCues) || scene.handCues.length > 64)) throw new Error("Blender hand cues must be an array of at most 64 entries.");
+  if (scene.expressionCues !== undefined && (!Array.isArray(scene.expressionCues) || scene.expressionCues.length > 64)) throw new Error("Blender expression cues must be an array of at most 64 entries.");
+  const cameraCues = Array.isArray(scene.cameraCues) ? scene.cameraCues.map(cue => {
     if (!cue || !["wide","medium","close-up","over-shoulder","orbit","tracking"].includes(cue.shot) ||
         !Number.isFinite(cue.startSeconds) || !Number.isFinite(cue.endSeconds) ||
         cue.startSeconds < 0 || cue.endSeconds <= cue.startSeconds || cue.endSeconds > Number(options.durationSeconds ?? scene.durationSeconds)) {
@@ -58,7 +62,7 @@ export function validateBlenderScene(scene, options = {}) {
   if (!["cinematic","warm","night","magic","studio","dramatic","softbox","golden-hour"].includes(lookPreset)) throw new Error("Unsupported Blender lighting preset.");
   const motionCues = validateMotionCues(scene.motionCues, durationSeconds);
   const propInteractions = validatePropInteractions(scene.propInteractions, durationSeconds).map(item => ({ ...item, actorId: item.actorId === leadActorId ? "lead" : item.actorId }));
-  const handCues = Array.isArray(scene.handCues) ? scene.handCues.slice(0, 64).map(cue => {
+  const handCues = Array.isArray(scene.handCues) ? scene.handCues.map(cue => {
     if (!cue || typeof cue.actorId !== "string" || !/^[a-z0-9_-]{1,64}$/i.test(cue.actorId) ||
         !["left","right"].includes(cue.hand) || !["open","fist","point","grip","pinch","wave"].includes(cue.pose) ||
         !Number.isFinite(cue.startSeconds) || !Number.isFinite(cue.endSeconds) ||
@@ -71,7 +75,7 @@ export function validateBlenderScene(scene, options = {}) {
     if (fingerCurls !== undefined && (!Array.isArray(fingerCurls) || fingerCurls.length !== 5 || fingerCurls.some(value => !Number.isFinite(value) || value < 0 || value > 1))) throw new Error("Hand cue fingerCurls must contain five values between 0 and 1.");
     return { actorId: cue.actorId === leadActorId ? "lead" : cue.actorId, hand: cue.hand, pose: cue.pose, startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, blendSeconds, ...(fingerCurls ? { fingerCurls } : {}) };
   }).sort((a,b) => a.startSeconds - b.startSeconds) : [];
-  const expressionCues = Array.isArray(scene.expressionCues) ? scene.expressionCues.slice(0, 64).map(cue => {
+  const expressionCues = Array.isArray(scene.expressionCues) ? scene.expressionCues.map(cue => {
     if (!cue || !["happy","sad","surprised","angry","thinking","neutral"].includes(cue.expression) ||
         !Number.isFinite(cue.startSeconds) || !Number.isFinite(cue.endSeconds) ||
         cue.startSeconds < 0 || cue.endSeconds <= cue.startSeconds || cue.endSeconds > durationSeconds) {
