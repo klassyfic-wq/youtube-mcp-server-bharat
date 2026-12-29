@@ -328,8 +328,25 @@ for interaction in cfg.get("propInteractions", []):
     prop.location = (contact_x, -0.43, contact_z)
     prop.keyframe_insert(data_path="location", frame=end_frame)
     if interaction["state"] == "release":
-        prop.location.z = 0.25
+        # Deterministic gravity + ground collision response after the hand lets go.
+        prop.location.z = 0.24
         prop.keyframe_insert(data_path="location", frame=end_frame)
+        position = Vector(prop.location)
+        velocity = Vector((0.10 if interaction.get("hand") == "right" else -0.10, 0.0, -0.35))
+        collision_radius = 0.22 if interaction["propType"] in ("ball", "generic", "flower") else 0.16
+        for physics_frame in range(end_frame + 1, frames):
+            velocity.z -= 9.81 / fps
+            position += velocity / fps
+            if position.z < collision_radius:
+                position.z = collision_radius
+                if abs(velocity.z) > 0.55:
+                    velocity.z = -velocity.z * 0.34
+                    velocity.x *= 0.78
+                else:
+                    velocity.z = 0.0
+                    velocity.x *= 0.88
+            prop.location = position
+            prop.keyframe_insert(data_path="location", frame=physics_frame)
 
 # Animate character root, arms, hands and legs. Frames are deterministic.
 base_action = cfg["action"]
