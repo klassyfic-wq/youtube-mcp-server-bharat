@@ -2,6 +2,7 @@ import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promise
 import path from "node:path";
 import { randomUUID, createHash } from "node:crypto";
 import { validateCharacterSpec } from "./generic-character.mjs";
+import { normalizeAssetProvenance } from "./asset-provenance.mjs";
 
 const SAFE_ID=/^[a-z0-9_-]{1,64}$/i;
 const writeLocks=new Map();
@@ -33,7 +34,8 @@ async function saveCharacterUnlocked({dataDir,owner,character,metadata={},refere
     const extension=match[1]==="jpeg"?"jpg":match[1];referenceImageFile=id+".v"+String(nextVersion).padStart(8,"0")+".reference."+extension;
     const imageTemp=path.join(dir,referenceImageFile+"."+randomUUID()+".tmp");await writeFile(imageTemp,bytes,{mode:0o600});await rename(imageTemp,path.join(dir,referenceImageFile));
   }
-  const record={id,owner,version:nextVersion,character:spec,metadata:{sourceUrls:Array.isArray(metadata.sourceUrls)?metadata.sourceUrls.filter(v=>typeof v==="string").slice(0,30):[],license:typeof metadata.license==="string"?metadata.license.slice(0,300):"unknown",referenceAssetId:typeof metadata.referenceAssetId==="string"?metadata.referenceAssetId.slice(0,128):null,referenceImageFile},updatedAt:new Date().toISOString()};
+  const assetProvenance=normalizeAssetProvenance(metadata.assetProvenance);
+  const record={id,owner,version:nextVersion,character:spec,metadata:{sourceUrls:Array.isArray(metadata.sourceUrls)?metadata.sourceUrls.filter(v=>typeof v==="string").slice(0,30):[],license:typeof metadata.license==="string"?metadata.license.slice(0,300):"unknown",assetProvenance,referenceAssetId:typeof metadata.referenceAssetId==="string"?metadata.referenceAssetId.slice(0,128):null,referenceImageFile},updatedAt:new Date().toISOString()};
   const versionDir=path.join(dir,"versions",id);
   await mkdir(versionDir,{recursive:true});
   const versionTarget=path.join(versionDir,String(record.version).padStart(8,"0")+".json");
