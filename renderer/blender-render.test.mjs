@@ -192,3 +192,18 @@ test("Blender scene validates supported particle effect presets", () => {
   assert.equal(value.particleEffect, "sparkles");
   assert.throws(() => validateBlenderScene({ ...base, particleEffect: "fireworks" }, { durationSeconds: 3 }), /particle effect/);
 });
+
+test("Blender camera cues normalize a custom lead ID without temporal-reference errors", () => {
+  const value = validateBlenderScene({
+    ...base,
+    character: { ...base.character, id: "hero_main" },
+    cameraCues: [{ shot: "close-up", startSeconds: 0.5, endSeconds: 2, targetActorId: "hero_main" }]
+  }, { durationSeconds: 3 });
+  assert.equal(value.cameraCues[0].targetActorId, "lead");
+});
+
+test("Blender scene preserves every supported cinematic lighting preset", () => {
+  for (const lookPreset of ["cinematic", "warm", "night", "magic", "studio", "dramatic", "softbox", "golden-hour"]) {
+    assert.equal(validateBlenderScene({ ...base, lookPreset }, { durationSeconds: 3 }).lookPreset, lookPreset);
+  }
+});
