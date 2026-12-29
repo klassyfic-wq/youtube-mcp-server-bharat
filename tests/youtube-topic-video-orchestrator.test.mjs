@@ -285,7 +285,7 @@ test("Blender 3D orchestration maps up to four recurring cast members into indep
       {sceneNumber:1,durationSeconds:10,narration:"Mira and Aarav meet.",onScreenText:"Friends",characterAction:"wave",characterExpression:"happy",cast:[
         {characterId:"main",action:"wave",expression:"happy",positionX:650,dialogue:"Hello Aarav.",dialogueStartSeconds:1,actionCues:[{action:"wave",startSeconds:0,endSeconds:2}]},
         {characterId:"friend",action:"walk",expression:"surprised",positionX:1350,dialogue:"Hello Mira.",dialogueStartSeconds:3,actionCues:[{action:"walk",startSeconds:0,endSeconds:2}],expressionCues:[{expression:"surprised",startSeconds:1,endSeconds:3}]}
-      ]},
+      ],interactions:[{actorId:"main",targetId:"friend",type:"handoff",startSeconds:4,endSeconds:6}]},
       {sceneNumber:2,durationSeconds:10,narration:"They walk together.",onScreenText:"Together",characterAction:"walk",characterExpression:"happy",cast:[{characterId:"main"},{characterId:"friend"}]},
       {sceneNumber:3,durationSeconds:10,narration:"They celebrate.",onScreenText:"Celebration",characterAction:"dance",characterExpression:"happy",cast:[{characterId:"main"},{characterId:"friend"}]}
     ]
@@ -315,6 +315,11 @@ test("Blender 3D orchestration maps up to four recurring cast members into indep
     assert.ok(first.actors[0].positionX>0);
     assert.equal(first.actors[0].palette.clothing,"#258a8a");
     assert.equal(first.actors[0].expressionCues[0].expression,"surprised");
+    assert.equal(first.propInteractions.length,2);
+    assert.equal(first.propInteractions[0].state,"grip");
+    assert.equal(first.propInteractions[1].state,"transfer");
+    assert.equal(first.propInteractions[0].actorId,first.sceneSpec.characters[0].id);
+    assert.equal(first.propInteractions[1].actorId,first.sceneSpec.characters[1].id);
     assert.equal(first.sceneSpec.characters.length,2);
     assert.equal(first.motionCues[0].action,"wave");
   }finally{globalThis.fetch=originalFetch;}
