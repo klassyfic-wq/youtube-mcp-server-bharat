@@ -48,7 +48,11 @@ export function validateBlenderScene(scene, options = {}) {
       if (!Number.isFinite(blendSeconds) || blendSeconds < 0 || blendSeconds > 1 || blendSeconds * 2 > cue.endSeconds - cue.startSeconds) throw new Error("3D cast action cue blendSeconds must fit inside the cue.");
       return { action: cue.action, startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, blendSeconds };
     }).sort((a, b) => a.startSeconds - b.startSeconds) : [];
-    return { id: actor.id, action, expression, positionX, scale, palette, dialogue, dialogueStartSeconds, dialogueDurationSeconds, actionCues };
+    const mouthCues = Array.isArray(actor.mouthCues) ? actor.mouthCues.slice(0, 1000).map(cue => {
+      if (!cue || !Number.isFinite(cue.start) || !Number.isFinite(cue.end) || cue.start < 0 || cue.end <= cue.start || cue.end > durationSeconds + 0.25 || !["A","B","C","D","E","F","G","H","X"].includes(cue.shape)) throw new Error("3D cast mouth cue is invalid.");
+      return { start: cue.start, end: cue.end, shape: cue.shape };
+    }) : [];
+    return { id: actor.id, action, expression, positionX, scale, palette, dialogue, dialogueStartSeconds, dialogueDurationSeconds, actionCues, mouthCues };
   }) : [];
   if (actors.length > 3) throw new Error("A Blender scene supports up to four characters including the lead character.");
   const validPropActors = new Set(["lead", ...actors.map(actor => actor.id)]);
