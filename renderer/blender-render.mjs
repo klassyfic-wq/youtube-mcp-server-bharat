@@ -20,6 +20,8 @@ export function validateBlenderScene(scene, options = {}) {
   if (!ACTIONS.has(action)) throw new Error("Unsupported Blender character action.");
   if (!EXPRESSIONS.has(expression)) throw new Error("Unsupported Blender character expression.");
   if (scene.cameraMovement !== undefined && !["automatic","static","slow-pan","push-in","tracking"].includes(scene.cameraMovement)) throw new Error("Unsupported Blender camera movement.");
+  const leadActorId = typeof scene.character.id === "string" ? scene.character.id : "lead";
+  if (!/^[a-z0-9_-]{1,64}$/i.test(leadActorId)) throw new Error("Blender lead character ID is invalid.");
   const cameraCues = Array.isArray(scene.cameraCues) ? scene.cameraCues.slice(0, 32).map(cue => {
     if (!cue || !["wide","medium","close-up","over-shoulder","orbit","tracking"].includes(cue.shot) ||
         !Number.isFinite(cue.startSeconds) || !Number.isFinite(cue.endSeconds) ||
@@ -32,7 +34,6 @@ export function validateBlenderScene(scene, options = {}) {
     if (targetActorId && !/^[a-z0-9_-]{1,64}$/i.test(targetActorId)) throw new Error("Blender camera cue target actor ID is invalid.");
     return { shot: cue.shot, startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, blendSeconds, targetActorId: targetActorId === leadActorId ? "lead" : targetActorId };
   }).sort((a,b) => a.startSeconds - b.startSeconds) : [];
-  const leadActorId = typeof scene.character.id === "string" ? scene.character.id : "lead";
   const durationSeconds = Number(options.durationSeconds ?? scene.durationSeconds);
   const width = Number(options.width ?? 1280);
   const height = Number(options.height ?? 720);
