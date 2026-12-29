@@ -198,6 +198,15 @@ async function loadSavedCharacters(){
 const form=document.getElementById('brief-form');
 const jobControls=document.getElementById('job-controls');
 const jobStatus=document.getElementById('job-status');
+const languageSelect=document.getElementById('language');
+const edgeVoiceSelect=document.getElementById('edge-tts-voice');
+function syncEdgeTtsVoices(){
+ const voices={Marathi:['mr-IN-AarohiNeural','mr-IN-ManoharNeural'],Hindi:['hi-IN-SwaraNeural','hi-IN-MadhurNeural'],English:['en-IN-NeerjaNeural','en-IN-PrabhatNeural']};
+ const allowed=voices[languageSelect?.value]||voices.Marathi;
+ for(const option of edgeVoiceSelect.options)option.hidden=!allowed.includes(option.value);
+ if(!allowed.includes(edgeVoiceSelect.value))edgeVoiceSelect.value=allowed[0];
+}
+languageSelect?.addEventListener('change',syncEdgeTtsVoices);syncEdgeTtsVoices();
 const createJobButton=document.getElementById('create-job');
 const refreshJobButton=document.getElementById('refresh-job');
 const resumeVoiceButton=document.getElementById('resume-voice');
