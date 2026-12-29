@@ -46,6 +46,7 @@ export function validateMotionCues(cues, durationSeconds) {
 export function validatePropInteractions(items, durationSeconds) {
   if (items === undefined) return [];
   if (!Array.isArray(items) || items.length > 16) throw new Error("A scene may contain no more than 16 prop interactions.");
+  const propTypes = new Map();
   return items.map(item => {
     if (!item || typeof item !== "object" || typeof item.actorId !== "string" ||
         !/^[a-z0-9_-]{1,64}$/i.test(item.actorId) || typeof item.propId !== "string" ||
@@ -55,6 +56,9 @@ export function validatePropInteractions(items, durationSeconds) {
         item.endSeconds <= item.startSeconds || item.endSeconds > durationSeconds) {
       throw new Error("Prop interaction is invalid or outside the scene duration.");
     }
+    const previousType = propTypes.get(item.propId);
+    if (previousType && previousType !== item.propType) throw new Error("A prop ID cannot change type within one scene.");
+    propTypes.set(item.propId, item.propType);
     return { actorId: item.actorId, propId: item.propId, propType: item.propType, state: item.state,
       startSeconds: item.startSeconds, endSeconds: item.endSeconds,
       hand: item.hand === "left" ? "left" : "right" };
