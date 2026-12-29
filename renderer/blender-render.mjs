@@ -18,6 +18,18 @@ export function validateBlenderScene(scene, options = {}) {
   if (!ACTIONS.has(action)) throw new Error("Unsupported Blender character action.");
   if (!EXPRESSIONS.has(expression)) throw new Error("Unsupported Blender character expression.");
   if (scene.cameraMovement !== undefined && !["automatic","static","slow-pan","push-in","tracking"].includes(scene.cameraMovement)) throw new Error("Unsupported Blender camera movement.");
+  const cameraCues = Array.isArray(scene.cameraCues) ? scene.cameraCues.slice(0, 32).map(cue => {
+    if (!cue || !["wide","medium","close-up","over-shoulder","orbit","tracking"].includes(cue.shot) ||
+        !Number.isFinite(cue.startSeconds) || !Number.isFinite(cue.endSeconds) ||
+        cue.startSeconds < 0 || cue.endSeconds <= cue.startSeconds || cue.endSeconds > Number(options.durationSeconds ?? scene.durationSeconds)) {
+      throw new Error("Blender camera cue is invalid or outside the scene duration.");
+    }
+    const blendSeconds = cue.blendSeconds === undefined ? 0.25 : cue.blendSeconds;
+    if (!Number.isFinite(blendSeconds) || blendSeconds < 0 || blendSeconds > 1 || blendSeconds * 2 > cue.endSeconds - cue.startSeconds) throw new Error("Blender camera cue blendSeconds must fit inside the cue.");
+    const targetActorId = cue.targetActorId === undefined ? "" : String(cue.targetActorId);
+    if (targetActorId && !/^[a-z0-9_-]{1,64}$/i.test(targetActorId)) throw new Error("Blender camera cue target actor ID is invalid.");
+    return { shot: cue.shot, startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, blendSeconds, targetActorId };
+  }).sort((a,b) => a.startSeconds - b.startSeconds) : [];
   const durationSeconds = Number(options.durationSeconds ?? scene.durationSeconds);
   const width = Number(options.width ?? 1280);
   const height = Number(options.height ?? 720);
@@ -62,7 +74,7 @@ export function validateBlenderScene(scene, options = {}) {
   const palette = scene.character.palette ?? {};
   const color = (value, fallback) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
   return {
-    name, action, expression, durationSeconds, width, height, fps, motionProfile, motionCues, propInteractions, actors,
+    name, action, expression, durationSeconds, width, height, fps, motionProfile, motionCues, propInteractions, cameraCues, actors,
     colors: {
       skin: color(palette.body, "#d9a06c"),
       hair: color(palette.hair, "#342b2a"),
