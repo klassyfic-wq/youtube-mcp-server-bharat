@@ -224,3 +224,11 @@ test("Blender cast validation rejects unsupported actions and expressions instea
   assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "friend", action: "teleport" }] }, { durationSeconds: 3 }), /cast member action/);
   assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "friend", expression: "ecstatic" }] }, { durationSeconds: 3 }), /cast member expression/);
 });
+
+
+test("Blender scene validation rejects malformed or oversized cue collections instead of truncating them", () => {
+  assert.throws(() => validateBlenderScene({ ...base, cameraCues: {} }, { durationSeconds: 3 }), /camera cues must be an array/);
+  assert.throws(() => validateBlenderScene({ ...base, cameraCues: Array.from({ length: 33 }, () => ({ shot: "wide", startSeconds: 0, endSeconds: 0.1 })) }, { durationSeconds: 3 }), /at most 32/);
+  assert.throws(() => validateBlenderScene({ ...base, actors: {} }, { durationSeconds: 3 }), /array of up to three/);
+  assert.throws(() => validateBlenderScene({ ...base, handCues: Array.from({ length: 65 }, () => ({ actorId: "lead", hand: "left", pose: "open", startSeconds: 0, endSeconds: 1 })) }, { durationSeconds: 3 }), /at most 64/);
+});
