@@ -21,6 +21,7 @@ import { mixDialogueTracks } from "./audio-mix.mjs";
 import { createLipSyncCues } from "./lip-sync.mjs";
 import { renderHyperframesTimeline } from "./hyperframes.mjs";
 import { resolveRenderConfig } from "./render-config.mjs";
+import { renderBlenderScene } from "./blender-render.mjs";
 
 const PORT = Number(process.env.PORT || 8787);
 const SECRET = process.env.RENDERER_SHARED_SECRET;
@@ -335,6 +336,7 @@ function run(command, args) {
 }
 function validateManifest(m) {
   if (!m || typeof m.jobId !== "string" || !Array.isArray(m.voiceoverTracks) || !m.voiceoverTracks.length || !m.subtitles || typeof m.subtitles.content !== "string") throw new Error("Invalid render manifest.");
+  if (m.renderMode !== undefined && !["programmatic", "generic_character", "multi_character", "blender_3d"].includes(m.renderMode)) throw new Error("renderMode is unsupported.");
   if (m.renderRuntime !== undefined && !["ffmpeg", "hyperframes"].includes(m.renderRuntime)) throw new Error("renderRuntime must be ffmpeg or hyperframes.");
   if (m.outputResolution !== undefined && !["1080p", "720p"].includes(m.outputResolution)) throw new Error("outputResolution must be 1080p or 720p.");
   if (m.frameRate !== undefined && ![24, 30].includes(m.frameRate)) throw new Error("frameRate must be 24 or 30.");
@@ -346,8 +348,9 @@ function validateManifest(m) {
     const programmatic = m.renderMode === "programmatic";
     const genericCharacter = m.renderMode === "generic_character";
     const multiCharacter = m.renderMode === "multi_character";
-    if ((programmatic || genericCharacter || multiCharacter) && m.language !== undefined) resolveCaptionLanguage(m.language);
-    if ((programmatic || genericCharacter || multiCharacter) && m.programmaticAudioMode !== undefined && !["narration_with_music", "music_only", "silent"].includes(m.programmaticAudioMode)) throw new Error("Programmatic audio mode must be narration_with_music, music_only or silent.");
+    const blender3d = m.renderMode === "blender_3d";
+    if ((programmatic || genericCharacter || multiCharacter || blender3d) && m.language !== undefined) resolveCaptionLanguage(m.language);
+    if ((programmatic || genericCharacter || multiCharacter || blender3d) && m.programmaticAudioMode !== undefined && !["narration_with_music", "music_only", "silent"].includes(m.programmaticAudioMode)) throw new Error("Programmatic audio mode must be narration_with_music, music_only or silent.");
     const expectedFlowPath = "google-flow-imports/" + m.jobId + "/scene-" + t.sceneNumber + ".mp4";
     const validProgrammaticScene = programmatic && typeof t.visualTheme === "string" && typeof t.narrationText === "string" && t.narrationText.length <= 1000 && (t.audioUrl === undefined || typeof t.audioUrl === "string");
     let validGenericCharacterScene = false;
@@ -356,6 +359,13 @@ function validateManifest(m) {
         validateCharacterSpec(t.characterSpec);
         validGenericCharacterScene = (t.characterAction === undefined || ["idle","wave","talk","walk","run","jump","dance","point","turn","sit"].includes(t.characterAction)) && (t.characterExpression === undefined || ["happy","sad","surprised","angry","thinking","neutral"].includes(t.characterExpression));
       } catch { validGenericCharacterScene = false; }
+    }
+    let validBlender3dScene = false;
+    if (blender3d && typeof t.narrationText === "string" && t.narrationText.length <= 1000 && (t.audioUrl === undefined || typeof t.audioUrl === "string") && t.characterSpec && typeof t.characterSpec === "object" && !Array.isArray(t.characterSpec)) {
+      try {
+        validateCharacterSpec(t.characterSpec);
+        validBlender3dScene = (t.characterAction === undefined || ["idle","wave","talk","walk","run","jump","dance","point","turn","sit"].includes(t.characterAction)) && (t.characterExpression === undefined || ["happy","sad","surprised","angry","thinking","neutral"].includes(t.characterExpression));
+      } catch { validBlender3dScene = false; }
     }
     let validMultiCharacterScene = false;
     let multiCharacterValidationError = "";
@@ -366,9 +376,10 @@ function validateManifest(m) {
     const validProviderScene = typeof t.audioUrl === "string" && (hasFlowAsset ? t.googleFlowAssetPath === expectedFlowPath : typeof t.imageUrl === "string");
     const invalidTiming = !Number.isInteger(t.sceneNumber) || !Number.isFinite(t.startSeconds) || !Number.isFinite(t.durationSeconds) || t.startSeconds < 0 || t.durationSeconds <= 0 || Math.abs(t.startSeconds-cursor) > 0.05;
     if (invalidTiming) throw new Error(`Scene ${t.sceneNumber ?? "?"} has invalid or non-sequential timing; expected startSeconds=${cursor.toFixed(3)}.`);
+    if (blender3d && (!validBlender3dScene || hasFlowAsset || t.durationSeconds > 30)) throw new Error(`Scene ${t.sceneNumber} has an invalid Blender 3D character specification or exceeds the 30-second scene limit.`);
     if (multiCharacter && !validMultiCharacterScene) throw new Error(`Scene ${t.sceneNumber} has an invalid multi-character sceneSpec: ${multiCharacterValidationError || "expected 1 to 4 cast members, each with a valid character object and unique id"}.`);
     if (multiCharacter && (hasFlowAsset || t.durationSeconds > 30)) throw new Error(`Scene ${t.sceneNumber} multi-character duration must be at most 30 seconds and cannot include a Google Flow asset.`);
-    if ((programmatic && (!validProgrammaticScene || hasFlowAsset)) || (genericCharacter && (!validGenericCharacterScene || hasFlowAsset || t.durationSeconds > 30)) || (!programmatic && !genericCharacter && !multiCharacter && !validProviderScene)) throw new Error(`Scene ${t.sceneNumber} is missing its required provider-free visual specification or licensed media assets.`);
+    if ((programmatic && (!validProgrammaticScene || hasFlowAsset)) || (genericCharacter && (!validGenericCharacterScene || hasFlowAsset || t.durationSeconds > 30)) || (blender3d && !validBlender3dScene) || (!programmatic && !genericCharacter && !multiCharacter && !blender3d && !validProviderScene)) throw new Error(`Scene ${t.sceneNumber} is missing its required provider-free visual specification or licensed media assets.`);
     cursor += t.durationSeconds;
   }
   if (cursor > 3600) throw new Error("Render duration exceeds the one-hour safety limit.");
@@ -380,7 +391,8 @@ async function render(jobId, manifest, edits = {}) {
   const programmaticMode = manifest.renderMode === "programmatic";
   const genericCharacterMode = manifest.renderMode === "generic_character";
   const multiCharacterMode = manifest.renderMode === "multi_character";
-  if ((programmaticMode || genericCharacterMode || multiCharacterMode) && (manifest.enableAiMotion === true || manifest.requireAiMotionForAllScenes === true)) throw new Error("Provider-free animation modes cannot request paid AI motion.");
+  const blender3dMode = manifest.renderMode === "blender_3d";
+  if ((programmaticMode || genericCharacterMode || multiCharacterMode || blender3dMode) && (manifest.enableAiMotion === true || manifest.requireAiMotionForAllScenes === true)) throw new Error("Provider-free animation modes cannot request paid AI motion.");
   const work = await mkdtemp(path.join(tmpdir(), "yt-render-"));
   const finalDir = path.resolve(DATA_DIR, jobId);
   try {
@@ -402,7 +414,7 @@ async function render(jobId, manifest, edits = {}) {
       } else if (!programmaticMode && !genericCharacterMode) {
         await download(track.imageUrl, image, 8*1024*1024);
       }
-      if ((programmaticMode || genericCharacterMode || multiCharacterMode) && typeof track.audioUrl === "string" && manifest.programmaticAudioMode !== "music_only") {
+      if ((programmaticMode || genericCharacterMode || multiCharacterMode || blender3dMode) && typeof track.audioUrl === "string" && manifest.programmaticAudioMode !== "music_only") {
         await download(track.audioUrl, audio, 20*1024*1024);
         if (manifest.programmaticAudioMode !== "silent") {
           const music = path.join(work, `scene-${index}.music.mp3`);
@@ -423,7 +435,7 @@ async function render(jobId, manifest, edits = {}) {
       }
       const audioDuration = await probeDuration(audio);
       const durationForScene = Number(Math.max(track.durationSeconds, audioDuration).toFixed(3));
-      if ((genericCharacterMode || multiCharacterMode) && durationForScene > 30) throw new Error("Procedural character scene audio must be 30 seconds or shorter.");
+      if ((genericCharacterMode || multiCharacterMode || blender3dMode) && durationForScene > 30) throw new Error("Procedural character scene audio must be 30 seconds or shorter.");
       actualDurations.push(durationForScene);
       // Narration subtitles are burned in once after scene joining. Keep per-scene text opt-in to avoid duplicate Marathi captions by default.
       const overlay = manifest.renderSceneOverlays === true && typeof track.onScreenText === "string" ? track.onScreenText.trim().slice(0, 200) : "";
@@ -436,7 +448,7 @@ async function render(jobId, manifest, edits = {}) {
 // Existing provider-mode overlay font: drawtext=fontfile=/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf.
       // AI motion is opt-in per manifest and runtime; strict mode requires every scene, with a configurable scene cap.
       // All narration remains the authoritative audio track; generated video audio is discarded.
-      const canGenerateAiMotion = !programmaticMode && !genericCharacterMode && !multiCharacterMode && !hasFlowAsset && motionPolicy.enabled && index < motionPolicy.maxScenes;
+      const canGenerateAiMotion = !programmaticMode && !genericCharacterMode && !multiCharacterMode && !blender3dMode && !hasFlowAsset && motionPolicy.enabled && index < motionPolicy.maxScenes;
       if (canGenerateAiMotion) {
         const imageBytes = await readFile(image);
         const isPng = imageBytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
@@ -479,7 +491,28 @@ async function render(jobId, manifest, edits = {}) {
           aiMotionScenes.push({ sceneNumber: track.sceneNumber, model: motion.model, interactionId: motion.interactionId });
         }
       }
-      if (multiCharacterMode) {
+      if (blender3dMode) {
+        const result = await renderBlenderScene({
+          scene: {
+            character: track.characterSpec,
+            action: track.characterAction || "idle",
+            expression: track.characterExpression || "happy",
+            background: track.backgroundSpec,
+            seed: track.sceneNumber
+          },
+          durationSeconds: durationForScene,
+          width,
+          height,
+          fps,
+          workDir: work,
+          timeoutMs: Math.min(2700000, Math.max(180000, durationForScene * 60000))
+        });
+        await run("ffmpeg", buildFrameSequenceVideoArgs({
+          width, height, durationSeconds: durationForScene,
+          framePattern: result.framePattern, audioPath: audio,
+          outputPath: clip, fps
+        }));
+      } else if (multiCharacterMode) {
         const frames = buildMultiCharacterFrames({ scene: track.sceneSpec, durationSeconds: durationForScene, width, height, fps });
         const frameDir = path.join(work, `multi-character-${index}`);
         await mkdir(frameDir, { recursive: true });
