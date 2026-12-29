@@ -340,7 +340,7 @@ createJobButton.addEventListener('click',async()=>{
   }else{
    jobStatus.textContent='Animation job queued · '+created.jobId+'\nStage: '+created.stage+' · Status: '+created.status+'\nAI-planned scenes · reusable character rig · local frame-by-frame animation · Private preview only.';
   }
- }catch(error){const message=error instanceof Error?error.message:'Could not start animation workflow.';jobStatus.textContent=message+(activeJobId?'\nCurrent private job ID: '+activeJobId+'.':'');if(voiceResumeContext&&voiceResumeContext.provider==='indic-parler'&&(message.includes('Resume voice processing')||message.includes('Initial render is still running')))resumeVoiceButton.style.display='block';}
+ }catch(error){const message=error instanceof Error?error.message:'Could not start animation workflow.';jobStatus.textContent=message+(activeJobId?'\nCurrent private job ID: '+activeJobId+'.':'');if(voiceResumeContext&&(voiceResumeContext.provider==='indic-parler'||voiceResumeContext.provider==='edge-tts')&&(message.includes('Resume voice processing')||message.includes('Initial render is still running')))resumeVoiceButton.style.display='block';}
  finally{createJobButton.disabled=false;}
 });
 resumeVoiceButton.addEventListener('click',async()=>{
