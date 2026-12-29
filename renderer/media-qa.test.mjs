@@ -124,3 +124,26 @@ test("media QA keeps intentional silence optional when no silence budget is conf
     assert.equal(result.checks.some(item => item.name === "long_audio_silence"), false);
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
+
+test("media QA returns timestamped black, freeze and silence diagnostics with configurable limits", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "klassyfic-media-qa-diagnostics-"));
+  try {
+    const commands = await createQaCommands(directory, "-24.0", "-1.0");
+    await writeFile(commands.ffmpeg, '#!/bin/sh\\necho "black_start: 1.000 black_end: 2.250 black_duration: 1.250" >&2\\necho "freeze_start: 4.000" >&2\\necho "freeze_end: 7.500 | freeze_duration: 3.500" >&2\\necho "silence_start: 8.000" >&2\\necho "silence_end: 10.000 | silence_duration: 2.000" >&2\\necho "mean_volume: -24.0 dB" >&2\\necho "max_volume: -1.0 dB" >&2\\n');
+    const result = await inspectMediaFile({
+      file: path.join(directory, "diagnostics.mp4"),
+      expected: { blackMinSeconds: 1.2, frozenMinSeconds: 3.2, silenceMinSeconds: 1, maxBlackSegments: 0, maxFrozenSegments: 0, maxSilenceSeconds: 1 },
+      ffprobeBin: commands.ffprobe,
+      ffmpegBin: commands.ffmpeg
+    });
+    assert.equal(result.diagnostics.blackSegments[0].startSeconds, 1);
+    assert.equal(result.diagnostics.blackSegments[0].durationSeconds, 1.25);
+    assert.equal(result.diagnostics.frozenSegments[0].durationSeconds, 3.5);
+    assert.equal(result.diagnostics.silenceSegments[0].durationSeconds, 2);
+    assert.equal(result.checks.find(item => item.name === "black_frames").status, "fail");
+    assert.equal(result.checks.find(item => item.name === "frozen_frames").status, "fail");
+    assert.equal(result.checks.find(item => item.name === "long_audio_silence").status, "fail");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
