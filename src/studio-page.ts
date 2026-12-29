@@ -298,7 +298,7 @@ function renderSceneEditor(scenePlan,editable=false){
    if(!Number.isInteger(seconds)||seconds<3||seconds>30){jobStatus.textContent='Scene duration must be between 3 and 30 seconds.';return;}
    save.disabled=true;jobStatus.textContent='Saving scene '+scene.sceneNumber+' and queuing a private revision…';
    const shotChangeAt=Number(secondShotStart.value);
-   if(secondShot.value!=='none'&&(!Number.isFinite(shotChangeAt)||shotChangeAt<0.5||shotChangeAt>=seconds)){jobStatus.textContent='Second shot start must be between 0.5 seconds and the scene duration.';save.disabled=false;return;}
+   if(secondShot.value!=='none'&&(!Number.isFinite(shotChangeAt)||shotChangeAt<0.5||shotChangeAt>seconds-0.5)){jobStatus.textContent='Second shot start must leave at least 0.5 seconds for both shots.';save.disabled=false;return;}
    const cameraTargetArgs=cameraTarget.value?{targetActorId:cameraTarget.value}:{};
    const cameraCues=[{shot:shot.value,startSeconds:0,endSeconds:secondShot.value==='none'?seconds:shotChangeAt,blendSeconds:0.25,...cameraTargetArgs}];
    if(secondShot.value!=='none')cameraCues.push({shot:secondShot.value,startSeconds:shotChangeAt,endSeconds:seconds,blendSeconds:0.25,...cameraTargetArgs});
