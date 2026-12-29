@@ -36,7 +36,8 @@ async function saveCharacterUnlocked({dataDir,owner,character,metadata={},refere
     const imageTemp=path.join(dir,referenceImageFile+"."+randomUUID()+".tmp");await writeFile(imageTemp,bytes,{mode:0o600});await rename(imageTemp,path.join(dir,referenceImageFile));
   }
   const assetProvenance=normalizeAssetProvenance(metadata.assetProvenance);
-  const rigProfile=resolveRigProfile(metadata.rigProfile??spec.rigProfile??"stylized");
+  const rigInput=metadata.rigProfile??spec.rigProfile??"stylized";
+  const rigProfile=typeof rigInput==="string"?resolveRigProfile(rigInput):resolveRigProfile(rigInput?.name??"stylized",rigInput);
   const record={id,owner,version:nextVersion,character:spec,metadata:{rigProfile,sourceUrls:Array.isArray(metadata.sourceUrls)?metadata.sourceUrls.filter(v=>typeof v==="string").slice(0,30):[],license:typeof metadata.license==="string"?metadata.license.slice(0,300):"unknown",assetProvenance,referenceAssetId:typeof metadata.referenceAssetId==="string"?metadata.referenceAssetId.slice(0,128):null,referenceImageFile},updatedAt:new Date().toISOString()};
   const versionDir=path.join(dir,"versions",id);
   await mkdir(versionDir,{recursive:true});
