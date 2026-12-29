@@ -445,13 +445,31 @@ for frame in range(0, frames):
     # Expression micro-motion: subtle blink pulses and mouth movement.
     blink_phase = (frame % max(18, fps*3))
     blink = 0.08 if blink_phase in (0, 1) else 1.0
-    for obj in bpy.data.objects:
-        if obj.name.startswith("Eye white") or obj.name.startswith("Pupil"):
-            obj.scale.z = (0.18 if obj.name.startswith("Eye white") else 0.095) * blink
+    for obj in eye_parts:
+        base_eye_height = 0.18 if obj.name.startswith("Eye white") else 0.095
+        obj.scale.z = base_eye_height * blink
+        obj.keyframe_insert(data_path="scale", frame=frame)
+    # Brows provide a readable secondary expression channel. Keep motion small
+    # so the stylized face stays clean at short-form video resolutions.
+    expression = cfg.get("expression", "happy")
+    for brow, side in brow_parts:
+        brow.rotation_euler.x = math.radians(
+            -5 if expression == "angry" else
+            7 if expression == "sad" else
+            (-3 if expression == "surprised" else 0)
+        )
+        brow.rotation_euler.z = math.radians(side * (
+            4 if expression == "angry" else
+            -3 if expression == "sad" else
+            2 if expression == "happy" else 0
+        ))
+        brow.keyframe_insert(data_path="rotation_euler", frame=frame)
     if action == "talk":
         mouth.scale.z = 0.055 + 0.035*abs(math.sin(phase*5))
-    elif cfg["expression"] == "surprised":
+    elif expression == "surprised":
         mouth.scale.z = 0.11
+    elif expression == "angry":
+        mouth.scale.z = 0.045
     else:
         mouth.scale.z = 0.055
     mouth.keyframe_insert(data_path="scale", frame=frame)
