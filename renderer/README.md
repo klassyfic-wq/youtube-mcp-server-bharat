@@ -98,3 +98,16 @@ Multi-character scenes support up to four cast members. Interaction cues affect 
 ## Private Indic TTS service authentication
 
 The optional self-hosted Indic TTS Cloud Run service is deployed without unauthenticated access. The renderer invokes it using a short-lived identity token from the Cloud Run metadata server and a separate API key stored in Secret Manager. The deployment script grants `roles/run.invoker` only to the renderer service identity. The service uses one warm CPU instance because its upstream batch queue is in-memory; idle compute charges continue while that instance is provisioned.
+
+
+## Blender 3D character mode (provider-free)
+
+A manifest may set `renderMode: "blender_3d"` and provide a validated `characterSpec`, `characterAction`, `characterExpression`, and optional `backgroundSpec` on each scene. The renderer launches the pinned container's Blender executable in background mode with a fixed, repository-owned Python scene script; user input is JSON data only and is never executed as Python. The script builds a stylized 3D character with separate shoulder, elbow, wrist, hip, knee and ankle pivots, individually animated fingers, facial features, key lighting, environment props and a camera. Cycles CPU rendering produces PNG frames; FFmpeg combines them with the scene audio and existing subtitle pipeline.
+
+- Supported actions: idle, wave, talk, walk, run, jump, dance, point, turn and sit.
+- Supported expressions: happy, sad, surprised, angry, thinking and neutral.
+- Scene duration is limited to 30 seconds; frame rate is 24 or 30; dimensions follow the validated 720p/1080p manifest.
+- Blender renders on CPU in the current Cloud Run Job; this is not a GPU render farm. Long scenes can be slow and are subject to the Cloud Run Job's total execution budget.
+- This is a procedural starter character, not yet an imported production rig or photorealistic model. Custom licensed Blender rigs, detailed skin/hair/cloth shaders, physics simulations, and advanced facial shape-key libraries remain follow-up work.
+- Blender mode never enables paid AI image, video, motion or TTS providers. Existing local audio generation and per-scene dialogue assets remain the audio path.
+- The output is a private preview only. No public upload is performed.
