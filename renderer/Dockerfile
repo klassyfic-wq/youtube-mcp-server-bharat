@@ -40,6 +40,7 @@ COPY render-config.mjs ./render-config.mjs
 COPY blender-render.mjs ./blender-render.mjs
 COPY media-qa.mjs ./media-qa.mjs
 COPY motion-library.mjs ./motion-library.mjs
+COPY rig-library.mjs ./rig-library.mjs
 COPY blender_scene.py ./blender_scene.py
 RUN python3 -m py_compile ./blender_scene.py
 ENV PORT=8787 RENDERER_DATA_DIR=/data PIPER_BIN=/usr/local/bin/piper RHUBARB_BIN=/usr/local/bin/rhubarb BLENDER_BIN=/usr/bin/blender BLENDER_SCENE_SCRIPT=/app/blender_scene.py LIBGL_ALWAYS_SOFTWARE=1
