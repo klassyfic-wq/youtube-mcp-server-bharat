@@ -23,3 +23,10 @@ test("Blender scene validation rejects arbitrary actions, dimensions and long re
   assert.throws(() => validateBlenderScene(base, { durationSeconds: 3, width: 4096, height: 2160 }), /dimensions/);
   assert.throws(() => validateBlenderScene({ ...base, character: { name: "" } }, { durationSeconds: 3 }), /name/);
 });
+
+test("Blender scene validation accepts bounded Rhubarb viseme cues and rejects malformed cues", () => {
+  const value = validateBlenderScene({ ...base, mouthCues: [{ start: 0.1, end: 0.2, shape: "C" }] }, { durationSeconds: 3 });
+  assert.deepEqual(value.mouthCues, [{ start: 0.1, end: 0.2, shape: "C" }]);
+  assert.throws(() => validateBlenderScene({ ...base, mouthCues: [{ start: -1, end: 0.2, shape: "C" }] }, { durationSeconds: 3 }), /mouth cue/);
+  assert.throws(() => validateBlenderScene({ ...base, mouthCues: [{ start: 0, end: 0.2, shape: "invalid" }] }, { durationSeconds: 3 }), /mouth cue/);
+});
