@@ -894,6 +894,30 @@ if cast:
                 actor_mouth.scale = (0.16, 0.045, 0.055)
             actor_mouth.keyframe_insert(data_path="scale", frame=frame)
 
+# Resolve approach/reach/touch positions against the animated wrist transforms.
+# This keeps contact cues aligned with the actual character pose instead of a
+# fixed world-space hand approximation.
+for prop_id, prop in prop_objects.items():
+    for interaction in prop_interactions[prop_id]:
+        if interaction["state"] not in ("approach", "reach", "touch"):
+            continue
+        actor_id = interaction.get("actorId", "lead")
+        hand_name = "left" if interaction.get("hand") == "left" else "right"
+        hand_target = hand_targets[actor_id][hand_name]
+        side = -1.0 if hand_name == "left" else 1.0
+        start_frame = max(0, min(frames - 1, int(round(interaction["startSeconds"] * fps))))
+        end_frame = max(start_frame + 1, min(frames - 1, int(round(interaction["endSeconds"] * fps))))
+        scene.frame_set(start_frame)
+        bpy.context.view_layer.update()
+        prop.location = hand_target.matrix_world.translation + Vector((side * 0.30, 0, -0.18))
+        prop.keyframe_insert(data_path="location", frame=start_frame)
+        scene.frame_set(end_frame)
+        bpy.context.view_layer.update()
+        prop.location = hand_target.matrix_world.translation + Vector((side * 0.08, 0, 0))
+        prop.keyframe_insert(data_path="location", frame=end_frame)
+scene.frame_set(0)
+bpy.context.view_layer.update()
+
 # Child Of constraints attach props to the real wrist pivots. Transfers cross-fade
 # ownership; release holds the final hand pose until the last frame before detaching.
 for prop_id, prop in prop_objects.items():
