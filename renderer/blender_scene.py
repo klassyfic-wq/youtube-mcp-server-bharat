@@ -1,0 +1,278 @@
+import bpy
+import json
+import math
+import os
+import sys
+from mathutils import Vector
+
+args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+if len(args) != 1:
+    raise RuntimeError("Expected one scene config path")
+with open(args[0], "r", encoding="utf-8") as handle:
+    cfg = json.load(handle)
+
+# Start from a deterministic empty scene.
+bpy.ops.object.select_all(action="SELECT")
+bpy.ops.object.delete(use_global=False)
+scene = bpy.context.scene
+fps = int(cfg["fps"])
+frames = max(2, int(math.ceil(float(cfg["durationSeconds"]) * fps)))
+scene.frame_start = 1
+scene.frame_end = frames
+scene.render.fps = fps
+scene.render.resolution_x = int(cfg["width"])
+scene.render.resolution_y = int(cfg["height"])
+scene.render.resolution_percentage = 100
+scene.render.engine = "BLENDER_EEVEE"
+scene.eevee.taa_render_samples = 16
+scene.render.image_settings.file_format = "PNG"
+scene.render.image_settings.color_mode = "RGBA"
+scene.render.film_transparent = False
+scene.render.filepath = os.path.join(cfg["outputDir"], "frame-")
+scene.view_settings.view_transform = "Standard"
+scene.view_settings.look = "Medium High Contrast"
+scene.view_settings.exposure = 0
+scene.view_settings.gamma = 1
+scene.camera = None
+scene.world.color = (0.10, 0.10, 0.10)
+
+def rgb(hex_color):
+    value = hex_color.lstrip("#")
+    return tuple(int(value[i:i+2], 16) / 255.0 for i in (0, 2, 4))
+
+def material(name, color, roughness=0.72, metallic=0.0):
+    mat = bpy.data.materials.new(name)
+    mat.diffuse_color = (*rgb(color), 1.0)
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs["Base Color"].default_value = (*rgb(color), 1.0)
+    bsdf.inputs["Roughness"].default_value = roughness
+    bsdf.inputs["Metallic"].default_value = metallic
+    return mat
+
+colors = cfg["colors"]
+skin = material("Skin", colors["skin"])
+hair = material("Hair", colors["hair"], 0.9)
+clothes = material("Clothing", colors["clothes"])
+accent = material("Accent", colors["accent"], 0.45)
+eye_mat = material("Eyes", colors["eyes"], 0.28)
+white = material("Eye whites", "#ffffff", 0.28)
+ground_mat = material("Ground", "#7fb36b")
+bg_mat = material("Background", colors["background"])
+dark = material("Shoe sole", "#34323a")
+
+def uv(name, location, scale, mat, segments=24, rings=16):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=segments, ring_count=rings, radius=1, location=location)
+    obj = bpy.context.object
+    obj.name = name
+    obj.scale = scale
+    bpy.ops.object.shade_smooth()
+    obj.data.materials.append(mat)
+    return obj
+
+def cylinder_between(name, a, b, radius, mat, vertices=16):
+    start, end = Vector(a), Vector(b)
+    delta = end - start
+    bpy.ops.mesh.primitive_cylinder_add(vertices=vertices, radius=radius, depth=delta.length, location=(start+end)/2)
+    obj = bpy.context.object
+    obj.name = name
+    obj.rotation_mode = "QUATERNION"
+    obj.rotation_quaternion = delta.to_track_quat("Z", "Y")
+    obj.data.materials.append(mat)
+    bevel = obj.modifiers.new("Soft bevel", "BEVEL")
+    bevel.width = radius * 0.28
+    bevel.segments = 2
+    obj.modifiers.new("Weighted normals", "WEIGHTED_NORMAL")
+    return obj
+
+def key(obj, frame, location=None, rotation=None, scale=None):
+    if location is not None:
+        obj.location = location
+        obj.keyframe_insert(data_path="location", frame=frame)
+    if rotation is not None:
+        obj.rotation_euler = rotation
+        obj.keyframe_insert(data_path="rotation_euler", frame=frame)
+    if scale is not None:
+        obj.scale = scale
+        obj.keyframe_insert(data_path="scale", frame=frame)
+
+# Ground and softly graded environment.
+bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, 0))
+ground = bpy.context.object
+ground.name = "Ground"
+ground.data.materials.append(ground_mat)
+scene.world.color = (*rgb(colors["background"]), 1.0)
+
+# Main character uses separate, smoothly shaded forms so actions remain readable.
+root = bpy.data.objects.new("Character root", None)
+scene.collection.objects.link(root)
+torso = uv("Torso", (0, 0, 2.05), (0.62, 0.38, 0.88), clothes)
+torso.parent = root
+belt = uv("Belt", (0, -0.015, 1.63), (0.59, 0.39, 0.13), accent)
+belt.parent = root
+neck = uv("Neck", (0, 0, 2.92), (0.22, 0.22, 0.28), skin)
+neck.parent = root
+head = uv("Head", (0, 0, 3.55), (0.72, 0.62, 0.78), skin, 32, 24)
+head.parent = root
+hair_cap = uv("Hair cap", (0, 0.02, 4.05), (0.75, 0.64, 0.36), hair, 32, 16)
+hair_cap.parent = root
+# Fringe and ears.
+fringe = uv("Hair fringe", (-0.18, -0.52, 3.96), (0.40, 0.18, 0.24), hair)
+fringe.parent = root
+for side in (-1, 1):
+    ear = uv("Ear", (side*0.70, -0.015, 3.55), (0.18, 0.16, 0.28), skin)
+    ear.parent = root
+    eye_white = uv("Eye white", (side*0.27, -0.575, 3.66), (0.14, 0.075, 0.18), white)
+    eye_white.parent = root
+    pupil = uv("Pupil", (side*0.27, -0.642, 3.65), (0.064, 0.04, 0.095), eye_mat)
+    pupil.parent = root
+    brow = cylinder_between("Eyebrow", (side*0.12, -0.60, 3.90), (side*0.43, -0.58, 3.91), 0.045, hair)
+    brow.parent = root
+mouth = uv("Mouth", (0, -0.595, 3.34), (0.16, 0.045, 0.055), eye_mat)
+mouth.parent = root
+
+# Arms are separate articulated upper/lower segments and palms with visible fingers.
+shoulders = {}
+for side, label in [(-1, "L"), (1, "R")]:
+    shoulder = (side*0.60, 0, 2.62)
+    elbow = (side*0.98, -0.02, 2.05)
+    wrist = (side*1.05, -0.04, 1.55)
+    upper = cylinder_between("Upper arm " + label, shoulder, elbow, 0.19, clothes)
+    lower = cylinder_between("Forearm " + label, elbow, wrist, 0.145, skin)
+    palm = uv("Palm " + label, (side*1.05, -0.05, 1.43), (0.20, 0.13, 0.22), skin)
+    fingers = []
+    for index in range(4):
+        x = side * (1.00 + index*0.085)
+        fingers.append(cylinder_between("Finger " + label + str(index), (x, -0.08, 1.38), (x, -0.09, 1.18 + (index%2)*0.06), 0.045, skin, 10))
+    thumb = cylinder_between("Thumb " + label, (side*0.90, -0.08, 1.46), (side*0.78, -0.10, 1.34), 0.055, skin, 10)
+    shoulders[label] = {"upper": upper, "lower": lower, "palm": palm, "fingers": fingers, "thumb": thumb}
+    for obj in [upper, lower, palm, thumb] + fingers:
+        obj.parent = root
+
+# Legs and shoes.
+legs = {}
+for side, label in [(-1, "L"), (1, "R")]:
+    hip = (side*0.28, 0, 1.40)
+    knee = (side*0.30, -0.01, 0.78)
+    ankle = (side*0.32, -0.02, 0.20)
+    upper = cylinder_between("Thigh " + label, hip, knee, 0.24, clothes)
+    lower = cylinder_between("Shin " + label, knee, ankle, 0.16, skin)
+    shoe = uv("Shoe " + label, (side*0.32, -0.16, 0.13), (0.25, 0.40, 0.14), dark)
+    for obj in (upper, lower, shoe):
+        obj.parent = root
+    legs[label] = (upper, lower, shoe)
+
+# Lighting and camera.
+bpy.ops.object.light_add(type="AREA", location=(4, -6, 8))
+key_light = bpy.context.object
+key_light.data.energy = 1150
+key_light.data.shape = "DISK"
+key_light.data.size = 5
+key_light.rotation_euler = (math.radians(25), 0, math.radians(28))
+bpy.ops.object.light_add(type="AREA", location=(-5, -2, 5))
+fill = bpy.context.object
+fill.data.energy = 650
+fill.data.size = 4
+fill.rotation_euler = (math.radians(18), 0, math.radians(-48))
+bpy.ops.object.light_add(type="AREA", location=(0, 4, 6))
+rim = bpy.context.object
+rim.data.energy = 900
+rim.data.size = 3
+rim.rotation_euler = (math.radians(35), 0, math.pi)
+bpy.ops.object.camera_add(location=(6.8, -12.5, 5.2))
+camera = bpy.context.object
+camera.data.type = "ORTHO"
+camera.data.ortho_scale = 8.2
+camera.rotation_euler = (Vector((0, 0, 2.2)) - camera.location).to_track_quat("-Z", "Y").to_euler()
+scene.camera = camera
+
+# Soft environment accents: stylized trees / rocks / stars, kept behind the actor.
+environment = cfg.get("environment", "meadow")
+if environment in ("meadow", "forest", "mountain"):
+    for i, x in enumerate((-4.8, -3.8, 3.8, 4.8)):
+        trunk = cylinder_between("Distant tree trunk", (x, 2.5, 0), (x, 2.5, 1.6), 0.13, hair, 12)
+        canopy = uv("Distant tree canopy", (x, 2.5, 2.0), (0.75, 0.65, 0.9), ground_mat)
+elif environment == "space":
+    for i in range(18):
+        x = -5 + (i*1.71)%10
+        z = 1 + (i*0.83)%5
+        uv("Star", (x, 2.8, z), (0.035, 0.035, 0.035), white, 8, 6)
+
+# Animate character root, arms, hands and legs. Frames are deterministic.
+action = cfg["action"]
+for frame in range(1, frames + 1):
+    t = (frame - 1) / fps
+    phase = t * (2 * math.pi)
+    gait = math.sin(phase * (3.2 if action == "run" else 1.8))
+    bob = 0.035 * math.sin(phase * 2)
+    root.location = (0, 0, bob)
+    root.rotation_euler = (0, 0, 0)
+    if action == "turn":
+        root.rotation_euler.z = math.sin(phase * 0.5) * 0.65
+    if action == "jump":
+        root.location.z += max(0, math.sin(phase * 1.5)) * 0.85
+    if action == "dance":
+        root.rotation_euler.y = math.sin(phase) * 0.10
+        root.rotation_euler.z = math.sin(phase * 0.7) * 0.25
+    if action == "sit":
+        root.location.z -= 0.32
+    key(root, frame, location=root.location.copy(), rotation=root.rotation_euler.copy())
+    for label, sign in (("L", -1), ("R", 1)):
+        arm = shoulders[label]
+        upper_rot = [0, 0, 0]
+        if action == "wave" and label == "R":
+            upper_rot = [math.radians(-18), math.radians(-12), math.radians(-105 + 18*math.sin(phase*3))]
+        elif action == "point" and label == "R":
+            upper_rot = [math.radians(0), math.radians(-5), math.radians(-65)]
+        elif action == "jump":
+            upper_rot = [math.radians(-10), 0, math.radians(-55 if label == "R" else 55)]
+        elif action == "dance":
+            upper_rot = [math.radians(8*math.sin(phase)), 0, math.radians((-50 if label == "R" else 50) + 18*math.sin(phase*2))]
+        elif action == "talk":
+            upper_rot = [0, 0, math.radians((-12 if label == "R" else 12) + 7*math.sin(phase*3))]
+        elif action in ("walk", "run"):
+            upper_rot = [0, 0, math.radians(22*gait*sign)]
+        key(arm["upper"], frame, rotation=upper_rot)
+        key(arm["lower"], frame, rotation=[math.radians(8*math.sin(phase*2)), 0, math.radians(8*math.sin(phase*2))])
+        key(arm["palm"], frame, rotation=[0, 0, math.radians(10*math.sin(phase*2))])
+        for finger_index, finger in enumerate(arm["fingers"]):
+            curl = 0.10 + 0.08*math.sin(phase*2 + finger_index)
+            key(finger, frame, rotation=[curl, 0, 0])
+        if action in ("walk", "run"):
+            upper, lower, shoe = legs[label]
+            key(upper, frame, rotation=[math.radians(30*gait*sign), 0, 0])
+            key(lower, frame, rotation=[math.radians(max(0, -gait*sign)*35), 0, 0])
+            key(shoe, frame, rotation=[math.radians(8*gait*sign), 0, 0])
+        elif action == "dance":
+            upper, lower, shoe = legs[label]
+            key(upper, frame, rotation=[math.radians(12*math.sin(phase*2+sign)), 0, 0])
+    # Expression micro-motion: subtle blink pulses and mouth movement.
+    blink_phase = (frame % max(18, fps*3))
+    blink = 0.08 if blink_phase in (0, 1) else 1.0
+    for obj in bpy.data.objects:
+        if obj.name.startswith("Eye white") or obj.name.startswith("Pupil"):
+            obj.scale.z = (0.18 if obj.name.startswith("Eye white") else 0.095) * blink
+    if action == "talk":
+        mouth.scale.z = 0.055 + 0.035*abs(math.sin(phase*5))
+    elif cfg["expression"] == "surprised":
+        mouth.scale.z = 0.11
+    else:
+        mouth.scale.z = 0.055
+    mouth.keyframe_insert(data_path="scale", frame=frame)
+
+# Smooth interpolation and render.
+for obj in scene.objects:
+    animation = obj.animation_data
+    if animation and animation.action:
+        for curve in animation.action.fcurves:
+            for point in curve.keyframe_points:
+                point.interpolation = "BEZIER"
+scene.render.image_settings.file_format = "PNG"
+scene.render.filepath = os.path.join(cfg["outputDir"], "frame-")
+scene.render.use_file_extension = True
+scene.camera.data.lens = 50
+scene.render.image_settings.color_mode = "RGBA"
+scene.render.film_transparent = False
+scene.render.resolution_percentage = 100
+scene.frame_set(1)
+bpy.ops.render.render(animation=True)
