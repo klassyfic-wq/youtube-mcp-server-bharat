@@ -42,3 +42,10 @@ test("motion cues expose bounded ease-in and ease-out blend durations", () => {
     { action: "wave", startSeconds: 0, endSeconds: 0.3, blendSeconds: 0.2 }
   ], 3), /blendSeconds/);
 });
+
+test("prop interaction timelines keep each prop ID bound to one physical prop type", () => {
+  assert.throws(() => validatePropInteractions([
+    { actorId: "lead", propId: "shared", propType: "ball", state: "grip", startSeconds: 0, endSeconds: 1 },
+    { actorId: "friend", propId: "shared", propType: "book", state: "transfer", startSeconds: 1, endSeconds: 2 }
+  ], 3), /cannot change type/);
+});
