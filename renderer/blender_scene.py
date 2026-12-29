@@ -581,7 +581,16 @@ for frame in range(0, frames):
         obj.scale.z = base_eye_height * blink
         obj.keyframe_insert(data_path="scale", frame=frame)
     # Small deterministic gaze shifts add life without noisy, frame-random motion.
-    lead_gaze_x = 0.018 * math.sin(t * 1.7) + (0.018 if action == "wave" else 0.0)
+    speaking_cast_member = next((
+        actor for actor in cfg.get("actors", [])
+        if actor.get("dialogue")
+        and float(actor.get("dialogueStartSeconds", 0)) <= t
+        < float(actor.get("dialogueStartSeconds", 0)) + float(actor.get("dialogueDurationSeconds", 0))
+    ), None)
+    speaker_x = float(speaking_cast_member.get("positionX", 0)) if speaking_cast_member else 0.0
+    lead_gaze_x = max(-0.035, min(0.035, speaker_x * 0.018)) + 0.012 * math.sin(t * 1.7)
+    if action == "wave" and not speaking_cast_member:
+        lead_gaze_x += 0.018
     lead_gaze_y = 0.008 * math.sin(t * 0.9)
     for pupil in pupil_parts:
         base_location = pupil_base_locations[pupil]
