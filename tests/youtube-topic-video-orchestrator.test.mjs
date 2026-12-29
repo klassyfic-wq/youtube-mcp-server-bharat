@@ -233,7 +233,7 @@ test("Studio routes a single-character brief to the Blender 3D CPU renderer", as
       title: "Forest Adventure", language: "English", durationMinutes: 0.5,
       audience: "General audience", research: false, characterEngine: "blender_3d"
     });
-    assert.equal(result.isError, undefined);
+    assert.equal(result.isError, undefined, result.content?.[0]?.text || "");
     assert.equal(sentManifest.renderMode, "blender_3d");
     assert.equal(sentManifest.renderer.engine, "blender-cycles-cpu+ffmpeg");
     assert.ok(sentManifest.voiceoverTracks.every(track => track.characterSpec?.name));
