@@ -29,6 +29,14 @@ test("Studio page serves a no-store HTML brief preview on GET", async () => {
   assert.match(html, /Local instrumental only/);
   assert.match(html, /Self-hosted voice \+ lip-sync/);
   assert.match(html, /addSelfHostedVoice/);
+  assert.match(html, /tts-provider/);
+  assert.match(html, /Indic Parler · asynchronous self-hosted/);
+  assert.match(html, /submit_video_scene_voice/);
+  assert.match(html, /get_video_scene_voice_status/);
+  assert.match(html, /pollQueuedVoice/);
+  assert.match(html, /studio_voice_done:/);
+  assert.match(html, /Resume voice processing/);
+  assert.doesNotMatch(html, /continue voice\/lip-sync steps from Claude/);
   assert.match(html, /synthesize_video_scene_voice/);
   assert.match(html, /mix_video_scene_dialogue/);
   assert.match(html, /align_video_scene_lipsync/);
