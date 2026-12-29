@@ -15,8 +15,12 @@ type Track = { sceneNumber: number; startSeconds: number; durationSeconds: numbe
 type Manifest = { jobId: string; aspectRatio: string; voiceoverTracks: Track[]; subtitles: { format: string; content: string }; [key: string]: unknown };
 function getTrackCast(track:Track):Array<Record<string,unknown>>{
   const sceneSpec=track.sceneSpec&&typeof track.sceneSpec==="object"?track.sceneSpec as Record<string,unknown>:null;
-  if(sceneSpec&&Array.isArray(sceneSpec.characters))return sceneSpec.characters as Array<Record<string,unknown>>;
-  return Array.isArray(track.actors)?track.actors as Array<Record<string,unknown>>:[];
+  const cast=sceneSpec&&Array.isArray(sceneSpec.characters)?sceneSpec.characters as Array<Record<string,unknown>>:Array.isArray(track.actors)?track.actors as Array<Record<string,unknown>>:[];
+  const characterSpec=track.characterSpec&&typeof track.characterSpec==="object"?track.characterSpec as Record<string,unknown>:null;
+  const leadId=typeof characterSpec?.id==="string"&&/^[a-z0-9_-]{1,64}$/i.test(characterSpec.id)?characterSpec.id:"lead";
+  const leadPresent=cast.some(actor=>actor.id===leadId||actor.id==="lead"||actor.character&&typeof actor.character==="object"&&(actor.character as Record<string,unknown>).id===leadId);
+  if(characterSpec&&!leadPresent)return [{id:leadId,character:characterSpec,dialogue:track.narrationText,action:track.characterAction,expression:track.characterExpression,mouthCues:track.mouthCues,isLeadRig:true},...cast];
+  return cast;
 }
 const ScenePatchSchema = z.object({
   narrationText:z.string().trim().min(1).max(1000).optional(),
@@ -420,7 +424,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const cues=await upstream.json() as {cues?:Array<{start:number;end:number;shape:string}>};
       const cast=getTrackCast(track);if(!cast.length)throw new Error("Scene does not contain a multi-character or Blender cast to receive lip-sync cues.");
       const actor=cast.find(item=>item.id===characterId||item.character&&typeof item.character==="object"&&(item.character as Record<string,unknown>).id===characterId);if(!actor)throw new Error("The requested character is not in this scene cast.");
-      const dialogueTracks=Array.isArray(track.dialogueAudioTracks)?track.dialogueAudioTracks as Array<Record<string,unknown>>:[];const offset=Number(dialogueTracks.find(item=>item.characterId===characterId)?.startSeconds)||0;const alignedCues=(cues.cues??[]).map(cue=>({...cue,start:cue.start+offset,end:cue.end+offset}));actor.mouthCues=alignedCues;const blenderActors=Array.isArray(track.actors)?track.actors as Array<Record<string,unknown>>:[];const blenderActor=blenderActors.find(item=>item.id===characterId);if(blenderActor)blenderActor.mouthCues=alignedCues;
+      const dialogueTracks=Array.isArray(track.dialogueAudioTracks)?track.dialogueAudioTracks as Array<Record<string,unknown>>:[];const offset=Number(dialogueTracks.find(item=>item.characterId===characterId)?.startSeconds)||0;const alignedCues=(cues.cues??[]).map(cue=>({...cue,start:cue.start+offset,end:cue.end+offset}));actor.mouthCues=alignedCues;if(actor.isLeadRig)track.mouthCues=alignedCues;const blenderActors=Array.isArray(track.actors)?track.actors as Array<Record<string,unknown>>:[];const blenderActor=blenderActors.find(item=>item.id===characterId);if(blenderActor)blenderActor.mouthCues=alignedCues;
       await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(manifest),{expirationTtl:30*24*60*60});
       return response({jobId,sceneNumber,...cues,nextAction:"After all speaking characters have mouth cues, call revise_video_scene with an empty patch to render the audio-backed private revision."});
     }catch(e){return failure(e);}
