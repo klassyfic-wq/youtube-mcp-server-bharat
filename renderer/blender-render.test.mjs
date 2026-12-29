@@ -30,3 +30,10 @@ test("Blender scene validation accepts bounded Rhubarb viseme cues and rejects m
   assert.throws(() => validateBlenderScene({ ...base, mouthCues: [{ start: -1, end: 0.2, shape: "C" }] }, { durationSeconds: 3 }), /mouth cue/);
   assert.throws(() => validateBlenderScene({ ...base, mouthCues: [{ start: 0, end: 0.2, shape: "invalid" }] }, { durationSeconds: 3 }), /mouth cue/);
 });
+
+test("Blender camera movement and camera framing are bounded", () => {
+  const value = validateBlenderScene({ ...base, cameraMovement: "push-in", cameraSpec: { zoom: 1.2, offsetX: 120, offsetY: -50 } }, { durationSeconds: 3 });
+  assert.equal(value.cameraMovement, "push-in");
+  assert.deepEqual(value.cameraSpec, { zoom: 1.2, offsetX: 120, offsetY: -50 });
+  assert.throws(() => validateBlenderScene({ ...base, cameraMovement: "fly-through" }, { durationSeconds: 3 }), /camera movement/);
+});
