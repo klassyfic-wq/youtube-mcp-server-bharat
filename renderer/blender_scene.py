@@ -45,14 +45,29 @@ def rgb(hex_color):
     value = hex_color.lstrip("#")
     return tuple(int(value[i:i+2], 16) / 255.0 for i in (0, 2, 4))
 
-def material(name, color, roughness=0.72, metallic=0.0):
+def material(name, color, roughness=0.72, metallic=0.0, texture_scale=32.0, bump_strength=0.10):
     mat = bpy.data.materials.new(name)
     mat.diffuse_color = (*rgb(color), 1.0)
     mat.use_nodes = True
-    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+    bsdf = nodes.get("Principled BSDF")
     bsdf.inputs["Base Color"].default_value = (*rgb(color), 1.0)
     bsdf.inputs["Roughness"].default_value = roughness
     bsdf.inputs["Metallic"].default_value = metallic
+    # Procedural micro-surface detail keeps the renderer self-contained: no
+    # downloaded textures, paid assets, or external image-generation service.
+    noise = nodes.new("ShaderNodeTexNoise")
+    noise.name = name + " procedural microtexture"
+    noise.inputs["Scale"].default_value = max(2.0, min(180.0, texture_scale))
+    noise.inputs["Detail"].default_value = 3.0
+    noise.inputs["Roughness"].default_value = 0.68
+    bump = nodes.new("ShaderNodeBump")
+    bump.name = name + " subtle surface relief"
+    bump.inputs["Strength"].default_value = max(0.0, min(0.35, bump_strength))
+    bump.inputs["Distance"].default_value = 0.018
+    links.new(noise.outputs["Fac"], bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
     return mat
 
 colors = cfg["colors"]
