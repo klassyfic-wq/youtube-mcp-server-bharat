@@ -49,3 +49,28 @@ test("prop interaction timelines keep each prop ID bound to one physical prop ty
     { actorId: "friend", propId: "shared", propType: "book", state: "transfer", startSeconds: 1, endSeconds: 2 }
   ], 3), /cannot change type/);
 });
+
+
+test("motion cue windows reject overlap to keep the active animation deterministic", () => {
+  assert.throws(() => validateMotionCues([
+    { action: "walk", startSeconds: 0, endSeconds: 2 },
+    { action: "run", startSeconds: 1.5, endSeconds: 3 }
+  ], 3), /must not overlap/);
+});
+
+test("prop handoff timeline enforces grip, transfer and release ownership", () => {
+  assert.throws(() => validatePropInteractions([
+    { actorId: "friend", propId: "ball", propType: "ball", state: "release", startSeconds: 0, endSeconds: 1 }
+  ], 3), /current prop holder/);
+  assert.throws(() => validatePropInteractions([
+    { actorId: "lead", propId: "ball", propType: "ball", state: "transfer", startSeconds: 0, endSeconds: 1 }
+  ], 3), /current holder/);
+  assert.throws(() => validatePropInteractions([
+    { actorId: "lead", propId: "ball", propType: "ball", state: "grip", startSeconds: 0, endSeconds: 1 },
+    { actorId: "friend", propId: "ball", propType: "ball", state: "release", startSeconds: 1, endSeconds: 2 }
+  ], 3), /current prop holder/);
+  assert.throws(() => validatePropInteractions([
+    { actorId: "lead", propId: "ball", propType: "ball", state: "grip", startSeconds: 0, endSeconds: 1 },
+    { actorId: "friend", propId: "ball", propType: "ball", state: "transfer", startSeconds: 0.8, endSeconds: 1.5 }
+  ], 3), /cannot overlap/);
+});
