@@ -218,8 +218,11 @@ rim.rotation_euler = (math.radians(35), 0, math.pi)
 bpy.ops.object.camera_add(location=(6.8, -12.5, 5.2))
 camera = bpy.context.object
 camera.data.type = "ORTHO"
-camera.data.ortho_scale = 8.2
-camera.rotation_euler = (Vector((0, 0, 2.2)) - camera.location).to_track_quat("-Z", "Y").to_euler()
+camera_spec = cfg.get("cameraSpec", {})
+base_ortho = 8.2 / float(camera_spec.get("zoom", 1.0))
+camera.data.ortho_scale = base_ortho
+target = Vector((float(camera_spec.get("offsetX", 0)) / 240.0, 0, 2.2 - float(camera_spec.get("offsetY", 0)) / 240.0))
+camera.rotation_euler = (target - camera.location).to_track_quat("-Z", "Y").to_euler()
 scene.camera = camera
 
 # Soft environment accents: stylized trees / rocks / stars, kept behind the actor.
@@ -297,6 +300,21 @@ for frame in range(0, frames):
         elif action == "sit":
             key(leg["hip"], frame, rotation=[math.radians(72), 0, 0])
             key(leg["knee"], frame, rotation=[math.radians(-82), 0, 0])
+    # Camera choreography remains subtle and deterministic, never obscuring the acting.
+    movement = cfg.get("cameraMovement", "automatic")
+    progress = frame / max(1, frames - 1)
+    camera_target = Vector((float(camera_spec.get("offsetX", 0)) / 240.0, 0, 2.2 - float(camera_spec.get("offsetY", 0)) / 240.0))
+    if movement == "slow-pan":
+        camera_target.x += (progress - 0.5) * 0.55
+    elif movement == "tracking":
+        camera_target.x += math.sin(phase * 0.5) * 0.18
+    camera.location = Vector((6.8, -12.5, 5.2)) + (camera_target - Vector((0, 0, 2.2)))
+    camera.rotation_euler = (camera_target - camera.location).to_track_quat("-Z", "Y").to_euler()
+    zoom_factor = 1.0 - (0.055 * progress if movement in ("push-in", "automatic") else 0.0)
+    camera.data.ortho_scale = base_ortho * zoom_factor
+    camera.keyframe_insert(data_path="location", frame=frame)
+    camera.keyframe_insert(data_path="rotation_euler", frame=frame)
+    camera.data.keyframe_insert(data_path="ortho_scale", frame=frame)
     # Expression micro-motion: subtle blink pulses and mouth movement.
     blink_phase = (frame % max(18, fps*3))
     blink = 0.08 if blink_phase in (0, 1) else 1.0
