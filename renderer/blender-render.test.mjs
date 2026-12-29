@@ -128,3 +128,12 @@ test("Blender camera choreography validates shot timing and actor targets", () =
     cameraCues: [{ shot: "orbit", startSeconds: 0, endSeconds: 0.3, blendSeconds: 0.2 }]
   }, { durationSeconds: 3 }), /blendSeconds/);
 });
+
+test("Blender scene resolves reusable rig presets and bounded proportion overrides", () => {
+  const value = validateBlenderScene({ ...base, rigProfile: "chibi" }, { durationSeconds: 3 });
+  assert.equal(value.rigProfile.name, "chibi");
+  assert.ok(value.rigProfile.headScale > 1);
+  const custom = validateBlenderScene({ ...base, rigProfile: { name: "heroic", handScale: 1.2 } }, { durationSeconds: 3 });
+  assert.equal(custom.rigProfile.handScale, 1.2);
+  assert.throws(() => validateBlenderScene({ ...base, rigProfile: "unknown" }, { durationSeconds: 3 }), /Unsupported/);
+});
