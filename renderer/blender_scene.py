@@ -116,6 +116,16 @@ def key(obj, frame, location=None, rotation=None, scale=None):
         obj.scale = scale
         obj.keyframe_insert(data_path="scale", frame=frame)
 
+VISEME_MOUTH_SHAPES = {
+    "A": (0.18, 0.14), "B": (0.15, 0.10), "C": (0.16, 0.08),
+    "D": (0.18, 0.11), "E": (0.13, 0.06), "F": (0.12, 0.045),
+    "G": (0.16, 0.07), "H": (0.11, 0.04), "X": (0.12, 0.025)
+}
+
+def mouth_scale_for_viseme(cue):
+    width, height = VISEME_MOUTH_SHAPES.get(cue, VISEME_MOUTH_SHAPES["X"])
+    return (width, 0.045, height)
+
 # Ground and softly graded environment.
 bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, 0))
 ground = bpy.context.object
@@ -481,14 +491,17 @@ for frame in range(0, frames):
             2 if expression == "happy" else 0
         ))
         brow.keyframe_insert(data_path="rotation_euler", frame=frame)
-    if action == "talk":
-        mouth.scale.z = 0.055 + 0.035*abs(math.sin(phase*5))
+    viseme = next((cue for cue in cfg.get("mouthCues", []) if cue["start"] <= t < cue["end"]), None)
+    if viseme:
+        mouth.scale = mouth_scale_for_viseme(viseme["shape"])
+    elif action == "talk":
+        mouth.scale = (0.16, 0.045, 0.055 + 0.035*abs(math.sin(phase*5)))
     elif expression == "surprised":
-        mouth.scale.z = 0.11
+        mouth.scale = (0.18, 0.045, 0.11)
     elif expression == "angry":
-        mouth.scale.z = 0.045
+        mouth.scale = (0.16, 0.045, 0.045)
     else:
-        mouth.scale.z = 0.055
+        mouth.scale = (0.16, 0.045, 0.055)
     mouth.keyframe_insert(data_path="scale", frame=frame)
 
 # Resolve stable hand targets for the lead and each independently animated cast member.
@@ -632,7 +645,17 @@ if cast:
                 brow.rotation_euler.x = math.radians(-5 if actor_expression == "angry" else 7 if actor_expression == "sad" else -3 if actor_expression == "surprised" else 0)
                 brow.rotation_euler.z = math.radians(side * (4 if actor_expression == "angry" else -3 if actor_expression == "sad" else 2 if actor_expression == "happy" else 0))
                 brow.keyframe_insert(data_path="rotation_euler", frame=frame)
-            actor_mouth.scale.z = 0.11 if actor_expression == "surprised" else (0.045 if actor_expression == "angry" else (0.055 + 0.035 * abs(math.sin(phase_actor * 5)) if actor_action == "talk" else 0.055))
+            actor_viseme = next((cue for cue in actor_cfg.get("mouthCues", []) if cue["start"] <= time_seconds < cue["end"]), None)
+            if actor_viseme:
+                actor_mouth.scale = mouth_scale_for_viseme(actor_viseme["shape"])
+            elif actor_expression == "surprised":
+                actor_mouth.scale = (0.18, 0.045, 0.11)
+            elif actor_expression == "angry":
+                actor_mouth.scale = (0.16, 0.045, 0.045)
+            elif actor_action == "talk":
+                actor_mouth.scale = (0.16, 0.045, 0.055 + 0.035 * abs(math.sin(phase_actor * 5)))
+            else:
+                actor_mouth.scale = (0.16, 0.045, 0.055)
             actor_mouth.keyframe_insert(data_path="scale", frame=frame)
 
 # Attach held props to the requested character hand with animated Child Of
