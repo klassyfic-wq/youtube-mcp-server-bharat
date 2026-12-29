@@ -60,6 +60,17 @@ test("Blender cast validation rejects duplicate IDs, invalid timing and more tha
   assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }] }, { durationSeconds: 3 }), /up to three additional cast members/);
 });
 
+test("Blender cast gaze targets resolve only to present characters", () => {
+  const value = validateBlenderScene({
+    ...base,
+    actors: [{ id: "friend", positionX: -2, gazeTarget: "guest" }, { id: "guest", positionX: 2 }]
+  }, { durationSeconds: 3 });
+  assert.equal(value.actors[0].gazeTarget, "guest");
+  assert.equal(value.actors[1].gazeTarget, "camera");
+  assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "friend", gazeTarget: "missing" }] }, { durationSeconds: 3 }), /not present/);
+  assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "friend", gazeTarget: "friend" }] }, { durationSeconds: 3 }), /gazeTarget/);
+});
+
 test("Blender cast validation resolves independent reusable rig profiles", () => {
   const value = validateBlenderScene({
     ...base,
