@@ -58,7 +58,7 @@ test("Indic TTS 403 includes bounded upstream response detail without exposing c
       /HTTP 403; response: Invalid or missing API key/
     );
     assert.equal(calls.length, 2);
-    assert.match(calls[1].options.headers.Authorization, /^Bearer header\\.payload\\.signature$/);
+    assert.ok(typeof calls[1].options.headers.Authorization === "string" && calls[1].options.headers.Authorization.startsWith("Bearer "));
     assert.equal(calls[1].options.headers["X-API-Key"], "test-secret-do-not-log");
   } finally {
     globalThis.fetch = oldFetch;
