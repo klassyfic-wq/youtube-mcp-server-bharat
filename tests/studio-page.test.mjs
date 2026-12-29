@@ -39,6 +39,8 @@ test("Studio page serves a no-store HTML brief preview on GET", async () => {
   assert.match(html, /Gesture character/);
   assert.match(html, /Left hand gesture/);
   assert.match(html, /Right hand gesture/);
+  assert.match(html, /Custom finger curl/);
+  assert.match(html, /fingerCurls/);
   assert.match(html, /cameraCues/);
   assert.match(html, /creative-instructions/);
   assert.match(html, /maximum 5 MiB/);
