@@ -201,6 +201,11 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
       const rendererUrlValue = env.RENDERER_API_URL ?? (env.TTS_API_URL ? new URL(env.TTS_API_URL).origin : undefined);
       if (!rendererKey || !rendererUrlValue) throw new Error("Renderer configuration is incomplete; no external media provider was called.");
       const rendererBase = cleanHttps(rendererUrlValue, "RENDERER_API_URL");
+      if (input.characterEngine === "blender_3d") {
+        const healthResponse = await fetch(new URL("/health", rendererBase), { headers: { Authorization: "Bearer " + rendererKey }, signal: AbortSignal.timeout(15000) });
+        const health = await healthResponse.json().catch(() => ({})) as { capabilities?: { blender3d?: boolean } };
+        if (!healthResponse.ok || health.capabilities?.blender3d !== true) throw new Error("Blender 3D renderer is not deployed yet. The existing 2D renderer is safe to use until the GCP renderer image is updated.");
+      }
       if (input.idempotencyKey) {
         const existing = await env.OAUTH_KV.get(idempotencyKey(userId, input.idempotencyKey));
         if (existing) return response({ jobId: existing, status: "already_started", nextAction: "Use get_video_render_status and create_video_preview_link; this idempotency key will not create duplicate render jobs." });
