@@ -56,7 +56,7 @@ test("Blender cast validation supports up to three additional independently time
 test("Blender cast validation rejects duplicate IDs, invalid timing and more than four total characters", () => {
   assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "same" }, { id: "same" }] }, { durationSeconds: 3 }), /unique/);
   assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "friend", actionCues: [{ action: "run", startSeconds: 2, endSeconds: 4 }] }] }, { durationSeconds: 3 }), /outside the scene duration/);
-  assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }] }, { durationSeconds: 3 }), /four characters/);
+  assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }] }, { durationSeconds: 3 }), /up to three additional cast members/);
 });
 
 test("Blender cast validation preserves per-speaker palette and dialogue timing", () => {
