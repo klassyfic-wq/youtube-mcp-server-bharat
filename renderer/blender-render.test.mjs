@@ -186,3 +186,9 @@ test("Blender scenes block external assets without explicit commercial and deriv
   assert.throws(() => validateBlenderScene({ ...base, assetProvenance: [{ ...asset, commercialUse: false }] }, { durationSeconds: 3 }), /commercial and derivative-use rights/);
   assert.throws(() => validateBlenderScene({ ...base, assetProvenance: [{ ...asset, license: "unknown", commercialUse: false }] }, { durationSeconds: 3 }), /commercial and derivative-use rights/);
 });
+
+test("Blender scene validates supported particle effect presets", () => {
+  const value = validateBlenderScene({ ...base, particleEffect: "sparkles" }, { durationSeconds: 3 });
+  assert.equal(value.particleEffect, "sparkles");
+  assert.throws(() => validateBlenderScene({ ...base, particleEffect: "fireworks" }, { durationSeconds: 3 }), /particle effect/);
+});
