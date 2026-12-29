@@ -172,3 +172,9 @@ test("Blender lead and cast rigs validate timed facial expression transitions", 
     expressionCues: [{ expression: "happy", startSeconds: 0, endSeconds: 0.3, blendSeconds: 0.2 }]
   }, { durationSeconds: 3 }), /blendSeconds/);
 });
+
+test("Blender scene accepts expanded cinematic lighting presets and rejects unknown values", () => {
+  const value = validateBlenderScene({ ...base, lookPreset: "golden-hour" }, { durationSeconds: 3 });
+  assert.equal(value.lookPreset, "golden-hour");
+  assert.throws(() => validateBlenderScene({ ...base, lookPreset: "laser-show" }, { durationSeconds: 3 }), /lighting preset/);
+});
