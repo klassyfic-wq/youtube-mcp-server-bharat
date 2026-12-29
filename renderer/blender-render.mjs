@@ -85,8 +85,10 @@ export function validateBlenderScene(scene, options = {}) {
   const actors = Array.isArray(scene.actors) ? scene.actors.map((actor, index) => {
     if (!actor || typeof actor !== "object" || typeof actor.id !== "string" || !/^[a-z0-9_-]{1,64}$/i.test(actor.id) || actorIds.has(actor.id)) throw new Error("3D cast member IDs must be valid and unique.");
     actorIds.add(actor.id);
-    const action = ["idle","wave","talk","walk","run","jump","dance","point","turn","sit"].includes(actor.action) ? actor.action : "idle";
-    const expression = ["happy","sad","surprised","angry","thinking","neutral"].includes(actor.expression) ? actor.expression : "happy";
+    const action = actor.action ?? "idle";
+    const expression = actor.expression ?? "happy";
+    if (!ACTIONS.has(action)) throw new Error("Unsupported 3D cast member action.");
+    if (!EXPRESSIONS.has(expression)) throw new Error("Unsupported 3D cast member expression.");
     const positionX = Number.isFinite(actor.positionX) ? Math.max(-4, Math.min(4, actor.positionX)) : (index % 2 === 0 ? -2.1 : 2.1);
     const scale = Number.isFinite(actor.scale) ? Math.max(0.55, Math.min(0.95, actor.scale)) : 0.78;
     const paletteInput = actor.palette && typeof actor.palette === "object" ? actor.palette : {};
