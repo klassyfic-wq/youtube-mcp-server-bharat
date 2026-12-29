@@ -102,7 +102,7 @@ The optional self-hosted Indic TTS Cloud Run service is deployed without unauthe
 
 ## Blender 3D character mode (provider-free)
 
-A manifest may set `renderMode: "blender_3d"` and provide a validated `characterSpec`, `characterAction`, `characterExpression`, and optional `backgroundSpec` on each scene. The renderer launches the pinned container's Blender executable in background mode with a fixed, repository-owned Python scene script; user input is JSON data only and is never executed as Python. The script builds a stylized 3D character with separate shoulder, elbow, wrist, hip, knee and ankle pivots, individually animated fingers, facial features, key lighting, environment props and a camera. Cycles CPU rendering produces PNG frames; FFmpeg combines them with the scene audio and existing subtitle pipeline.
+A manifest may set `renderMode: "blender_3d"` and provide a validated `characterSpec`, `characterAction`, `characterExpression`, and optional `backgroundSpec` on each scene. The renderer launches the pinned container's Blender executable in background mode with a fixed, repository-owned Python scene script; user input is JSON data only and is never executed as Python. The script builds a stylized 3D character with separate shoulder, elbow, wrist, hip, knee and ankle pivots, individually animated fingers, facial features, key lighting, environment props and an animated camera with static, slow-pan, push-in and tracking presets. Cycles CPU rendering produces PNG frames; FFmpeg combines them with the scene audio and existing subtitle pipeline.
 
 - Supported actions: idle, wave, talk, walk, run, jump, dance, point, turn and sit.
 - Supported expressions: happy, sad, surprised, angry, thinking and neutral.
