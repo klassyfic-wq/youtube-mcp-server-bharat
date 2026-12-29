@@ -756,6 +756,7 @@ if cast:
         actor_wrists = {label: object_map[shoulders[label]["wrist"]] for label in ("L", "R")}
         actor_legs = {label: object_map[legs[label]["hip"]] for label in ("L", "R")}
         actor_knees = {label: object_map[legs[label]["knee"]] for label in ("L", "R")}
+        actor_ankles = {label: object_map[legs[label]["ankle"]] for label in ("L", "R")}
         actor_mouth = object_map[mouth]
         actor_head_pivot = object_map[head_pivot]
         actor_eyes = [object_map[obj] for obj in eye_parts]
@@ -847,11 +848,15 @@ if cast:
                     thumb_curl = thumb_curl * (1.0 - hand_weight) + float(hand_values[4]) * hand_weight
                 key(actor_thumbs[label], frame, rotation=[thumb_curl * actor_blend, 0, math.radians(sign * 18) * actor_blend])
                 if actor_action in ("walk", "run"):
-                    key(actor_legs[label], frame, rotation=[math.radians(30 * gait_actor * sign * actor_blend), 0, 0])
-                    key(actor_knees[label], frame, rotation=[math.radians(max(0, -gait_actor * sign) * 35 * actor_blend), 0, 0])
+                    hip_angle = math.radians(30 * gait_actor * sign * actor_blend)
+                    knee_angle = math.radians(max(0, -gait_actor * sign) * 35 * actor_blend)
+                    key(actor_legs[label], frame, rotation=[hip_angle, 0, 0])
+                    key(actor_knees[label], frame, rotation=[knee_angle, 0, 0])
+                    key(actor_ankles[label], frame, rotation=[-(hip_angle + knee_angle * 0.45), 0, 0])
                 elif actor_action == "sit":
                     key(actor_legs[label], frame, rotation=[math.radians(72 * actor_blend), 0, 0])
                     key(actor_knees[label], frame, rotation=[math.radians(-82 * actor_blend), 0, 0])
+                    key(actor_ankles[label], frame, rotation=[math.radians(12 * actor_blend), 0, 0])
             blink_actor = blink_envelope(frame, fps, offset=(actor_index + 1) * max(2, fps // 3))
             for eye in actor_eyes:
                 eye.scale.z = (0.18 if eye.name.startswith("Eye white") else 0.095) * blink_actor
