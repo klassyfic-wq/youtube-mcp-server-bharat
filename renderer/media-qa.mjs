@@ -37,7 +37,13 @@ export async function inspectMediaFile({file,expected={},ffprobeBin=process.env.
   const tolerance=Number.isFinite(expected.streamDurationToleranceSeconds)?Math.max(0,Math.min(5,expected.streamDurationToleranceSeconds)):0.5;
   check("stream_duration_alignment",Math.abs(videoDuration-audioDuration)<=tolerance,`Video/audio stream duration difference is ${Math.abs(videoDuration-audioDuration).toFixed(3)}s; maximum is ${tolerance}s.`);
  }
- const diagnostics=await execute(ffmpegBin,["-hide_banner","-i",file,"-vf","blackdetect=d=1:pix_th=0.10,freezedetect=n=-50dB:d=3","-af","volumedetect,silencedetect=noise=-55dB:d=0.5","-f","null","-"],180000);
+ const blackMinSeconds=Number.isFinite(expected.blackMinSeconds)?Math.max(0.25,Math.min(10,expected.blackMinSeconds)):1;
+ const frozenMinSeconds=Number.isFinite(expected.frozenMinSeconds)?Math.max(0.5,Math.min(30,expected.frozenMinSeconds)):3;
+ const silenceMinSeconds=Number.isFinite(expected.silenceMinSeconds)?Math.max(0.1,Math.min(10,expected.silenceMinSeconds)):0.5;
+ const silenceNoiseDb=Number.isFinite(expected.silenceNoiseDb)?Math.max(-90,Math.min(-10,expected.silenceNoiseDb)):-55;
+ const blackThreshold=Number.isFinite(expected.blackPixelThreshold)?Math.max(0.01,Math.min(0.5,expected.blackPixelThreshold)):0.10;
+ const freezeNoiseDb=Number.isFinite(expected.freezeNoiseDb)?Math.max(-80,Math.min(-10,expected.freezeNoiseDb)):-50;
+ const diagnostics=await execute(ffmpegBin,["-hide_banner","-i",file,"-vf",`blackdetect=d=${blackMinSeconds}:pix_th=${blackThreshold},freezedetect=n=${freezeNoiseDb}dB:d=${frozenMinSeconds}`,"-af",`volumedetect,silencedetect=noise=${silenceNoiseDb}dB:d=${silenceMinSeconds}`,"-f","null","-"],180000);
  const blackFrames=(diagnostics.stderr.match(/black_start:/g)||[]).length;
  const frozenSegments=(diagnostics.stderr.match(/freeze_start:/g)||[]).length;
  const peakMatch=diagnostics.stderr.match(/max_volume:\s*(-?Infinity|-?[0-9.]+) dB/);
@@ -51,5 +57,5 @@ export async function inspectMediaFile({file,expected={},ffprobeBin=process.env.
  check("audio_level",Boolean(audio)&&Number.isFinite(meanDb)&&meanDb>-65,`Measured mean audio level ${Number.isFinite(meanDb)?meanDb.toFixed(2):"silent or unknown"} dBFS; expected above -65 dBFS.`);
  check("audio_clipping",Boolean(audio)&&Number.isFinite(peakDb)&&peakDb<=-0.1,`Measured audio peak ${Number.isFinite(peakDb)?peakDb.toFixed(2):"silent or unknown"} dBFS; expected at or below -0.1 dBFS.`);
  if(Number.isFinite(expected.maxSilenceSeconds)) check("long_audio_silence",Boolean(audio)&&maxSilenceSeconds<=Math.max(0,expected.maxSilenceSeconds),`Longest detected audio silence is ${maxSilenceSeconds.toFixed(2)}s; maximum is ${Math.max(0,expected.maxSilenceSeconds)}s.`);
- return {status:checks.every(item=>item.status==="pass")?"pass":"fail",durationSeconds:duration,video:video?{codec:video.codec_name,width:video.width,height:video.height,fps:numericFps(video.avg_frame_rate||video.r_frame_rate)}:null,audio:audio?{codec:audio.codec_name,sampleRate:audio.sample_rate,channels:audio.channels,meanVolumeDb:Number.isFinite(meanDb)?meanDb:null,peakDb:Number.isFinite(peakDb)?peakDb:null,maxSilenceSeconds}:null,checks};
+ return {status:checks.every(item=>item.status==="pass")?"pass":"fail",durationSeconds:duration,diagnostics:{blackSegments,frozenSegments:frozenSegmentsDetail,silenceSegments},video:video?{codec:video.codec_name,width:video.width,height:video.height,fps:numericFps(video.avg_frame_rate||video.r_frame_rate)}:null,audio:audio?{codec:audio.codec_name,sampleRate:audio.sample_rate,channels:audio.channels,meanVolumeDb:Number.isFinite(meanDb)?meanDb:null,peakDb:Number.isFinite(peakDb)?peakDb:null,maxSilenceSeconds}:null,checks};
 }
