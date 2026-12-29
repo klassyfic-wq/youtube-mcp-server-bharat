@@ -297,3 +297,28 @@ test("Blender cast rig scaling is relative to the lead profile and scales limb g
   assert.match(source, /clone\.scale\.z \*= profile_ratio\("legLength"\)/);
   assert.match(source, /scale_object\(clone, profile_ratio\("headScale"\)\)/);
 });
+
+
+test("Blender cast validation rejects overlapping action, expression and viseme cues", () => {
+  assert.throws(() => validateBlenderScene({
+    ...base,
+    actors: [{ id: "friend", actionCues: [
+      { action: "wave", startSeconds: 0, endSeconds: 1 },
+      { action: "talk", startSeconds: 0.8, endSeconds: 2 }
+    ] }]
+  }, { durationSeconds: 3 }), /action cues must not overlap/);
+  assert.throws(() => validateBlenderScene({
+    ...base,
+    actors: [{ id: "friend", expressionCues: [
+      { expression: "happy", startSeconds: 0, endSeconds: 1 },
+      { expression: "thinking", startSeconds: 0.8, endSeconds: 2 }
+    ] }]
+  }, { durationSeconds: 3 }), /expression cues must not overlap/);
+  assert.throws(() => validateBlenderScene({
+    ...base,
+    actors: [{ id: "friend", mouthCues: [
+      { start: 0, end: 1, shape: "A" },
+      { start: 0.8, end: 1.2, shape: "B" }
+    ] }]
+  }, { durationSeconds: 3 }), /mouth cues must not overlap/);
+});
