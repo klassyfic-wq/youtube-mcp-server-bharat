@@ -48,7 +48,7 @@ test("Studio page serves a no-store HTML brief preview on GET", async () => {
   assert.match(html, /2D Illustrated/);
   assert.match(html, /configured AI endpoint/);
   assert.match(html, /Local instrumental only/);
-  assert.match(html, /Self-hosted voice \+ lip-sync/);
+  assert.match(html, /Local \/ Edge speech \+ lip-sync/);
   assert.match(html, /addSelfHostedVoice/);
   assert.match(html, /tts-provider/);
   assert.match(html, /Microsoft Edge TTS/);
