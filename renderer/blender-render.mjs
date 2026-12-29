@@ -43,6 +43,19 @@ export function validateBlenderScene(scene, options = {}) {
   const rigProfile = typeof rigInput === "string" ? resolveRigProfile(rigInput) : resolveRigProfile(rigInput?.name ?? "stylized", rigInput);
   const motionCues = validateMotionCues(scene.motionCues, durationSeconds);
   const propInteractions = validatePropInteractions(scene.propInteractions, durationSeconds);
+  const handCues = Array.isArray(scene.handCues) ? scene.handCues.slice(0, 64).map(cue => {
+    if (!cue || typeof cue.actorId !== "string" || !/^[a-z0-9_-]{1,64}$/i.test(cue.actorId) ||
+        !["left","right"].includes(cue.hand) || !["open","fist","point","grip","pinch","wave"].includes(cue.pose) ||
+        !Number.isFinite(cue.startSeconds) || !Number.isFinite(cue.endSeconds) ||
+        cue.startSeconds < 0 || cue.endSeconds <= cue.startSeconds || cue.endSeconds > durationSeconds) {
+      throw new Error("Blender hand cue is invalid or outside the scene duration.");
+    }
+    const blendSeconds = cue.blendSeconds === undefined ? 0.18 : cue.blendSeconds;
+    if (!Number.isFinite(blendSeconds) || blendSeconds < 0 || blendSeconds > 1 || blendSeconds * 2 > cue.endSeconds - cue.startSeconds) throw new Error("Blender hand cue blendSeconds must fit inside the cue.");
+    const fingerCurls = cue.fingerCurls;
+    if (fingerCurls !== undefined && (!Array.isArray(fingerCurls) || fingerCurls.length !== 5 || fingerCurls.some(value => !Number.isFinite(value) || value < 0 || value > 1))) throw new Error("Hand cue fingerCurls must contain five values between 0 and 1.");
+    return { actorId: cue.actorId, hand: cue.hand, pose: cue.pose, startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, blendSeconds, ...(fingerCurls ? { fingerCurls } : {}) };
+  }).sort((a,b) => a.startSeconds - b.startSeconds) : [];
   const actorIds = new Set();
   const actors = Array.isArray(scene.actors) ? scene.actors.map((actor, index) => {
     if (!actor || typeof actor !== "object" || typeof actor.id !== "string" || !/^[a-z0-9_-]{1,64}$/i.test(actor.id) || actorIds.has(actor.id)) throw new Error("3D cast member IDs must be valid and unique.");
@@ -78,10 +91,11 @@ export function validateBlenderScene(scene, options = {}) {
   for (const interaction of propInteractions) {
     if (!validPropActors.has(interaction.actorId)) throw new Error("Prop interaction references an actor that is not present in this scene.");
   }
+  for (const cue of handCues) if (!validPropActors.has(cue.actorId)) throw new Error("Hand cue references an actor that is not present in this scene.");
   const palette = scene.character.palette ?? {};
   const color = (value, fallback) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
   return {
-    name, action, expression, durationSeconds, width, height, fps, motionProfile, motionCues, propInteractions, cameraCues, rigProfile, actors,
+    name, action, expression, durationSeconds, width, height, fps, motionProfile, motionCues, propInteractions, handCues, cameraCues, rigProfile, actors,
     colors: {
       skin: color(palette.body, "#d9a06c"),
       hair: color(palette.hair, "#342b2a"),
