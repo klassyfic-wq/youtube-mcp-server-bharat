@@ -504,6 +504,7 @@ async function render(jobId, manifest, edits = {}) {
             cameraCues: track.cameraCues,
             rigProfile: track.rigProfile,
             motionCues: track.motionCues,
+            handCues: track.handCues,
             propInteractions: track.propInteractions,
             lookPreset: track.lookPreset,
             particleEffect: track.particleEffect,
