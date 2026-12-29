@@ -642,10 +642,16 @@ for prop_id, prop in prop_objects.items():
                     previous.keyframe_insert(data_path="influence", frame=max(0, start_frame - 1))
                     previous.influence = 0.0
                     previous.keyframe_insert(data_path="influence", frame=start_frame)
+            scene.frame_set(start_frame)
+            bpy.context.view_layer.update()
+            prop_world_at_grip = prop.matrix_world.copy()
+            hand_world_at_grip = hand_target.matrix_world.copy()
+            scene.frame_set(0)
+            bpy.context.view_layer.update()
             constraint = prop.constraints.new(type="CHILD_OF")
             constraint.name = "Grip " + prop_id + " " + actor_id + " " + hand_name
             constraint.target = hand_target
-            constraint.inverse_matrix = hand_target.matrix_world.inverted() @ prop.matrix_world
+            constraint.inverse_matrix = hand_world_at_grip.inverted() @ prop_world_at_grip
             constraint.influence = 0.0
             constraint.keyframe_insert(data_path="influence", frame=start_frame)
             constraint.influence = 1.0
