@@ -60,6 +60,13 @@ test("Blender cast validation rejects duplicate IDs, invalid timing and more tha
   assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }] }, { durationSeconds: 3 }), /up to three additional cast members/);
 });
 
+test("Blender lead and cast rigs receive subtle head acting keyframes", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /head_pivot\.keyframe_insert\(data_path="rotation_euler", frame=frame\)/);
+  assert.match(source, /actor_head_pivot\.keyframe_insert\(data_path="rotation_euler", frame=frame\)/);
+  assert.match(source, /actor_nod = math\.radians\(1\.8\)/);
+});
+
 test("Blender lead gaze follows the active cast dialogue speaker", async () => {
   const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
   assert.match(source, /speaking_cast_member = next\([\s\S]*?dialogueStartSeconds[\s\S]*?dialogueDurationSeconds/);
