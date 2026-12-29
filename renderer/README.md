@@ -148,3 +148,7 @@ Example cast entry:
   ]
 }
 ```
+
+
+#### Automated media QA gates
+The private-render QA pass uses ffprobe to require both video and audio streams, a finite duration, and the requested resolution/frame rate. FFmpeg diagnostics reject black segments lasting at least one second, frozen segments lasting at least three seconds, audio whose measured mean level is at or below -65 dBFS, and peaks above -0.1 dBFS. These are technical delivery gates, not a substitute for listening, watching, checking dialogue intelligibility, or reviewing creative quality. Intentional black frames and very quiet sound design may require a human review and an adjusted policy rather than silently bypassing the checks.
