@@ -51,6 +51,10 @@ test("Studio page serves a no-store HTML brief preview on GET", async () => {
   assert.match(html, /Self-hosted voice \+ lip-sync/);
   assert.match(html, /addSelfHostedVoice/);
   assert.match(html, /tts-provider/);
+  assert.match(html, /Microsoft Edge TTS/);
+  assert.match(html, /edge-tts-voice/);
+  assert.match(html, /mr-IN-AarohiNeural/);
+  assert.match(html, /ttsProvider/);
   assert.match(html, /Indic Parler · asynchronous self-hosted/);
   assert.match(html, /submit_video_scene_voice/);
   assert.match(html, /get_video_scene_voice_status/);
