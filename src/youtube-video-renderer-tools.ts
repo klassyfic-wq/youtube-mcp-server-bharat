@@ -308,6 +308,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
         track.audioArtifactRef="local-tts";track.audioMimeType=audioMimeType;track.narrationText=speechText;track.ttsProvider=upstream.headers.get("x-audio-provider")||"local-tts";track.ttsVoice=actualVoice;track.ttsLatencyMs=latencyMs;
         const cast=getTrackCast(track);for(const actor of cast){actor.mouthCues=[];if(actor.action==="talk")actor.action="idle";}
       }
+      await env.OAUTH_KV.delete(soundscapeSourceKey(userId,jobId,sceneNumber));
       if(subtitlesFollowNarration)manifest.subtitles.content=buildNarrationSrt(manifest.voiceoverTracks);
       if(manifest.programmaticAudioMode!=="silent")manifest.programmaticAudioMode="narration_with_music";
       await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(manifest),{expirationTtl:30*24*60*60});
