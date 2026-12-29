@@ -811,7 +811,13 @@ if cast:
             for eye in actor_eyes:
                 eye.scale.z = (0.18 if eye.name.startswith("Eye white") else 0.095) * blink_actor
                 eye.keyframe_insert(data_path="scale", frame=frame)
-            actor_center_gaze = -0.018 if float(actor_cfg.get("positionX", 0)) > 0 else 0.018
+            actor_x = float(actor_cfg.get("positionX", 0))
+            gaze_target = actor_cfg.get("gazeTarget", "camera")
+            target_x = 0.0 if gaze_target in ("camera", "lead") else next(
+                (float(other.get("positionX", 0)) for other in cast if other.get("id") == gaze_target),
+                0.0
+            )
+            actor_center_gaze = max(-0.035, min(0.035, (target_x - actor_x) * 0.018))
             actor_gaze_x = actor_center_gaze + 0.012 * math.sin(time_seconds * 1.9)
             actor_gaze_y = 0.006 * math.sin(time_seconds * 0.8)
             for pupil in actor_pupils:
