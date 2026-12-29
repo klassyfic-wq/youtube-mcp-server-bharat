@@ -293,7 +293,8 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       if(!upstream.ok)throw await rendererFailure(upstream,"Local TTS provider returned");
       const bytes=new Uint8Array(await upstream.arrayBuffer());if(!bytes.length||bytes.length>(characterId?4:15)*1024*1024)throw new Error("Local TTS audio is empty or exceeds the private artifact limit.");
       let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));
-      const encodedAudio=btoa(binary),audioMimeType=upstream.headers.get("x-audio-mime-type")||upstream.headers.get("content-type")||"audio/mpeg";\n      const latencyHeader=upstream.headers.get("x-tts-latency-ms"),latencyMs=latencyHeader&&/^\\d{1,9}$/.test(latencyHeader)?Number(latencyHeader):undefined,actualVoice=upstream.headers.get("x-tts-voice")||undefined;
+      const encodedAudio=btoa(binary),audioMimeType=upstream.headers.get("x-audio-mime-type")||upstream.headers.get("content-type")||"audio/mpeg";
+      const latencyHeader=upstream.headers.get("x-tts-latency-ms"),latencyMs=latencyHeader&&/^\\d{1,9}$/.test(latencyHeader)?Number(latencyHeader):undefined,actualVoice=upstream.headers.get("x-tts-voice")||undefined;
       if(characterId){
         const cast=getTrackCast(track);if(!cast.length)throw new Error("Speaker-specific TTS requires a multi-character or Blender cast.");const actor=cast.find(item=>item.id===characterId||item.character&&typeof item.character==="object"&&(item.character as Record<string,unknown>).id===characterId);if(!actor)throw new Error("The selected character is not in this scene cast.");
         await env.OAUTH_KV.put(speakerAudioKey(userId,jobId,sceneNumber,characterId),encodedAudio,{expirationTtl:30*24*60*60});
