@@ -257,6 +257,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       await env.OAUTH_KV.delete(soundscapeSourceKey(userId,jobId,sceneNumber));
       await env.OAUTH_KV.delete(soundscapeSourceKey(userId,jobId,sceneNumber));
       await env.OAUTH_KV.delete(soundscapeSourceKey(userId,jobId,sceneNumber));
+      await env.OAUTH_KV.delete(soundscapeSourceKey(userId,jobId,sceneNumber));
       if(subtitlesFollowNarration)manifest.subtitles.content=buildNarrationSrt(manifest.voiceoverTracks);
       if(manifest.programmaticAudioMode!=="silent")manifest.programmaticAudioMode="narration_with_music";
       await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(manifest),{expirationTtl:30*24*60*60});
