@@ -180,7 +180,7 @@ test("Blender scene accepts expanded cinematic lighting presets and rejects unkn
 });
 
 test("Blender scenes block external assets without explicit commercial and derivative rights", () => {
-  const asset = { assetId: "tree-texture", assetType: "texture", license: "CC-BY-4.0", sourceUrl: "https://assets.example/tree.png", sha256: "a".repeat(64), commercialUse: true, derivativeWorks: true, creator: "Example creator", attribution: "Credit Example creator" };
+  const asset = { assetId: "tree-texture", assetType: "texture", license: "CC-BY-4.0", sourceUrl: "https://assets.example/tree.png", licenseUrl: "https://creativecommons.org/licenses/by/4.0/", verifiedAt: "2026-12-29T00:00:00.000Z", sha256: "a".repeat(64), commercialUse: true, derivativeWorks: true, creator: "Example creator", attribution: "Credit Example creator" };
   const value = validateBlenderScene({ ...base, assetProvenance: [asset] }, { durationSeconds: 3 });
   assert.equal(value.assetRights.assetCount, 1);
   assert.throws(() => validateBlenderScene({ ...base, assetProvenance: [{ ...asset, commercialUse: false }] }, { durationSeconds: 3 }), /commercial and derivative-use rights/);
