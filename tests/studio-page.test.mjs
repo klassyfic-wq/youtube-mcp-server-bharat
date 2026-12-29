@@ -32,6 +32,7 @@ test("Studio page serves a no-store HTML brief preview on GET", async () => {
   assert.match(html, /characterAction/);
   assert.match(html, /characterExpression/);
   assert.match(html, /Cinematic camera shot/);
+  assert.match(html, /Reusable 3D character rig/);
   assert.match(html, /cameraCues/);
   assert.match(html, /creative-instructions/);
   assert.match(html, /maximum 5 MiB/);
