@@ -42,14 +42,15 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 <div class="field"><label for="duration">Duration</label><select id="duration"><option value="15 seconds">15 seconds</option><option value="30 seconds">30 seconds</option><option value="1 minute">1 minute</option><option value="3 minutes" disabled>3 minutes · coming soon</option></select></div>
 <div class="field"><label for="ratio">Video format</label><select id="ratio"><option value="16:9">YouTube · 16:9</option><option value="9:16">Reels / Shorts · 9:16</option><option value="1:1">Square · 1:1</option></select></div>
 <div class="field"><label for="voice">Audio</label><select id="voice"><option value="instrumental">Local instrumental only</option><option value="self-hosted">Self-hosted voice + lip-sync where dialogue is identified</option></select></div>
-<div class="field"><label for="tts-provider">Speech provider</label><select id="tts-provider"><option value="indic-parler" selected>Indic Parler · asynchronous self-hosted</option><option value="mithi">Mithi v2 Flash · self-hosted experimental</option></select><p class="hint">Indic Parler uses queued synthesis to avoid long browser requests. Mithi is a separate self-hosted provider and may take longer.</p></div>
+<div class="field"><label for="tts-provider">Speech provider</label><select id="tts-provider"><option value="indic-parler" selected>Indic Parler · asynchronous self-hosted</option><option value="edge-tts">Microsoft Edge TTS · online neural voices</option><option value="mithi">Mithi v2 Flash · self-hosted experimental</option></select><p class="hint">Edge TTS is an unofficial online service integration (not offline or SLA-backed). Indic Parler is self-hosted and queued; Mithi is a separate self-hosted experimental provider.</p></div>
+<div class="field"><label for="edge-tts-voice">Edge TTS voice</label><select id="edge-tts-voice"><option value="mr-IN-AarohiNeural">Marathi · Aarohi (female)</option><option value="mr-IN-ManoharNeural">Marathi · Manohar (male)</option><option value="hi-IN-SwaraNeural">Hindi · Swara (female)</option><option value="hi-IN-MadhurNeural">Hindi · Madhur (male)</option><option value="en-IN-NeerjaNeural">Indian English · Neerja (female)</option><option value="en-IN-PrabhatNeural">Indian English · Prabhat (male)</option></select><p class="hint">Used only when Edge TTS is selected; choose a voice matching the selected video language.</p></div>
 <div class="field"><label for="voice-style">Voice style</label><select id="voice-style"><option value="default">Natural / default</option><option value="warm">Warm</option><option value="formal">Formal</option></select></div>
 <div class="field"><label for="mithi-voice">Mithi voice</label><select id="mithi-voice"><option value="satvik" selected>Satvik</option><option value="anirban">Anirban</option><option value="nakul">Nakul</option><option value="vasant">Vasant</option><option value="siddhant">Siddhant</option><option value="charvi">Charvi</option><option value="ahana">Ahana</option><option value="vaidehi">Vaidehi</option><option value="malini">Malini</option><option value="jahnavi">Jahnavi</option></select><p class="hint">Used only with Mithi v2 Flash. Indic Parler uses its configured language/style voice.</p></div>
 </div>
 <div class="two">
 <div class="field"><label for="resolution">Output resolution</label><select id="resolution"><option value="1080p" selected>Full HD · 1080p</option><option value="720p">HD · 720p</option></select></div>
 <div class="field"><label for="fps">Frame rate</label><select id="fps"><option value="30" selected>30 FPS</option><option value="24">24 FPS · cinematic</option></select></div>
-<div class="field"><label for="characterEngine">Character renderer</label><select id="characterEngine"><option value="vector_2d" selected>2D vector character · faster</option><option value="blender_3d">Blender 3D · CPU Cycles</option></select><p class="hint">Blender mode creates an articulated stylized 3D character with fingers, facial features, lighting and action. Requires the Blender-enabled Cloud Run renderer image to be deployed. First version supports one character per scene; multi-character 3D is still in development.</p></div>
+<div class="field"><label for="characterEngine">Character renderer</label><select id="characterEngine"><option value="vector_2d" selected>2D vector character · faster</option><option value="blender_3d">Blender 3D · CPU Cycles</option></select><p class="hint">Blender mode creates an articulated stylized 3D character with fingers, facial features, lighting and action. Requires the Blender-enabled Cloud Run renderer image to be deployed. Supports one lead character plus up to three independently animated cast characters per scene.</p></div>
 <div class="field"><label for="renderRuntime">Scene composition engine</label><select id="renderRuntime"><option value="hyperframes" selected>HyperFrames timeline + FFmpeg</option><option value="ffmpeg">FFmpeg timeline</option></select></div>
 <div class="field"><label for="camera">Camera movement</label><select id="camera"><option value="automatic" selected>Automatic</option><option value="static">Static</option><option value="slow-pan">Slow pan</option><option value="push-in">Push-in / close-up</option><option value="tracking">Tracking</option></select></div>
 <div class="field"><label for="transitions">Scene transitions</label><select id="transitions"><option value="automatic" selected>Automatic</option><option value="cut">Hard cut</option><option value="fade">Fade</option><option value="dissolve">Dissolve</option></select></div>
@@ -303,7 +304,7 @@ async function pollQueuedVoice(jobId,sceneNumber,characterId){
  }
  throw new Error('Speech is still processing. Your queued job is preserved; tap Resume voice processing to continue without submitting a duplicate.');
 }
-async function addSelfHostedVoice(created,language,style,mithiVoice,provider){
+async function addSelfHostedVoice(created,language,style,mithiVoice,provider,edgeTtsVoice){
  const scenes=created.scenePlan&&Array.isArray(created.scenePlan.scenes)?created.scenePlan.scenes:[];
  if(!scenes.length)throw new Error('Storyboard scenes were not returned; cannot attach self-hosted voice.');
  await waitForInitialPreview(created.jobId);
@@ -327,22 +328,19 @@ async function addSelfHostedVoice(created,language,style,mithiVoice,provider){
    sessionStorage.setItem(marker,'1');
    return completed;
   };
-  if(provider==='mithi'){
+  if(provider==='mithi'||provider==='edge-tts'){
+   const providerArgs=provider==='edge-tts'?{ttsProvider:'edge-tts',edgeTtsVoice}: {};
    if(speakerDialogueMatches){
-    for(const actor of speakers)await callStudioTool('synthesize_video_scene_voice',{jobId:created.jobId,sceneNumber:scene.sceneNumber,language,style,mithiVoice,characterId:actor.id,startSeconds:Number(actor.dialogueStartSeconds)||0});
-    if(speakers.length>1||speakers.some(actor=>(Number(actor.dialogueStartSeconds)||0)>0))await callStudioTool('mix_video_scene_dialogue',{jobId:created.jobId,sceneNumber:scene.sceneNumber});
-    for(const actor of speakers)await callStudioTool('align_video_scene_lipsync',{jobId:created.jobId,sceneNumber:scene.sceneNumber,characterId:actor.id,language});
-   }else{
-    await callStudioTool('synthesize_video_scene_voice',{jobId:created.jobId,sceneNumber:scene.sceneNumber,language,style,mithiVoice,text:narration});
-   }
-  }else if(speakerDialogueMatches){
-   for(const actor of speakers)await submitAndWait(actor.id,undefined,Number(actor.dialogueStartSeconds)||0);
-   if(speakers.length>1||speakers.some(actor=>(Number(actor.dialogueStartSeconds)||0)>0)){
+    for(const actor of speakers)await callStudioTool('synthesize_video_scene_voice',{jobId:created.jobId,sceneNumber:scene.sceneNumber,language,style,mithiVoice,...providerArgs,characterId:actor.id,startSeconds:Number(actor.dialogueStartSeconds)||0});
     await callStudioTool('mix_video_scene_dialogue',{jobId:created.jobId,sceneNumber:scene.sceneNumber});
     for(const actor of speakers)await callStudioTool('align_video_scene_lipsync',{jobId:created.jobId,sceneNumber:scene.sceneNumber,characterId:actor.id,language});
    }else{
-    await callStudioTool('align_video_scene_lipsync',{jobId:created.jobId,sceneNumber:scene.sceneNumber,characterId:speakers[0].id,language});
+    await callStudioTool('synthesize_video_scene_voice',{jobId:created.jobId,sceneNumber:scene.sceneNumber,language,style,mithiVoice,...providerArgs,text:narration});
    }
+  }else if(speakerDialogueMatches){
+   for(const actor of speakers)await submitAndWait(actor.id,undefined,Number(actor.dialogueStartSeconds)||0);
+   await callStudioTool('mix_video_scene_dialogue',{jobId:created.jobId,sceneNumber:scene.sceneNumber});
+   for(const actor of speakers)await callStudioTool('align_video_scene_lipsync',{jobId:created.jobId,sceneNumber:scene.sceneNumber,characterId:actor.id,language});
   }else{
    await submitAndWait(undefined,narration,0);
   }
@@ -389,13 +387,13 @@ createJobButton.addEventListener('click',async()=>{
   renderSceneEditor(created.scenePlan,false);
   if(document.getElementById('voice').value==='self-hosted'){
    jobStatus.textContent='Initial private animation queued. Waiting for it to finish before adding self-hosted speech…';
-   voiceResumeContext={created,language,style:document.getElementById('voice-style').value,mithiVoice:document.getElementById('mithi-voice').value,provider:document.getElementById('tts-provider').value};
-   await addSelfHostedVoice(created,voiceResumeContext.language,voiceResumeContext.style,voiceResumeContext.mithiVoice,voiceResumeContext.provider);
+   voiceResumeContext={created,language,style:document.getElementById('voice-style').value,mithiVoice:document.getElementById('mithi-voice').value,provider:document.getElementById('tts-provider').value,edgeTtsVoice:document.getElementById('edge-tts-voice').value};
+   await addSelfHostedVoice(created,voiceResumeContext.language,voiceResumeContext.style,voiceResumeContext.mithiVoice,voiceResumeContext.provider,voiceResumeContext.edgeTtsVoice);
    resumeVoiceButton.style.display='none';voiceResumeContext=null;
   }else{
    jobStatus.textContent='Animation job queued · '+created.jobId+'\nStage: '+created.stage+' · Status: '+created.status+'\nAI-planned scenes · reusable character rig · local frame-by-frame animation · Private preview only.';
   }
- }catch(error){const message=error instanceof Error?error.message:'Could not start animation workflow.';jobStatus.textContent=message+(activeJobId?'\nCurrent private job ID: '+activeJobId+'.':'');if(voiceResumeContext&&voiceResumeContext.provider==='indic-parler'&&(message.includes('Resume voice processing')||message.includes('Initial render is still running')))resumeVoiceButton.style.display='block';}
+ }catch(error){const message=error instanceof Error?error.message:'Could not start animation workflow.';jobStatus.textContent=message+(activeJobId?'\nCurrent private job ID: '+activeJobId+'.':'');if(voiceResumeContext&&(voiceResumeContext.provider==='indic-parler'||voiceResumeContext.provider==='edge-tts')&&(message.includes('Resume voice processing')||message.includes('Initial render is still running')))resumeVoiceButton.style.display='block';}
  finally{createJobButton.disabled=false;}
 });
 resumeVoiceButton.addEventListener('click',async()=>{
@@ -403,7 +401,7 @@ resumeVoiceButton.addEventListener('click',async()=>{
  resumeVoiceButton.disabled=true;jobStatus.textContent='Resuming queued self-hosted speech…';
  try{
   const ctx=voiceResumeContext;
-  await addSelfHostedVoice(ctx.created,ctx.language,ctx.style,ctx.mithiVoice,ctx.provider);
+  await addSelfHostedVoice(ctx.created,ctx.language,ctx.style,ctx.mithiVoice,ctx.provider,ctx.edgeTtsVoice);
   resumeVoiceButton.style.display='none';voiceResumeContext=null;
  }catch(error){jobStatus.textContent=error instanceof Error?error.message:'Could not resume speech processing.';if(jobStatus.textContent.includes('Resume voice processing')||jobStatus.textContent.includes('Initial render is still running'))resumeVoiceButton.style.display='block';}
  finally{resumeVoiceButton.disabled=false;}
