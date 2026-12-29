@@ -462,6 +462,12 @@ for frame in range(0, frames):
     root.rotation_euler.y *= blend_weight
     root.rotation_euler.z *= blend_weight
     key(root, frame, location=root.location.copy(), rotation=root.rotation_euler.copy())
+    # Small head nods and attentive tilts add secondary acting without
+    # overpowering the primary body motion or facial expression cues.
+    lead_nod = math.radians(1.8) * math.sin(phase * 2.2) if action == "talk" else math.radians(0.65) * math.sin(phase * 0.8)
+    lead_tilt = math.radians(-2.0 if action == "wave" else 0.0)
+    head_pivot.rotation_euler = (lead_nod, 0, lead_tilt)
+    head_pivot.keyframe_insert(data_path="rotation_euler", frame=frame)
     for label, sign in (("L", -1), ("R", 1)):
         arm = shoulders[label]
         upper_rot = [0, 0, 0]
@@ -729,6 +735,7 @@ if cast:
         actor_legs = {label: object_map[legs[label]["hip"]] for label in ("L", "R")}
         actor_knees = {label: object_map[legs[label]["knee"]] for label in ("L", "R")}
         actor_mouth = object_map[mouth]
+        actor_head_pivot = object_map[head_pivot]
         actor_eyes = [object_map[obj] for obj in eye_parts]
         actor_pupils = [object_map[obj] for obj in pupil_parts]
         actor_pupil_bases = {pupil: pupil.location.copy() for pupil in actor_pupils}
@@ -768,6 +775,10 @@ if cast:
             elif actor_action == "sit":
                 actor_root.location.z -= 0.32 * actor_blend
             key(actor_root, frame, location=actor_root.location.copy(), rotation=actor_root.rotation_euler.copy())
+            actor_nod = math.radians(1.8) * math.sin(phase_actor * 2.2) if actor_action == "talk" else math.radians(0.65) * math.sin(phase_actor * 0.8)
+            actor_tilt = math.radians(2.0 if actor_frame_expression == "sad" else -1.5 if actor_frame_expression == "thinking" else 0.0)
+            actor_head_pivot.rotation_euler = (actor_nod * actor_blend, 0, actor_tilt * actor_blend)
+            actor_head_pivot.keyframe_insert(data_path="rotation_euler", frame=frame)
             for label, sign in (("L", -1), ("R", 1)):
                 arm_rotation = [0, 0, 0]
                 elbow_rotation = [0, 0, 0]
