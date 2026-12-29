@@ -216,13 +216,13 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
       if (!input.topic && !input.script) throw new Error("Enter a topic or provide your complete script.");
       if (input.referenceImageDataUrl && input.referenceImageDataUrl.length > 7_000_000) throw new Error("Reference image exceeds the 5 MiB encoded upload limit.");
       let savedCharacter: z.infer<typeof CharacterPlanSchema> | undefined;
-      let savedCharacterMetadata: { sourceUrls?: string[]; license?: string; referenceAssetId?: string | null; rigProfile?: string | { name?: string; headScale?: number; torsoScale?: number; shoulderWidth?: number; armLength?: number; legLength?: number; handScale?: number } } | undefined;
+      let savedCharacterMetadata: { sourceUrls?: string[]; license?: string; referenceAssetId?: string | null; rigProfile?: string | { name?: string; headScale?: number; torsoScale?: number; shoulderWidth?: number; armLength?: number; legLength?: number; handScale?: number }; assetProvenance?: unknown[] } | undefined;
       if (input.savedCharacterId) {
         const savedResponse = await fetch(new URL("/v1/characters/" + encodeURIComponent(input.savedCharacterId) + "?owner=" + encodeURIComponent(userId), rendererBase), {
           headers: { Authorization: "Bearer " + rendererKey }, signal: AbortSignal.timeout(30000),
         });
         if (!savedResponse.ok) throw new Error(savedResponse.status === 404 ? "Saved character was not found in this account's private library." : "Saved character lookup failed with HTTP " + savedResponse.status + ".");
-        const savedRecord = await savedResponse.json() as { character?: unknown; metadata?: { sourceUrls?: string[]; license?: string; referenceAssetId?: string | null; rigProfile?: string | { name?: string; headScale?: number; torsoScale?: number; shoulderWidth?: number; armLength?: number; legLength?: number; handScale?: number } } };
+        const savedRecord = await savedResponse.json() as { character?: unknown; metadata?: { sourceUrls?: string[]; license?: string; referenceAssetId?: string | null; rigProfile?: string | { name?: string; headScale?: number; torsoScale?: number; shoulderWidth?: number; armLength?: number; legLength?: number; handScale?: number }; assetProvenance?: unknown[] } };
         savedCharacter = CharacterPlanSchema.parse(savedRecord.character);
         savedCharacterMetadata = savedRecord.metadata;
       }
@@ -330,6 +330,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
               license: index === 0 && savedCharacter ? (savedCharacterMetadata?.license ?? "Generated procedural character specification; reference and external assets retain their own licenses.") : "Generated procedural character specification; reference and external assets retain their own licenses.",
               referenceAssetId: index === 0 && input.referenceImageDataUrl ? jobId : index === 0 && savedCharacter ? savedCharacterMetadata?.referenceAssetId ?? null : null,
               rigProfile: index === 0 && savedCharacter ? savedCharacterMetadata?.rigProfile ?? "stylized" : "stylized",
+              assetProvenance: index === 0 && savedCharacter ? savedCharacterMetadata?.assetProvenance ?? [] : [],
             },
             ...(index === 0 && input.referenceImageDataUrl ? { referenceImageDataUrl: input.referenceImageDataUrl } : {}),
           }),
@@ -396,7 +397,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
           characterAction: lead?.action ?? scene.characterAction,
           characterExpression: lead?.expression ?? scene.characterExpression,
           backgroundSpec: scene.backgroundSpec,
-          ...(input.characterEngine === "blender_3d" ? { actors: blenderActors ?? [], motionCues: leadMotionCues ?? [], expressionCues: leadExpressionCues ?? [], propInteractions: blenderPropInteractions ?? [], rigProfile: savedCharacterMetadata?.rigProfile ?? "stylized" } : {}),
+          ...(input.characterEngine === "blender_3d" ? { actors: blenderActors ?? [], motionCues: leadMotionCues ?? [], expressionCues: leadExpressionCues ?? [], propInteractions: blenderPropInteractions ?? [], rigProfile: savedCharacterMetadata?.rigProfile ?? "stylized", assetProvenance: savedCharacterMetadata?.assetProvenance ?? [] } : {}),
           ...(scene.sceneCast.length >= 1 ? { sceneSpec: { title: scene.onScreenText, characters: scene.sceneCast, interactions: scene.interactions ?? [], cameraSpec: scene.cameraSpec, backgroundSpec: scene.backgroundSpec } } : {}),
           transition: scene.transition
         };
