@@ -67,3 +67,20 @@ test("media QA rejects an audio stream with inaudible average level", async () =
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+
+test("media QA rejects output whose container duration differs from the requested duration", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "klassyfic-media-qa-duration-"));
+  try {
+    const commands = await createQaCommands(directory, "-24.0", "-1.0");
+    const result = await inspectMediaFile({
+      file: path.join(directory, "short.mp4"),
+      expected: { durationSeconds: 5, durationToleranceSeconds: 0.1 },
+      ffprobeBin: commands.ffprobe,
+      ffmpegBin: commands.ffmpeg
+    });
+    assert.equal(result.checks.find(item => item.name === "expected_duration").status, "fail");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
