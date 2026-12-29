@@ -231,6 +231,37 @@ test("renderer tool exposes generic character mode without requiring scene image
   } finally { globalThis.fetch = originalFetch; }
 });
 
+
+test("renderer tool exposes a private Blender 3D character mode", async () => {
+  const kv = fakeKv(); seed(kv);
+  const server = fakeServer(); registerVideoRendererTools(server, auth, { ...env, OAUTH_KV: kv });
+  const originalFetch = globalThis.fetch; let sent;
+  globalThis.fetch = async (url, init) => {
+    if (new URL(url).pathname === "/render") {
+      sent = JSON.parse(init.body);
+      return new Response(JSON.stringify({ jobId, status: "queued" }), { status: 202 });
+    }
+    throw new Error("Unexpected renderer path");
+  };
+  try {
+    const queued = parse(await server.handlers.get("render_video_preview")({
+      jobId, renderMode: "blender_3d",
+      characterSpec: { name: "Mitra 3D", archetype: "human", palette: { body: "#d9a06c", clothing: "#4e79a7" } },
+      characterAction: "wave", characterExpression: "surprised",
+      programmaticAudioMode: "narration_with_music"
+    }));
+    assert.equal(queued.status, "queued");
+    assert.equal(sent.manifest.renderMode, "blender_3d");
+    assert.equal(sent.manifest.enableAiMotion, false);
+    assert.equal(sent.manifest.requireAiMotionForAllScenes, false);
+    assert.equal(sent.manifest.voiceoverTracks[0].characterSpec.name, "Mitra 3D");
+    assert.equal(sent.manifest.voiceoverTracks[0].characterAction, "wave");
+    assert.equal(sent.manifest.voiceoverTracks[0].characterExpression, "surprised");
+    assert.match(sent.manifest.voiceoverTracks[0].audioUrl, /\/media\/audio\//);
+    assert.equal(sent.manifest.voiceoverTracks[0].imageUrl, undefined);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 test("generic character mode supports local music without an existing narration artifact", async () => {
   const kv = fakeKv(); seed(kv);
   const key = `youtube:video-media-manifest:${userId}:${jobId}`;
