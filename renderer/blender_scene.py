@@ -673,6 +673,15 @@ if cast:
         # than scaling only the actor wrapper. This keeps hands, joint pivots and
         # limb lengths consistent with the selected character profile.
         actor_profile = actor_cfg.get("rigProfile", {})
+        lead_profile = cfg.get("rigProfile", {})
+        # The duplicated rig already contains the lead profile's proportions.
+        # Apply only the ratio to reach the cast member's selected profile;
+        # multiplying by absolute profile values would double-scale when the
+        # lead itself is chibi/heroic.
+        def profile_ratio(key):
+            lead_value = float(lead_profile.get(key, 1.0))
+            actor_value = float(actor_profile.get(key, 1.0))
+            return actor_value / max(0.001, lead_value)
         def scale_axis(obj, axis, factor):
             value = obj.location.copy()
             value[axis] *= float(factor)
@@ -683,21 +692,23 @@ if cast:
             clone = object_map[original]
             object_name = original.name
             if object_name == "Head pivot":
-                scale_object(clone, actor_profile.get("headScale", 1.0))
+                scale_object(clone, profile_ratio("headScale"))
             elif object_name == "Torso":
-                scale_object(clone, actor_profile.get("torsoScale", 1.0))
+                scale_object(clone, profile_ratio("torsoScale"))
             elif object_name.startswith("Shoulder pivot "):
-                scale_axis(clone, 0, actor_profile.get("shoulderWidth", 1.0))
+                scale_axis(clone, 0, profile_ratio("shoulderWidth"))
             elif object_name.startswith(("Elbow pivot ", "Wrist pivot ")):
-                clone.location *= float(actor_profile.get("armLength", 1.0))
+                clone.location *= profile_ratio("armLength")
             elif object_name.startswith("Hip pivot "):
-                scale_axis(clone, 0, actor_profile.get("shoulderWidth", 1.0))
-            elif object_name.startswith("Knee pivot "):
-                scale_axis(clone, 2, actor_profile.get("legLength", 1.0))
-            elif object_name.startswith("Ankle pivot "):
-                scale_axis(clone, 2, actor_profile.get("legLength", 1.0))
+                scale_axis(clone, 0, profile_ratio("shoulderWidth"))
+            elif object_name.startswith(("Knee pivot ", "Ankle pivot ")):
+                scale_axis(clone, 2, profile_ratio("legLength"))
+            elif object_name.startswith(("Upper arm ", "Forearm ")):
+                clone.scale.z *= profile_ratio("armLength")
+            elif object_name.startswith(("Thigh ", "Shin ")):
+                clone.scale.z *= profile_ratio("legLength")
             elif object_name.startswith(("Palm ", "Finger base ", "Thumb base ")):
-                scale_object(clone, actor_profile.get("handScale", 1.0))
+                scale_object(clone, profile_ratio("handScale"))
         actor_root = object_map[root]
         hand_targets[actor_cfg["id"]] = {
             "left": object_map[shoulders["L"]["wrist"]],
