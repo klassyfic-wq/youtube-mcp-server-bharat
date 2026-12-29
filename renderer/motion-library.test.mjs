@@ -32,3 +32,13 @@ test("prop interactions require safe IDs, supported states and in-scene timing",
     { actorId: "../hero", propId: "book1", propType: "book", state: "grip", startSeconds: 1, endSeconds: 2 }
   ], 3));
 });
+
+test("motion cues expose bounded ease-in and ease-out blend durations", () => {
+  const cues = validateMotionCues([
+    { action: "wave", startSeconds: 0, endSeconds: 2, blendSeconds: 0.25 }
+  ], 3);
+  assert.equal(cues[0].blendSeconds, 0.25);
+  assert.throws(() => validateMotionCues([
+    { action: "wave", startSeconds: 0, endSeconds: 0.3, blendSeconds: 0.2 }
+  ], 3), /blendSeconds/);
+});
