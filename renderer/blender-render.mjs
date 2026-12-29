@@ -56,7 +56,7 @@ export function validateBlenderScene(scene, options = {}) {
     if (fingerCurls !== undefined && (!Array.isArray(fingerCurls) || fingerCurls.length !== 5 || fingerCurls.some(value => !Number.isFinite(value) || value < 0 || value > 1))) throw new Error("Hand cue fingerCurls must contain five values between 0 and 1.");
     return { actorId: cue.actorId, hand: cue.hand, pose: cue.pose, startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, blendSeconds, ...(fingerCurls ? { fingerCurls } : {}) };
   }).sort((a,b) => a.startSeconds - b.startSeconds) : [];
-  const actorIds = new Set();
+  const actorIds = new Set(["lead"]);
   const actors = Array.isArray(scene.actors) ? scene.actors.map((actor, index) => {
     if (!actor || typeof actor !== "object" || typeof actor.id !== "string" || !/^[a-z0-9_-]{1,64}$/i.test(actor.id) || actorIds.has(actor.id)) throw new Error("3D cast member IDs must be valid and unique.");
     actorIds.add(actor.id);
