@@ -17,7 +17,7 @@ import { generateImageToVideo, imageToVideoPrompt, isAiMotionProviderUnavailable
 import { resolveGoogleFlowAssetPath } from "./google-flow-assets.mjs";
 import { saveCharacter, listCharacters, getCharacter, deleteCharacter, listCharacterVersions, getCharacterVersion } from "./character-library.mjs";
 import { cloudRunIdentityToken, synthesizeLocalSpeech, submitIndicParlerSpeech, getIndicParlerSpeechStatus } from "./local-tts.mjs";
-import { mixDialogueTracks } from "./audio-mix.mjs";
+import { mixDialogueTracks, mixSoundscapeTracks } from "./audio-mix.mjs";
 import { createLipSyncCues } from "./lip-sync.mjs";
 import { renderHyperframesTimeline } from "./hyperframes.mjs";
 import { resolveRenderConfig } from "./render-config.mjs";
@@ -676,7 +676,9 @@ const app = http.createServer(async (req,res) => {
     }
     if (req.method === "POST" && url.pathname === "/v1/audio/mix") {
       const payload = await body(req, 24 * 1024 * 1024);
-      const mixed = await mixDialogueTracks({ tracks: payload.tracks });
+      const mixed = Array.isArray(payload.soundscapeTracks)
+        ? await mixSoundscapeTracks({ tracks: payload.soundscapeTracks, ducking: payload.ducking !== false })
+        : await mixDialogueTracks({ tracks: payload.tracks });
       res.writeHead(200, { "content-type": mixed.mimeType, "content-length": mixed.bytes.length, "cache-control": "private, no-store", "x-content-type-options": "nosniff", "x-audio-provider": mixed.provider, "x-audio-mime-type": mixed.mimeType });
       return res.end(mixed.bytes);
     }
