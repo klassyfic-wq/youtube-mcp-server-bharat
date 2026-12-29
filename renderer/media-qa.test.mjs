@@ -106,7 +106,7 @@ test("media QA rejects an excessive continuous silent gap when a silence budget 
   const directory = await mkdtemp(path.join(tmpdir(), "klassyfic-media-qa-silence-"));
   try {
     const commands = await createQaCommands(directory, "-24.0", "-1.0");
-    await writeFile(commands.ffmpeg, '#!/bin/sh\\necho "mean_volume: -24.0 dB" >&2\\necho "max_volume: -1.0 dB" >&2\\necho "silence_start: 1.0" >&2\\necho "silence_end: 10.0 | silence_duration: 9.0" >&2\\n');
+    await writeFile(commands.ffmpeg, '#!/bin/sh\necho "mean_volume: -24.0 dB" >&2\necho "max_volume: -1.0 dB" >&2\necho "silence_start: 1.0" >&2\necho "silence_end: 10.0 | silence_duration: 9.0" >&2\n');
     const result = await inspectMediaFile({ file: path.join(directory, "silent-gap.mp4"), expected: { maxSilenceSeconds: 8 }, ffprobeBin: commands.ffprobe, ffmpegBin: commands.ffmpeg });
     assert.equal(result.status, "fail");
     assert.equal(result.audio.maxSilenceSeconds, 9);
@@ -118,7 +118,7 @@ test("media QA keeps intentional silence optional when no silence budget is conf
   const directory = await mkdtemp(path.join(tmpdir(), "klassyfic-media-qa-optional-silence-"));
   try {
     const commands = await createQaCommands(directory, "-24.0", "-1.0");
-    await writeFile(commands.ffmpeg, '#!/bin/sh\\necho "mean_volume: -24.0 dB" >&2\\necho "max_volume: -1.0 dB" >&2\\necho "silence_end: 10.0 | silence_duration: 9.0" >&2\\n');
+    await writeFile(commands.ffmpeg, '#!/bin/sh\necho "mean_volume: -24.0 dB" >&2\necho "max_volume: -1.0 dB" >&2\necho "silence_end: 10.0 | silence_duration: 9.0" >&2\n');
     const result = await inspectMediaFile({ file: path.join(directory, "intentional-silence.mp4"), ffprobeBin: commands.ffprobe, ffmpegBin: commands.ffmpeg });
     assert.equal(result.status, "pass");
     assert.equal(result.checks.some(item => item.name === "long_audio_silence"), false);
