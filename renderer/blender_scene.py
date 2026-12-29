@@ -123,16 +123,16 @@ for side in (-1, 1):
     ear = uv("Ear", (side*0.70, -0.015, 3.55), (0.18, 0.16, 0.28), skin)
     ear.parent = root
     eye_white = uv("Eye white", (side*0.27, -0.575, 3.66), (0.14, 0.075, 0.18), white)
-    eye_white.parent = root
+    eye_white.parent = root\n    eye_parts.append(eye_white)
     pupil = uv("Pupil", (side*0.27, -0.642, 3.65), (0.064, 0.04, 0.095), eye_mat)
-    pupil.parent = root
+    pupil.parent = root\n    eye_parts.append(pupil)
     brow = cylinder_between("Eyebrow", (side*0.12, -0.60, 3.90), (side*0.43, -0.58, 3.91), 0.045, hair)
-    brow.parent = root
+    brow.parent = root\n    brow_parts.append((brow, side))
 mouth = uv("Mouth", (0, -0.595, 3.34), (0.16, 0.045, 0.055), eye_mat)
 mouth.parent = root
 
 # Arms are separate articulated upper/lower segments and palms with visible fingers.
-shoulders = {}
+shoulders = {}\neye_parts = []\nbrow_parts = []
 for side, label in [(-1, "L"), (1, "R")]:
     shoulder = (side*0.60, 0, 2.62)
     elbow = (side*0.98, -0.02, 2.05)
@@ -200,7 +200,7 @@ elif environment == "space":
 
 # Animate character root, arms, hands and legs. Frames are deterministic.
 action = cfg["action"]
-for frame in range(1, frames + 1):
+for frame in range(0, frames):
     t = (frame - 1) / fps
     phase = t * (2 * math.pi)
     gait = math.sin(phase * (3.2 if action == "run" else 1.8))
