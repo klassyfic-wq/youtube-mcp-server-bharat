@@ -23,10 +23,19 @@ export async function inspectMediaFile({file,expected={},ffprobeBin=process.env.
  check("video_stream",Boolean(video),"A video stream must be present.");
  check("audio_stream",Boolean(audio),"An audio stream must be present.");
  check("duration",Number.isFinite(duration)&&duration>0&&duration<=3600,"Duration must be between 0 and 3600 seconds.");
+ if(Number.isFinite(expected.durationSeconds)){
+  const tolerance=Number.isFinite(expected.durationToleranceSeconds)?Math.max(0,Math.min(5,expected.durationToleranceSeconds)):0.25;
+  check("expected_duration",Math.abs(duration-expected.durationSeconds)<=tolerance,`Expected duration ${expected.durationSeconds}s ± ${tolerance}s; got ${duration.toFixed(3)}s.`);
+ }
  if(video){
   check("resolution",(!expected.width||video.width===expected.width)&&(!expected.height||video.height===expected.height),`Expected ${expected.width||"any"}x${expected.height||"any"}; got ${video.width}x${video.height}.`);
   const fps=numericFps(video.avg_frame_rate||video.r_frame_rate);
   check("frame_rate",!expected.fps||Math.abs(fps-expected.fps)<0.02,`Expected ${expected.fps||"any"} fps; got ${fps.toFixed(3)}.`);
+ }
+ const videoDuration=Number(video?.duration), audioDuration=Number(audio?.duration);
+ if(Number.isFinite(videoDuration)&&videoDuration>0&&Number.isFinite(audioDuration)&&audioDuration>0){
+  const tolerance=Number.isFinite(expected.streamDurationToleranceSeconds)?Math.max(0,Math.min(5,expected.streamDurationToleranceSeconds)):0.5;
+  check("stream_duration_alignment",Math.abs(videoDuration-audioDuration)<=tolerance,`Video/audio stream duration difference is ${Math.abs(videoDuration-audioDuration).toFixed(3)}s; maximum is ${tolerance}s.`);
  }
  const diagnostics=await execute(ffmpegBin,["-hide_banner","-i",file,"-vf","blackdetect=d=1:pix_th=0.10,freezedetect=n=-50dB:d=3","-af","volumedetect","-f","null","-"],180000);
  const blackFrames=(diagnostics.stderr.match(/black_start:/g)||[]).length;
