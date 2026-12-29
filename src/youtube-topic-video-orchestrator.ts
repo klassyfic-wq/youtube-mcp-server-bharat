@@ -166,7 +166,7 @@ const StudioPlanSchema = z.object({
 
 export function registerTopicVideoOrchestrator(server: McpServer, authProps: Props | undefined, env: OrchestratorEnv) {
   server.registerTool("create_topic_video_private_preview", {
-    description: "Create a private animated video from a user-authored script or natural-language brief. Uses the configured multimodal AI endpoint to plan scenes and a reusable editable character specification rendered by the selected vector or Blender 3D engine; Blender 3D currently supports one stylized character per scene. Optionally uses a reference image for character planning or reuses a saved character by savedCharacterId from list_animation_characters. The initial render uses local instrumental audio. If the user requests speech, use submit_video_scene_voice and poll get_video_scene_voice_status (never hold a long synchronous TTS request); then mix_video_scene_dialogue for multiple speakers, align_video_scene_lipsync for each speaking character, and revise_video_scene to render the audio-backed private revision. Paid AI fallback, paid image/video generation and paid TTS are blocked. Never uploads or publishes to YouTube.",
+    description: "Create a private animated video from a user-authored script or natural-language brief. Uses the configured multimodal AI endpoint to plan scenes and a reusable editable character specifications rendered by the selected vector or Blender 3D engine; Blender 3D supports one lead rig plus up to three independently action-timed cast rigs per scene. Optionally uses a reference image for character planning or reuses a saved character by savedCharacterId from list_animation_characters. The initial render uses local instrumental audio. If the user requests speech, use submit_video_scene_voice and poll get_video_scene_voice_status (never hold a long synchronous TTS request); then mix_video_scene_dialogue for multiple speakers, align_video_scene_lipsync for each speaking character, and revise_video_scene to render the audio-backed private revision. Paid AI fallback, paid image/video generation and paid TTS are blocked. Never uploads or publishes to YouTube.",
     inputSchema: {
       topic: z.string().trim().min(3).max(500).optional(),
       script: z.string().trim().min(20).max(20000).optional(),
@@ -215,13 +215,13 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
       if (!input.topic && !input.script) throw new Error("Enter a topic or provide your complete script.");
       if (input.referenceImageDataUrl && input.referenceImageDataUrl.length > 7_000_000) throw new Error("Reference image exceeds the 5 MiB encoded upload limit.");
       let savedCharacter: z.infer<typeof CharacterPlanSchema> | undefined;
-      let savedCharacterMetadata: { sourceUrls?: string[]; license?: string; referenceAssetId?: string | null } | undefined;
+      let savedCharacterMetadata: { sourceUrls?: string[]; license?: string; referenceAssetId?: string | null; rigProfile?: string | { name?: string; headScale?: number; torsoScale?: number; shoulderWidth?: number; armLength?: number; legLength?: number; handScale?: number } } | undefined;
       if (input.savedCharacterId) {
         const savedResponse = await fetch(new URL("/v1/characters/" + encodeURIComponent(input.savedCharacterId) + "?owner=" + encodeURIComponent(userId), rendererBase), {
           headers: { Authorization: "Bearer " + rendererKey }, signal: AbortSignal.timeout(30000),
         });
         if (!savedResponse.ok) throw new Error(savedResponse.status === 404 ? "Saved character was not found in this account's private library." : "Saved character lookup failed with HTTP " + savedResponse.status + ".");
-        const savedRecord = await savedResponse.json() as { character?: unknown; metadata?: { sourceUrls?: string[]; license?: string; referenceAssetId?: string | null } };
+        const savedRecord = await savedResponse.json() as { character?: unknown; metadata?: { sourceUrls?: string[]; license?: string; referenceAssetId?: string | null; rigProfile?: string | { name?: string; headScale?: number; torsoScale?: number; shoulderWidth?: number; armLength?: number; legLength?: number; handScale?: number } } };
         savedCharacter = CharacterPlanSchema.parse(savedRecord.character);
         savedCharacterMetadata = savedRecord.metadata;
       }
@@ -300,7 +300,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
         const cast = castIds.map(id => characterById.get(id)).filter((character): character is typeof characterSpecs[number] => character !== undefined);
         const sceneCast = cast.length >= 1 ? cast.slice(0,4).map((character, actorIndex) => {
           const actorPlan = mappedCast?.find(actor => actor.characterId === character.id);
-          return { id: character.id, character, action: actorPlan?.action ?? (actorIndex === 0 ? scene.characterAction : "idle"), expression: actorPlan?.expression ?? (actorIndex === 0 ? scene.characterExpression : "happy"), positionX: actorPlan?.positionX, positionY: actorPlan?.positionY, scale: actorPlan?.scale, dialogue: actorPlan?.dialogue, dialogueStartSeconds: actorPlan?.dialogueStartSeconds, gazeTarget: actorPlan?.gazeTarget, actionCues: actorPlan?.actionCues, expressionCues: actorPlan?.expressionCues };
+          return { id: character.id, character, action: actorPlan?.action ?? (actorIndex === 0 ? scene.characterAction : "idle"), expression: actorPlan?.expression ?? (actorIndex === 0 ? scene.characterExpression : "happy"), positionX: actorPlan?.positionX, positionY: actorPlan?.positionY, scale: actorPlan?.scale, dialogue: actorPlan?.dialogue, dialogueStartSeconds: actorPlan?.dialogueStartSeconds, gazeTarget: actorPlan?.gazeTarget, actionCues: actorPlan?.actionCues, expressionCues: actorPlan?.expressionCues, mouthCues: actorPlan?.mouthCues };
         }) : [];
         const interactions = scene.interactions?.map(item => ({ ...item, actorId: remapCharacterId(item.actorId), targetId: remapCharacterId(item.targetId) }));
         const cameraSpec = (input.cameraMovement ?? "automatic") === "static" ? { zoom: 1, offsetX: 0, offsetY: 0 }
@@ -316,7 +316,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
         }
       }
       if (new Set(characterSpecs.map(character => character.id)).size !== characterSpecs.length) throw new Error("Storyboard character IDs must be unique.");
-      if (input.characterEngine === "blender_3d" && scenes.some(scene => scene.sceneCast.length > 1)) throw new Error("Blender 3D mode currently supports one character per scene. Multi-character 3D rigs are still being integrated; choose the vector multi-character renderer for 2–4 characters.");
+      if (input.characterEngine === "blender_3d" && scenes.some(scene => scene.sceneCast.length > 4)) throw new Error("Blender 3D supports a maximum of four characters per scene.");
       await Promise.all(characterSpecs.map(async (character, index) => {
         const saved = await fetch(new URL("/v1/characters", rendererBase), {
           method: "POST",
@@ -328,6 +328,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
               sourceUrls: index === 0 && savedCharacter ? [...(savedCharacterMetadata?.sourceUrls ?? []), ...research.sources.map(source => source.url)].filter((value,index,all) => all.indexOf(value) === index).slice(0,30) : research.sources.map(source => source.url),
               license: index === 0 && savedCharacter ? (savedCharacterMetadata?.license ?? "Generated procedural character specification; reference and external assets retain their own licenses.") : "Generated procedural character specification; reference and external assets retain their own licenses.",
               referenceAssetId: index === 0 && input.referenceImageDataUrl ? jobId : index === 0 && savedCharacter ? savedCharacterMetadata?.referenceAssetId ?? null : null,
+              rigProfile: index === 0 && savedCharacter ? savedCharacterMetadata?.rigProfile ?? "stylized" : "stylized",
             },
             ...(index === 0 && input.referenceImageDataUrl ? { referenceImageDataUrl: input.referenceImageDataUrl } : {}),
           }),
@@ -352,7 +353,38 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
       const tracks = scenes.map(scene => {
         const start = cursor; const end = start + scene.durationSeconds; cursor = end;
         cues.push({ start, end, text: scene.narration });
-        return { sceneNumber: scene.sceneNumber, startSeconds: start, durationSeconds: scene.durationSeconds, narrationText: scene.narration, onScreenText: scene.onScreenText, characterSpec, characterAction: scene.characterAction, characterExpression: scene.characterExpression, backgroundSpec: scene.backgroundSpec, ...(scene.sceneCast.length >= 1 ? { sceneSpec: { title: scene.onScreenText, characters: scene.sceneCast, interactions: scene.interactions ?? [], cameraSpec: scene.cameraSpec, backgroundSpec: scene.backgroundSpec } } : {}), transition: scene.transition };
+        const lead = scene.sceneCast[0];
+        const blenderActors = input.characterEngine === "blender_3d" ? scene.sceneCast.slice(1, 4).map((actor, actorIndex) => {
+          const palette = actor.character?.palette ?? {};
+          const pick = (keys: string[], fallback: string) => {
+            for (const key of keys) if (typeof palette[key] === "string" && /^#[0-9a-f]{6}$/i.test(palette[key])) return palette[key] as string;
+            return fallback;
+          };
+          return {
+            id: actor.id,
+            action: actor.action,
+            expression: actor.expression,
+            positionX: Number.isFinite(actor.positionX) ? Math.max(-4, Math.min(4, (Number(actor.positionX) - 960) / 240)) : (actorIndex % 2 === 0 ? -2.1 : 2.1),
+            scale: Number.isFinite(actor.scale) ? Math.max(0.55, Math.min(0.95, Number(actor.scale))) : 0.78,
+            palette: { body: pick(["body","skin","primary"], "#d9a06c"), hair: pick(["hair"], "#2b2525"), clothing: pick(["clothing","secondary"], "#4e79a7"), accent: pick(["accent","tertiary"], "#f4c95d") },
+            dialogue: actor.dialogue,
+            dialogueStartSeconds: actor.dialogueStartSeconds,
+            actionCues: actor.actionCues?.map(cue => ({ action: cue.action, startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, blendSeconds: 0.22 })),
+            mouthCues: actor.mouthCues,
+          };
+        }) : undefined;
+        const leadMotionCues = input.characterEngine === "blender_3d" ? (lead?.actionCues ?? []).map(cue => ({ action: cue.action, startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, speed: 1, intensity: 1, blendSeconds: 0.22 })) : undefined;
+        return {
+          sceneNumber: scene.sceneNumber, startSeconds: start, durationSeconds: scene.durationSeconds,
+          narrationText: scene.narration, onScreenText: scene.onScreenText,
+          characterSpec: lead?.character ?? characterSpec,
+          characterAction: lead?.action ?? scene.characterAction,
+          characterExpression: lead?.expression ?? scene.characterExpression,
+          backgroundSpec: scene.backgroundSpec,
+          ...(input.characterEngine === "blender_3d" ? { actors: blenderActors ?? [], motionCues: leadMotionCues ?? [], rigProfile: savedCharacterMetadata?.rigProfile ?? "stylized" } : {}),
+          ...(scene.sceneCast.length >= 1 ? { sceneSpec: { title: scene.onScreenText, characters: scene.sceneCast, interactions: scene.interactions ?? [], cameraSpec: scene.cameraSpec, backgroundSpec: scene.backgroundSpec } } : {}),
+          transition: scene.transition
+        };
       });
       const subtitleSrt = cues.map((cue,index)=>`${index+1}\n${srtTime(cue.start)} --> ${srtTime(cue.end)}\n${cue.text}\n`).join("\n");
       const renderManifest = { schemaVersion: 1, jobId, language, title, targetDurationSeconds: total, aspectRatio: input.aspectRatio, outputResolution: input.outputResolution ?? "1080p", frameRate: Number(input.frameRate ?? "24"), renderRuntime: input.renderRuntime ?? "hyperframes", transitionStyle: input.transitionStyle ?? "cut", renderMode: input.characterEngine === "blender_3d" ? "blender_3d" : scenes.some(scene => scene.sceneCast.length >= 1) ? "multi_character" : "generic_character", cameraMovement: input.cameraMovement ?? "automatic", programmaticAudioMode: (input.backgroundMusic ?? "instrumental") === "instrumental" ? "music_only" : "silent", renderSceneOverlays: false, voiceoverTracks: tracks, subtitles: { format: "srt", content: input.subtitlesEnabled !== false ? subtitleSrt : "" }, renderer: { engine: input.characterEngine === "blender_3d" ? "blender-cycles-cpu+ffmpeg" : (input.renderRuntime ?? "hyperframes") === "hyperframes" ? "hyperframes+ffmpeg" : "ffmpeg-svg-frames", status: "queued" } };
