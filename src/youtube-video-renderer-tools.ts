@@ -31,6 +31,7 @@ const ScenePatchSchema = z.object({
   characterSpec:z.record(z.string(),z.unknown()).optional(),
   rigProfile:z.enum(["stylized","chibi","heroic"]).optional(),
   lookPreset:z.enum(["cinematic","warm","night","magic","studio","dramatic","softbox","golden-hour"]).optional(),
+  particleEffect:z.enum(["none","magic","sparkles","dust","rain"]).optional(),
   assetProvenance:z.array(z.record(z.string(),z.unknown())).max(64).optional(),
   sceneSpec:z.record(z.string(),z.unknown()).optional(),
   backgroundSpec:z.record(z.string(),z.unknown()).optional(),
@@ -695,6 +696,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       if(scenePatch.expressionCues)track.expressionCues=scenePatch.expressionCues;
       if(scenePatch.rigProfile)track.rigProfile=scenePatch.rigProfile;
       if(scenePatch.lookPreset)track.lookPreset=scenePatch.lookPreset;
+      if(scenePatch.particleEffect)track.particleEffect=scenePatch.particleEffect;
       if(scenePatch.assetProvenance)track.assetProvenance=scenePatch.assetProvenance;
       if(scenePatch.characterSpec&&activeCast[0])activeCast[0].character=scenePatch.characterSpec;
       if(scenePatch.characterAction&&activeCast[0])activeCast[0].action=scenePatch.characterAction;
