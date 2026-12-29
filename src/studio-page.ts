@@ -41,7 +41,7 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 <div class="field"><label for="language">Language</label><select id="language"><option value="Marathi">मराठी</option><option value="Hindi">हिन्दी</option><option value="English">English</option></select></div>
 <div class="field"><label for="duration">Duration</label><select id="duration"><option value="15 seconds">15 seconds</option><option value="30 seconds">30 seconds</option><option value="1 minute">1 minute</option><option value="3 minutes" disabled>3 minutes · coming soon</option></select></div>
 <div class="field"><label for="ratio">Video format</label><select id="ratio"><option value="16:9">YouTube · 16:9</option><option value="9:16">Reels / Shorts · 9:16</option><option value="1:1">Square · 1:1</option></select></div>
-<div class="field"><label for="voice">Audio</label><select id="voice"><option value="instrumental">Local instrumental only</option><option value="self-hosted">Self-hosted voice + lip-sync where dialogue is identified</option></select></div>
+<div class="field"><label for="voice">Audio</label><select id="voice"><option value="instrumental">Local instrumental only</option><option value="self-hosted">Local / Edge speech + lip-sync where dialogue is identified</option></select></div>
 <div class="field"><label for="tts-provider">Speech provider</label><select id="tts-provider"><option value="indic-parler" selected>Indic Parler · asynchronous self-hosted</option><option value="edge-tts">Microsoft Edge TTS · online neural voices</option><option value="mithi">Mithi v2 Flash · self-hosted experimental</option></select><p class="hint">Edge TTS is an unofficial online service integration (not offline or SLA-backed). Indic Parler is self-hosted and queued; Mithi is a separate self-hosted experimental provider.</p></div>
 <div class="field"><label for="edge-tts-voice">Edge TTS voice</label><select id="edge-tts-voice"><option value="mr-IN-AarohiNeural">Marathi · Aarohi (female)</option><option value="mr-IN-ManoharNeural">Marathi · Manohar (male)</option><option value="hi-IN-SwaraNeural">Hindi · Swara (female)</option><option value="hi-IN-MadhurNeural">Hindi · Madhur (male)</option><option value="en-IN-NeerjaNeural">Indian English · Neerja (female)</option><option value="en-IN-PrabhatNeural">Indian English · Prabhat (male)</option></select><p class="hint">Used only when Edge TTS is selected; choose a voice matching the selected video language.</p></div>
 <div class="field"><label for="voice-style">Voice style</label><select id="voice-style"><option value="default">Natural / default</option><option value="warm">Warm</option><option value="formal">Formal</option></select></div>
@@ -353,7 +353,7 @@ async function addSelfHostedVoice(created,language,style,mithiVoice,provider,edg
   }else{
    await submitAndWait(undefined,narration,0);
   }
-  jobStatus.textContent='Self-hosted voice processed · scene '+(index+1)+' of '+scenes.length+'…';
+  jobStatus.textContent='Speech processed · scene '+(index+1)+' of '+scenes.length+'…';
  }
  await callStudioTool('revise_video_scene',{jobId:created.jobId,sceneNumber:scenes[0].sceneNumber,patch:{}});
  jobStatus.textContent='Self-hosted voice and eligible speaker lip-sync are attached. Audio-backed private re-render queued; refresh status to view it.';
@@ -407,7 +407,7 @@ createJobButton.addEventListener('click',async()=>{
 });
 resumeVoiceButton.addEventListener('click',async()=>{
  if(!voiceResumeContext)return;
- resumeVoiceButton.disabled=true;jobStatus.textContent='Resuming queued self-hosted speech…';
+ resumeVoiceButton.disabled=true;jobStatus.textContent='Resuming queued speech…';
  try{
   const ctx=voiceResumeContext;
   await addSelfHostedVoice(ctx.created,ctx.language,ctx.style,ctx.mithiVoice,ctx.provider,ctx.edgeTtsVoice);
