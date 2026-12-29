@@ -376,6 +376,18 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
           };
         }) : undefined;
         const leadMotionCues = input.characterEngine === "blender_3d" ? (lead?.actionCues ?? []).map(cue => ({ action: cue.action, startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, speed: 1, intensity: 1, blendSeconds: 0.22 })) : undefined;
+        const blenderPropInteractions = input.characterEngine === "blender_3d" ? (scene.interactions ?? []).flatMap((interaction, interactionIndex) => {
+          if (interaction.type !== "handoff" || !interaction.actorId || !interaction.targetId) return [];
+          const startSeconds = interaction.startSeconds ?? 0.5;
+          const endSeconds = interaction.endSeconds ?? Math.min(scene.durationSeconds, startSeconds + 1.6);
+          if (endSeconds - startSeconds < 0.4) return [];
+          const transferSeconds = startSeconds + (endSeconds - startSeconds) / 2;
+          const propId = "handoff-" + String(interactionIndex + 1);
+          return [
+            { actorId: interaction.actorId, propId, propType: "generic" as const, state: "grip" as const, startSeconds, endSeconds: transferSeconds, hand: "right" as const },
+            { actorId: interaction.targetId, propId, propType: "generic" as const, state: "transfer" as const, startSeconds: transferSeconds, endSeconds, hand: "right" as const },
+          ];
+        }) : undefined;
         const leadExpressionCues = input.characterEngine === "blender_3d" ? (lead?.expressionCues ?? []).map(cue => ({ ...cue, blendSeconds: cue.blendSeconds ?? 0.2 })) : undefined;
         return {
           sceneNumber: scene.sceneNumber, startSeconds: start, durationSeconds: scene.durationSeconds,
@@ -384,7 +396,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
           characterAction: lead?.action ?? scene.characterAction,
           characterExpression: lead?.expression ?? scene.characterExpression,
           backgroundSpec: scene.backgroundSpec,
-          ...(input.characterEngine === "blender_3d" ? { actors: blenderActors ?? [], motionCues: leadMotionCues ?? [], expressionCues: leadExpressionCues ?? [], rigProfile: savedCharacterMetadata?.rigProfile ?? "stylized" } : {}),
+          ...(input.characterEngine === "blender_3d" ? { actors: blenderActors ?? [], motionCues: leadMotionCues ?? [], expressionCues: leadExpressionCues ?? [], propInteractions: blenderPropInteractions ?? [], rigProfile: savedCharacterMetadata?.rigProfile ?? "stylized" } : {}),
           ...(scene.sceneCast.length >= 1 ? { sceneSpec: { title: scene.onScreenText, characters: scene.sceneCast, interactions: scene.interactions ?? [], cameraSpec: scene.cameraSpec, backgroundSpec: scene.backgroundSpec } } : {}),
           transition: scene.transition
         };
