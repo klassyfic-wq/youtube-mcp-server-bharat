@@ -430,6 +430,28 @@ if cast:
             elif original.parent in object_map:
                 clone.parent = object_map[original.parent]
             clone.matrix_basis = original.matrix_basis.copy()
+        actor_palette = actor_cfg.get("palette", {})
+        actor_skin = material("Cast " + actor_cfg["id"] + " skin", actor_palette.get("body", "#d9a06c"))
+        actor_hair = material("Cast " + actor_cfg["id"] + " hair", actor_palette.get("hair", "#342b2a"))
+        actor_clothes = material("Cast " + actor_cfg["id"] + " clothing", actor_palette.get("clothing", "#4e79a7"))
+        actor_accent = material("Cast " + actor_cfg["id"] + " accent", actor_palette.get("accent", "#f0c45b"))
+        for original in source_objects:
+            clone = object_map[original]
+            if clone.data is None or not hasattr(clone.data, "materials") or len(clone.data.materials) == 0:
+                continue
+            original_name = original.name.lower()
+            if any(token in original_name for token in ("hair", "brow")):
+                chosen_material = actor_hair
+            elif any(token in original_name for token in ("torso", "upper arm", "thigh")):
+                chosen_material = actor_clothes
+            elif "belt" in original_name:
+                chosen_material = actor_accent
+            elif any(token in original_name for token in ("head", "neck", "ear", "palm", "thumb", "finger", "forearm", "eye white")):
+                chosen_material = actor_skin
+            else:
+                continue
+            clone.data.materials.clear()
+            clone.data.materials.append(chosen_material)
         actor_root = object_map[root]
         actor_shoulders = {label: object_map[shoulders[label]["shoulder"]] for label in ("L", "R")}
         actor_elbows = {label: object_map[shoulders[label]["elbow"]] for label in ("L", "R")}
