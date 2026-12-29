@@ -28,10 +28,25 @@ export function validateBlenderScene(scene, options = {}) {
   const motionProfile = resolveMotionClip(action, scene.motionProfile ?? {});
   const motionCues = validateMotionCues(scene.motionCues, durationSeconds);
   const propInteractions = validatePropInteractions(scene.propInteractions, durationSeconds);
+  const actorIds = new Set();
+  const actors = Array.isArray(scene.actors) ? scene.actors.map((actor, index) => {
+    if (!actor || typeof actor !== "object" || typeof actor.id !== "string" || !/^[a-z0-9_-]{1,64}$/i.test(actor.id) || actorIds.has(actor.id)) throw new Error("3D cast member IDs must be valid and unique.");
+    actorIds.add(actor.id);
+    const action = ["idle","wave","talk","walk","run","jump","dance","point","turn","sit"].includes(actor.action) ? actor.action : "idle";
+    const expression = ["happy","sad","surprised","angry","thinking","neutral"].includes(actor.expression) ? actor.expression : "happy";
+    const positionX = Number.isFinite(actor.positionX) ? Math.max(-4, Math.min(4, actor.positionX)) : (index % 2 === 0 ? -2.1 : 2.1);
+    const scale = Number.isFinite(actor.scale) ? Math.max(0.55, Math.min(0.95, actor.scale)) : 0.78;
+    const actionCues = Array.isArray(actor.actionCues) ? actor.actionCues.slice(0, 64).map(cue => {
+      if (!cue || !["idle","wave","talk","walk","run","jump","dance","point","turn","sit"].includes(cue.action) || !Number.isFinite(cue.startSeconds) || !Number.isFinite(cue.endSeconds) || cue.startSeconds < 0 || cue.endSeconds <= cue.startSeconds || cue.endSeconds > durationSeconds) throw new Error("3D cast action cue is outside the scene duration.");
+      return { action: cue.action, startSeconds: cue.startSeconds, endSeconds: cue.endSeconds };
+    }) : [];
+    return { id: actor.id, action, expression, positionX, scale, actionCues };
+  }) : [];
+  if (actors.length > 3) throw new Error("A Blender scene supports up to four characters including the lead character.");
   const palette = scene.character.palette ?? {};
   const color = (value, fallback) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
   return {
-    name, action, expression, durationSeconds, width, height, fps, motionProfile, motionCues, propInteractions,
+    name, action, expression, durationSeconds, width, height, fps, motionProfile, motionCues, propInteractions, actors,
     colors: {
       skin: color(palette.body, "#d9a06c"),
       hair: color(palette.hair, "#342b2a"),
