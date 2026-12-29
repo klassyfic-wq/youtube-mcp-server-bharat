@@ -93,6 +93,8 @@ test("Blender prop interactions require a valid actor reference and accept timed
   }, { durationSeconds: 3 });
   assert.equal(value.propInteractions.length, 3);
   assert.equal(value.propInteractions[1].actorId, "friend");
+  assert.equal(value.handCues.length, 3);
+  assert.deepEqual(value.handCues.map(cue => cue.pose), ["grip", "grip", "open"]);
   assert.throws(() => validateBlenderScene({
     ...base,
     propInteractions: [{ actorId: "missing", propId: "ball", propType: "ball", state: "grip", startSeconds: 0, endSeconds: 1 }]
