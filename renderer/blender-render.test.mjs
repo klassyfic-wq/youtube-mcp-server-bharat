@@ -102,6 +102,12 @@ test("Blender lead gaze follows the active cast dialogue speaker", async () => {
   assert.match(source, /lead_gaze_x = max\(-0\.035, min\(0\.035, speaker_x \* 0\.018\)\)/);
 });
 
+test("Blender orbit camera uses eased angular progression", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /orbit_progress = cue_progress \* cue_progress \* \(3\.0 - 2\.0 \* cue_progress\)/);
+  assert.match(source, /angle = \(orbit_progress - 0\.5\) \* 0\.62/);
+});
+
 test("Blender cast gaze targets resolve only to present characters", () => {
   const value = validateBlenderScene({
     ...base,
