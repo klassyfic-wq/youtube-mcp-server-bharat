@@ -184,17 +184,28 @@ for side, label in [(-1, "L"), (1, "R")]:
     lower = cylinder_between("Forearm " + label, elbow, wrist, 0.145, skin)
     palm = uv("Palm " + label, (side*1.05, -0.05, 1.43), (0.20, 0.13, 0.22), skin)
     fingers = []
+    finger_bases = []
     for index in range(4):
-        x = side * (1.00 + index*0.085)
-        fingers.append(cylinder_between("Finger " + label + str(index), (x, -0.08, 1.38), (x, -0.09, 1.18 + (index%2)*0.06), 0.045, skin, 10))
-    thumb = cylinder_between("Thumb " + label, (side*0.90, -0.08, 1.46), (side*0.78, -0.10, 1.34), 0.055, skin, 10)
+        x = side * (0.91 + index*0.095)
+        base = (x, -0.08, 1.38)
+        tip = (x + side*0.012, -0.09, 1.18 + (index%2)*0.06)
+        pivot = make_pivot("Finger base " + label + str(index), base, wrist_pivot)
+        segment = cylinder_between("Finger " + label + str(index), base, tip, 0.045, skin, 10)
+        parent_keep_world(segment, pivot)
+        fingers.append(pivot)
+        finger_bases.append(segment)
+    thumb_base = (side*0.90, -0.08, 1.46)
+    thumb_tip = (side*0.78, -0.10, 1.34)
+    thumb_pivot = make_pivot("Thumb base " + label, thumb_base, wrist_pivot)
+    thumb = cylinder_between("Thumb " + label, thumb_base, thumb_tip, 0.055, skin, 10)
+    parent_keep_world(thumb, thumb_pivot)
     parent_keep_world(upper, shoulder_pivot)
     parent_keep_world(lower, elbow_pivot)
-    for obj in [palm, thumb] + fingers:
-        parent_keep_world(obj, wrist_pivot)
+    parent_keep_world(palm, wrist_pivot)
     shoulders[label] = {
         "shoulder": shoulder_pivot, "elbow": elbow_pivot, "wrist": wrist_pivot,
-        "upper": upper, "lower": lower, "palm": palm, "fingers": fingers, "thumb": thumb
+        "upper": upper, "lower": lower, "palm": palm, "fingers": fingers,
+        "fingerSegments": finger_bases, "thumb": thumb, "thumbPivot": thumb_pivot
     }
 
 # Legs: hip, knee and ankle pivots allow actual gait and planted-foot poses.
@@ -390,9 +401,19 @@ for frame in range(0, frames):
         key(arm["shoulder"], frame, rotation=upper_rot)
         key(arm["elbow"], frame, rotation=elbow_rot)
         key(arm["wrist"], frame, rotation=wrist_rot)
-        for finger_index, finger in enumerate(arm["fingers"]):
-            curl = 0.0 if action == "point" and label == "R" and finger_index == 1 else 0.10 + 0.08*math.sin(phase*2 + finger_index)
-            key(finger, frame, rotation=[curl, 0, 0])
+        for finger_index, finger_pivot in enumerate(arm["fingers"]):
+            # Rotate each digit from its MCP/base joint, not around the segment midpoint.
+            # Pointing keeps the index finger extended while the other digits curl.
+            if action == "point" and label == "R":
+                curl = 0.0 if finger_index == 1 else 0.72
+            elif action in ("wave", "talk"):
+                curl = 0.16 + 0.10*math.sin(phase*2 + finger_index)
+            else:
+                curl = 0.10 + 0.06*math.sin(phase*2 + finger_index)
+            key(finger_pivot, frame, rotation=[curl * blend_weight, 0, 0])
+        thumb_curl = 0.34 if action == "point" and label == "R" else 0.12 + 0.05*math.sin(phase*2)
+        key(arm["thumbPivot"], frame, rotation=[0, 0, math.radians(sign * 18) * blend_weight])
+        key(arm["thumbPivot"], frame, rotation=[thumb_curl * blend_weight, 0, math.radians(sign * 18) * blend_weight])
         leg = legs[label]
         if action in ("walk", "run"):
             key(leg["hip"], frame, rotation=[math.radians(30*gait*sign*intensity), 0, 0])
