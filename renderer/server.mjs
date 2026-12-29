@@ -498,6 +498,8 @@ async function render(jobId, manifest, edits = {}) {
             action: track.characterAction || "idle",
             expression: track.characterExpression || "happy",
             background: track.backgroundSpec,
+            cameraSpec: track.sceneSpec?.cameraSpec,
+            cameraMovement: manifest.cameraMovement || "automatic",
             mouthCues: Array.isArray(track.sceneSpec?.characters) ? track.sceneSpec.characters[0]?.mouthCues ?? [] : [],
             seed: track.sceneNumber
           },
