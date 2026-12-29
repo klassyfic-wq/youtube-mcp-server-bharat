@@ -608,7 +608,7 @@ const app = http.createServer(async (req,res) => {
   const requestUrl = new URL(req.url, `http://${req.headers.host}`);
   try {
     const url = requestUrl;
-    if (req.method === "GET" && url.pathname === "/health") return send(res, 200, { status: "ok", ffmpeg: "required-at-runtime", executionMode: CLOUD_RUN_JOBS_MODE ? "cloud-run-jobs" : "local" });
+    if (req.method === "GET" && url.pathname === "/health") return send(res, 200, { status: "ok", ffmpeg: "required-at-runtime", executionMode: CLOUD_RUN_JOBS_MODE ? "cloud-run-jobs" : "local", capabilities: { blender3d: Boolean(process.env.BLENDER_BIN && process.env.BLENDER_SCENE_SCRIPT) } });
     if (!auth(req)) {
       const diagnostics = authDiagnostic(req);
       console.error(JSON.stringify({ ...authDiagnostic(req), requestId }));
