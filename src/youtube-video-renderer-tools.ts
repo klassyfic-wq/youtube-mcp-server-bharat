@@ -623,7 +623,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       }
       const {subtitleSrt,sceneSpec:sceneSpecPatch,programmaticAudioMode,...trackPatch}=scenePatch;
       Object.assign(track,trackPatch);
-      if(scenePatch.characterSpec){manifest.renderMode="generic_character";manifest.enableAiMotion=false;manifest.requireAiMotionForAllScenes=false;}
+      if(scenePatch.characterSpec){manifest.renderMode=manifest.renderMode==="blender_3d"?"blender_3d":"generic_character";manifest.enableAiMotion=false;manifest.requireAiMotionForAllScenes=false;}
       if(sceneSpecPatch){manifest.renderMode="multi_character";manifest.enableAiMotion=false;manifest.requireAiMotionForAllScenes=false;}
       if(programmaticAudioMode)manifest.programmaticAudioMode=programmaticAudioMode;
       if(sceneSpecPatch){const existing=track.sceneSpec&&typeof track.sceneSpec==="object"?track.sceneSpec as Record<string,unknown>:{};const merged={...existing,...sceneSpecPatch};for(const key of ["cameraSpec","backgroundSpec"]){const incoming=sceneSpecPatch[key],prior=existing[key];if(incoming&&typeof incoming==="object"&&prior&&typeof prior==="object")merged[key]={...(prior as Record<string,unknown>),...(incoming as Record<string,unknown>)};}track.sceneSpec=merged;}
