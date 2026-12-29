@@ -218,3 +218,9 @@ test("Blender camera choreography rejects overlapping shot cues", () => {
     ]
   }, { durationSeconds: 3 }), /must not overlap/);
 });
+
+
+test("Blender cast validation rejects unsupported actions and expressions instead of silently changing them", () => {
+  assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "friend", action: "teleport" }] }, { durationSeconds: 3 }), /cast member action/);
+  assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "friend", expression: "ecstatic" }] }, { durationSeconds: 3 }), /cast member expression/);
+});
