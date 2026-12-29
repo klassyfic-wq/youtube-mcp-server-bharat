@@ -29,7 +29,7 @@ export function resolveMotionClip(name, overrides = {}) {
 export function validateMotionCues(cues, durationSeconds) {
   if (cues === undefined) return [];
   if (!Array.isArray(cues) || cues.length > 64) throw new Error("Motion cues must contain no more than 64 entries.");
-  return cues.map(cue => {
+  const normalized = cues.map(cue => {
     if (!cue || typeof cue !== "object" || !Object.hasOwn(ACTIONS, cue.action) ||
         !Number.isFinite(cue.startSeconds) || !Number.isFinite(cue.endSeconds) ||
         cue.startSeconds < 0 || cue.endSeconds <= cue.startSeconds || cue.endSeconds > durationSeconds ||
@@ -41,13 +41,17 @@ export function validateMotionCues(cues, durationSeconds) {
     if (!Number.isFinite(blendSeconds) || blendSeconds < 0 || blendSeconds > 1 || blendSeconds * 2 > cue.endSeconds - cue.startSeconds) throw new Error("Motion cue blendSeconds must be between 0 and 1 and fit inside the cue.");
     return { startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, blendSeconds, ...resolveMotionClip(cue.action, cue) };
   }).sort((a,b) => a.startSeconds - b.startSeconds);
+  for (let index = 1; index < normalized.length; index += 1) {
+    if (normalized[index].startSeconds < normalized[index - 1].endSeconds) throw new Error("Motion cue windows must not overlap; use explicit adjacent transitions.");
+  }
+  return normalized;
 }
 
 export function validatePropInteractions(items, durationSeconds) {
   if (items === undefined) return [];
   if (!Array.isArray(items) || items.length > 16) throw new Error("A scene may contain no more than 16 prop interactions.");
   const propTypes = new Map();
-  return items.map(item => {
+  const normalized = items.map(item => {
     if (!item || typeof item !== "object" || typeof item.actorId !== "string" ||
         !/^[a-z0-9_-]{1,64}$/i.test(item.actorId) || typeof item.propId !== "string" ||
         !/^[a-z0-9_-]{1,64}$/i.test(item.propId) || !PROP_TYPES.has(item.propType) ||
@@ -63,4 +67,24 @@ export function validatePropInteractions(items, durationSeconds) {
       startSeconds: item.startSeconds, endSeconds: item.endSeconds,
       hand: item.hand === "left" ? "left" : "right" };
   }).sort((a,b) => a.startSeconds - b.startSeconds);
+  const heldByProp = new Map(), lastEndByProp = new Map();
+  for (const item of normalized) {
+    const lastEnd = lastEndByProp.get(item.propId);
+    if (lastEnd !== undefined && item.startSeconds < lastEnd) throw new Error("Prop interaction windows for one prop cannot overlap.");
+    lastEndByProp.set(item.propId, item.endSeconds);
+    const holder = heldByProp.get(item.propId) ?? null;
+    if (item.state === "approach" || item.state === "reach" || item.state === "touch") {
+      if (holder) throw new Error("A held prop cannot approach or reach another hand before transfer or release.");
+    } else if (item.state === "grip") {
+      if (holder) throw new Error("A held prop must transfer or release before another grip.");
+      heldByProp.set(item.propId, item.actorId);
+    } else if (item.state === "transfer") {
+      if (!holder || holder === item.actorId) throw new Error("A prop transfer requires a current holder and a different receiving actor.");
+      heldByProp.set(item.propId, item.actorId);
+    } else if (item.state === "release") {
+      if (holder !== item.actorId) throw new Error("Only the current prop holder can release it.");
+      heldByProp.delete(item.propId);
+    }
+  }
+  return normalized;
 }
