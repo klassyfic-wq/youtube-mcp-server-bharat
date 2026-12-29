@@ -178,3 +178,11 @@ test("Blender scene accepts expanded cinematic lighting presets and rejects unkn
   assert.equal(value.lookPreset, "golden-hour");
   assert.throws(() => validateBlenderScene({ ...base, lookPreset: "laser-show" }, { durationSeconds: 3 }), /lighting preset/);
 });
+
+test("Blender scenes block external assets without explicit commercial and derivative rights", () => {
+  const asset = { assetId: "tree-texture", assetType: "texture", license: "CC-BY-4.0", sourceUrl: "https://assets.example/tree.png", sha256: "a".repeat(64), commercialUse: true, derivativeWorks: true, creator: "Example creator", attribution: "Credit Example creator" };
+  const value = validateBlenderScene({ ...base, assetProvenance: [asset] }, { durationSeconds: 3 });
+  assert.equal(value.assetRights.assetCount, 1);
+  assert.throws(() => validateBlenderScene({ ...base, assetProvenance: [{ ...asset, commercialUse: false }] }, { durationSeconds: 3 }), /commercial and derivative-use rights/);
+  assert.throws(() => validateBlenderScene({ ...base, assetProvenance: [{ ...asset, license: "unknown", commercialUse: false }] }, { durationSeconds: 3 }), /commercial and derivative-use rights/);
+});
