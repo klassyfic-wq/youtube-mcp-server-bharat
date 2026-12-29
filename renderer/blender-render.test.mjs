@@ -59,6 +59,22 @@ test("Blender cast validation rejects duplicate IDs, invalid timing and more tha
   assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }] }, { durationSeconds: 3 }), /up to three additional cast members/);
 });
 
+test("Blender cast validation resolves independent reusable rig profiles", () => {
+  const value = validateBlenderScene({
+    ...base,
+    rigProfile: "stylized",
+    actors: [
+      { id: "chibi_friend", rigProfile: "chibi" },
+      { id: "hero", rigProfile: { name: "heroic", handScale: 1.22 } }
+    ]
+  }, { durationSeconds: 3 });
+  assert.equal(value.actors[0].rigProfile.name, "chibi");
+  assert.ok(value.actors[0].rigProfile.headScale > 1);
+  assert.equal(value.actors[1].rigProfile.name, "heroic");
+  assert.equal(value.actors[1].rigProfile.handScale, 1.22);
+  assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "bad", rigProfile: "unknown" }] }, { durationSeconds: 3 }), /Unsupported/);
+});
+
 test("Blender cast validation preserves per-speaker palette and dialogue timing", () => {
   const value = validateBlenderScene({
     ...base,
