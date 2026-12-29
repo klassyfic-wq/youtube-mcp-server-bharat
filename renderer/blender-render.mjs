@@ -16,6 +16,7 @@ export function validateBlenderScene(scene, options = {}) {
   const expression = scene.expression ?? "happy";
   if (!ACTIONS.has(action)) throw new Error("Unsupported Blender character action.");
   if (!EXPRESSIONS.has(expression)) throw new Error("Unsupported Blender character expression.");
+  if (scene.cameraMovement !== undefined && !["automatic","static","slow-pan","push-in","tracking"].includes(scene.cameraMovement)) throw new Error("Unsupported Blender camera movement.");
   const durationSeconds = Number(options.durationSeconds ?? scene.durationSeconds);
   const width = Number(options.width ?? 1280);
   const height = Number(options.height ?? 720);
