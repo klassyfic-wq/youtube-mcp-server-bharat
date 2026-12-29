@@ -26,7 +26,8 @@ const ScenePatchSchema = z.object({
   characterExpression:z.enum(["happy","sad","surprised","angry","thinking","neutral"]).optional(),
   characterSpec:z.record(z.string(),z.unknown()).optional(),
   sceneSpec:z.record(z.string(),z.unknown()).optional(),
-  backgroundSpec:z.record(z.string(),z.unknown()).optional(),\n  cameraCues:z.array(z.object({shot:z.enum(["wide","medium","close-up","over-shoulder","orbit","tracking"]),startSeconds:z.number().min(0).max(30),endSeconds:z.number().min(0.01).max(30),blendSeconds:z.number().min(0).max(1).optional(),targetActorId:z.string().regex(/^[a-z0-9_-]{1,64}$/i).optional()})).max(32).optional(),
+  backgroundSpec:z.record(z.string(),z.unknown()).optional(),
+  cameraCues:z.array(z.object({shot:z.enum(["wide","medium","close-up","over-shoulder","orbit","tracking"]),startSeconds:z.number().min(0).max(30),endSeconds:z.number().min(0.01).max(30),blendSeconds:z.number().min(0).max(1).optional(),targetActorId:z.string().regex(/^[a-z0-9_-]{1,64}$/i).optional()})).max(32).optional(),
   subtitleSrt:z.string().min(1).max(200000).optional(),
   programmaticAudioMode:z.enum(["narration_with_music","music_only","silent"]).optional(),
 });
@@ -671,7 +672,8 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       if(sceneSpecPatch){const existing=track.sceneSpec&&typeof track.sceneSpec==="object"?track.sceneSpec as Record<string,unknown>:{};const merged={...existing,...sceneSpecPatch};for(const key of ["cameraSpec","backgroundSpec"]){const incoming=sceneSpecPatch[key],prior=existing[key];if(incoming&&typeof incoming==="object"&&prior&&typeof prior==="object")merged[key]={...(prior as Record<string,unknown>),...(incoming as Record<string,unknown>)};}track.sceneSpec=merged;}
       const activeSceneSpec=track.sceneSpec&&typeof track.sceneSpec==="object"?track.sceneSpec as Record<string,unknown>:null;
       const activeCast=activeSceneSpec&&Array.isArray(activeSceneSpec.characters)?activeSceneSpec.characters as Array<Record<string,unknown>>:[];
-      if(scenePatch.backgroundSpec&&activeSceneSpec)activeSceneSpec.backgroundSpec=scenePatch.backgroundSpec;\n      if(scenePatch.cameraCues)track.cameraCues=scenePatch.cameraCues;
+      if(scenePatch.backgroundSpec&&activeSceneSpec)activeSceneSpec.backgroundSpec=scenePatch.backgroundSpec;
+      if(scenePatch.cameraCues)track.cameraCues=scenePatch.cameraCues;
       if(scenePatch.characterSpec&&activeCast[0])activeCast[0].character=scenePatch.characterSpec;
       if(scenePatch.characterAction&&activeCast[0])activeCast[0].action=scenePatch.characterAction;
       if(scenePatch.characterExpression&&activeCast[0])activeCast[0].expression=scenePatch.characterExpression;
