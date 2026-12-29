@@ -12,6 +12,10 @@ Use this skill when planning or rendering a Klassyfic animated video or Shorts p
 6. **Finish** — use FFmpeg for audio mixing, subtitles, encoding and media probing. Preserve the original assets and keep previews private.
 7. **Review** — verify audio/video duration, language captions, sync, aspect ratio, dimensions and file readability. Stop on rights or quality blockers; do not upload publicly.
 
+## 3D cinematic routing
+
+When the brief needs true 3D character acting, facial micro-expression, detailed hands, prop contact, cinematic lighting or physical effects, load the project skill at .agents/skills/klassyfic-3d-animation-production/SKILL.md and follow docs/cinematic-3d-production-roadmap.md. Do not describe the current SVG character renderer as 3D. Blender mode remains unavailable until its runtime and render adapter are integrated and validated.
+
 ## Checkpoints
 
 Record the completed stage outputs in the render manifest/job record. If a stage fails, resume from the last valid checkpoint rather than regenerating already-approved assets. Require human approval before any public publishing action.
