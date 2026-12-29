@@ -101,7 +101,7 @@ bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, 0))
 ground = bpy.context.object
 ground.name = "Ground"
 ground.data.materials.append(ground_mat)
-scene.world.color = (*rgb(colors["background"]), 1.0)
+scene.world.color = rgb(colors["background"])
 
 # Main character uses separate, smoothly shaded forms so actions remain readable.
 root = bpy.data.objects.new("Character root", None)
