@@ -508,7 +508,7 @@ async function render(jobId, manifest, edits = {}) {
           height,
           fps,
           workDir: work,
-          timeoutMs: Math.min(2700000, Math.max(180000, durationForScene * 180000))
+          timeoutMs: Math.min(2700000, Math.max(120000, 4500000 * durationForScene / Math.max(1, Number(manifest.targetDurationSeconds) || durationForScene)))
         });
         await run("ffmpeg", buildFrameSequenceVideoArgs({
           width, height, durationSeconds: durationForScene,
