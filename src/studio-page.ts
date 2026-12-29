@@ -339,7 +339,7 @@ createJobButton.addEventListener('click',async()=>{
   }else{
    jobStatus.textContent='Animation job queued · '+created.jobId+'\nStage: '+created.stage+' · Status: '+created.status+'\nAI-planned scenes · reusable character rig · local frame-by-frame animation · Private preview only.';
   }
- }catch(error){const message=error instanceof Error?error.message:'Could not start animation workflow.';jobStatus.textContent=message+(activeJobId?'\nCurrent private job ID: '+activeJobId+'.':'');if(voiceResumeContext&&voiceResumeContext.provider==='indic-parler'&&message.includes('Resume voice processing'))resumeVoiceButton.style.display='block';}
+ }catch(error){const message=error instanceof Error?error.message:'Could not start animation workflow.';jobStatus.textContent=message+(activeJobId?'\nCurrent private job ID: '+activeJobId+'.':'');if(voiceResumeContext&&voiceResumeContext.provider==='indic-parler'&&(message.includes('Resume voice processing')||message.includes('Initial render is still running')))resumeVoiceButton.style.display='block';}
  finally{createJobButton.disabled=false;}
 });
 resumeVoiceButton.addEventListener('click',async()=>{
@@ -349,7 +349,7 @@ resumeVoiceButton.addEventListener('click',async()=>{
   const ctx=voiceResumeContext;
   await addSelfHostedVoice(ctx.created,ctx.language,ctx.style,ctx.mithiVoice,ctx.provider);
   resumeVoiceButton.style.display='none';voiceResumeContext=null;
- }catch(error){jobStatus.textContent=error instanceof Error?error.message:'Could not resume speech processing.';if(jobStatus.textContent.includes('Resume voice processing'))resumeVoiceButton.style.display='block';}
+ }catch(error){jobStatus.textContent=error instanceof Error?error.message:'Could not resume speech processing.';if(jobStatus.textContent.includes('Resume voice processing')||jobStatus.textContent.includes('Initial render is still running'))resumeVoiceButton.style.display='block';}
  finally{resumeVoiceButton.disabled=false;}
 });
 refreshJobButton.addEventListener('click',async()=>{
