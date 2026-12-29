@@ -602,6 +602,13 @@ for prop_id, prop in prop_objects.items():
         start_frame = max(0, min(frames - 1, int(round(interaction["startSeconds"] * fps))))
         end_frame = max(start_frame, min(frames - 1, int(round(interaction["endSeconds"] * fps))))
         if interaction["state"] in ("grip", "transfer"):
+            # Fade out the previous owner before fading in the new hand.
+            for previous in prop.constraints:
+                if previous.type == "CHILD_OF":
+                    previous.influence = 1.0
+                    previous.keyframe_insert(data_path="influence", frame=max(0, start_frame - 1))
+                    previous.influence = 0.0
+                    previous.keyframe_insert(data_path="influence", frame=start_frame)
             constraint = prop.constraints.new(type="CHILD_OF")
             constraint.name = "Grip " + prop_id + " " + actor_id + " " + hand_name
             constraint.target = hand_target
