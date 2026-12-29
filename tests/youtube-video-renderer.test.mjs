@@ -375,6 +375,35 @@ test("scene revisions propagate action, expression, character and background pat
  }finally{globalThis.fetch=originalFetch;}
 });
 
+
+test("character revisions preserve the selected Blender 3D engine", async () => {
+  const kv = fakeKv(); seed(kv);
+  kv.values.set(`youtube:video-job:${userId}:${jobId}`, JSON.stringify({ jobId, userId, stage: "review", revision: 1, artifacts: {} }));
+  const key = `youtube:video-media-manifest:${userId}:${jobId}`;
+  const manifest = JSON.parse(kv.values.get(key));
+  manifest.renderMode = "blender_3d";
+  manifest.voiceoverTracks[0].characterSpec = { name: "Mitra", archetype: "human" };
+  kv.values.set(key, JSON.stringify(manifest));
+  const server = fakeServer(); registerVideoRendererTools(server, auth, { ...env, OAUTH_KV: kv });
+  const originalFetch = globalThis.fetch; let sent;
+  globalThis.fetch = async (url, init) => {
+    if (new URL(url).pathname === `/preview/${jobId}` && init.method === "POST") {
+      sent = JSON.parse(init.body);
+      return new Response(JSON.stringify({ jobId, status: "rendering" }), { status: 202 });
+    }
+    throw new Error("Unexpected renderer path");
+  };
+  try {
+    await server.handlers.get("revise_video_scene")({
+      jobId, sceneNumber: 1,
+      patch: { characterSpec: { name: "Mitra updated", archetype: "human" }, characterAction: "wave" }
+    });
+    assert.equal(sent.manifest.renderMode, "blender_3d");
+    assert.equal(sent.manifest.voiceoverTracks[0].characterSpec.name, "Mitra updated");
+    assert.equal(sent.manifest.voiceoverTracks[0].characterAction, "wave");
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 test("narration revisions update generated subtitles when no custom SRT was supplied",async()=>{
  const kv=fakeKv();seed(kv);
  kv.values.set(`youtube:video-job:${userId}:${jobId}`,JSON.stringify({jobId,userId,stage:"review",revision:1,artifacts:{}}));
