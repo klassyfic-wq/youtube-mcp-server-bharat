@@ -173,6 +173,11 @@ async function callStudioTool(name,args){
  if(!textContent)throw new Error('Video workflow returned no job details.');
  try{return JSON.parse(textContent);}catch{throw new Error('Video workflow returned invalid job details.');}
 }
+async function audioFileToBase64(file){
+ const bytes=new Uint8Array(await file.arrayBuffer());let binary='';
+ for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode(...bytes.subarray(offset,Math.min(offset+0x8000,bytes.length)));
+ return btoa(binary);
+}
 async function loadSavedCharacters(){
  const status=document.getElementById('character-library-status');
  const select=document.getElementById('saved-character');
@@ -212,6 +217,50 @@ function renderSceneEditor(scenePlan,editable=false){
   const action=document.createElement('select');for(const value of ['idle','wave','talk','walk','run','jump','dance','point','turn','sit'])action.add(new Option(value,value));action.value=scene.characterAction||'talk';field('Primary character action',action);
   const expression=document.createElement('select');for(const value of ['happy','sad','surprised','angry','thinking','neutral'])expression.add(new Option(value,value));expression.value=scene.characterExpression||'happy';field('Primary character expression',expression);
   const instructions=document.createElement('textarea');instructions.rows=2;instructions.maxLength=2000;instructions.placeholder='उदा. Scene मध्ये character हळू चालू दे आणि चेहऱ्यावर आश्चर्य दाखव…';field('Natural-language revision (optional)',instructions);
+  const soundscape=document.createElement('div');soundscape.style.cssText='margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:10px';
+  const soundTitle=document.createElement('strong');soundTitle.textContent='Soundscape · music / ambience / SFX';soundscape.append(soundTitle);
+  const soundHint=document.createElement('p');soundHint.className='hint';soundHint.textContent='Upload your licensed WAV or MP3 tracks. Dialogue is kept, music is ducked under speech, and the final mix is rendered locally.';soundscape.append(soundHint);
+  const soundInputs={};
+  for(const role of ['music','ambience','sfx']){
+   const wrap=document.createElement('label');wrap.style.cssText='display:block;margin:9px 0;color:#e8ebf1;font-size:12px;font-weight:650';wrap.append(document.createTextNode(role[0].toUpperCase()+role.slice(1)+' track'));
+   const file=document.createElement('input');file.type='file';file.accept='.wav,.mp3,audio/wav,audio/mpeg';file.style.cssText='display:block;width:100%;margin-top:5px';wrap.append(file);
+   const gain=document.createElement('input');gain.type='range';gain.min='-36';gain.max='12';gain.step='1';gain.value=role==='music'?'-14':role==='ambience'?'-20':'-10';gain.style.cssText='display:block;width:100%;margin-top:5px';wrap.append(gain);
+   const gainLabel=document.createElement('span');gainLabel.textContent='Gain: '+gain.value+' dB';gain.addEventListener('input',()=>gainLabel.textContent='Gain: '+gain.value+' dB');wrap.append(gainLabel);
+   soundInputs[role]={file,gain};soundscape.append(wrap);
+  }
+  const mixButton=document.createElement('button');mixButton.type='button';mixButton.className='primary';mixButton.textContent='Mix soundscape + queue private render';
+  mixButton.addEventListener('click',async()=>{
+   const tracks=[];
+   try{
+    for(const role of ['music','ambience','sfx']){
+     const file=soundInputs[role].file.files?.[0];if(!file)continue;
+     if(file.size>8*1024*1024)throw new Error(role+' file exceeds 8 MiB.');
+     const extension=file.name.toLowerCase().split('.').pop();
+     const mimeType=file.type==='audio/wav'||file.type==='audio/x-wav'||extension==='wav'?'audio/wav':file.type==='audio/mpeg'||extension==='mp3'?'audio/mpeg':'';
+     if(!mimeType)throw new Error(role+' must be a WAV or MP3 file.');
+     tracks.push({role,audioBase64:await audioFileToBase64(file),mimeType,startSeconds:0,gainDb:Number(soundInputs[role].gain.value)});
+    }
+    if(!tracks.length)throw new Error('Choose at least one music, ambience or SFX file.');
+    mixButton.disabled=true;jobStatus.textContent='Mixing dialogue, music, ambience and SFX locally…';
+    await callStudioTool('mix_video_scene_soundscape',{jobId:activeJobId,sceneNumber:scene.sceneNumber,tracks,ducking:true});
+    await callStudioTool('revise_video_scene',{jobId:activeJobId,sceneNumber:scene.sceneNumber,patch:{}});
+    jobStatus.textContent='Scene '+scene.sceneNumber+' soundscape mixed and private render revision queued. Refresh render status when ready.';
+   }catch(error){jobStatus.textContent=error instanceof Error?error.message:'Could not mix this scene soundscape.';}
+   finally{mixButton.disabled=false;}
+  });
+  soundscape.append(mixButton);
+  const resetSound=document.createElement('button');resetSound.type='button';resetSound.className='primary';resetSound.textContent='Restore dialogue-only audio';
+  resetSound.style.marginTop='8px';
+  resetSound.addEventListener('click',async()=>{
+   resetSound.disabled=true;
+   try{
+    await callStudioTool('mix_video_scene_soundscape',{jobId:activeJobId,sceneNumber:scene.sceneNumber,tracks:[],ducking:true});
+    await callStudioTool('revise_video_scene',{jobId:activeJobId,sceneNumber:scene.sceneNumber,patch:{}});
+    jobStatus.textContent='Scene '+scene.sceneNumber+' restored to dialogue-only audio. Private render revision queued.';
+   }catch(error){jobStatus.textContent=error instanceof Error?error.message:'Could not restore dialogue-only audio.';}
+   finally{resetSound.disabled=false;}
+  });
+  soundscape.append(resetSound);card.append(soundscape);
   const save=document.createElement('button');save.type='button';save.className='primary';save.textContent='Save scene revision';save.disabled=!editable;
   save.addEventListener('click',async()=>{
    const seconds=Number(duration.value);
