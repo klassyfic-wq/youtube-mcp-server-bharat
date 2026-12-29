@@ -36,6 +36,7 @@ export function normalizeAssetProvenance(input){
   const restrictions=cleanText(item.restrictions,1000,"asset restrictions");
   const creator=cleanText(item.creator,200,"asset creator");
   const attribution=cleanText(item.attribution,1000,"asset attribution");
+  if (["CC-BY-4.0","CC-BY-SA-4.0"].includes(license) && !creator && !attribution) throw new Error("Attribution-required licenses must include a creator or attribution statement.");
   const verifiedAt=cleanText(item.verifiedAt,40,"asset verification timestamp",{required:true});
   const verifiedTime=Date.parse(verifiedAt);
   if(!Number.isFinite(verifiedTime)||new Date(verifiedTime).toISOString()!==verifiedAt)throw new Error("Asset verifiedAt must be a valid ISO-8601 UTC timestamp.");
