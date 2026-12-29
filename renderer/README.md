@@ -94,7 +94,7 @@ Default Edge voices:
 
 Edge TTS produces MP3 and an SRT timing sidecar. The current scene pipeline stores the MP3 and continues to use its existing subtitle/lip-sync pipeline; the Edge SRT is not yet used to drive character mouth cues. Edge voice styles are limited to small prosody-rate adjustments; Parler remains the option for prompted expressive voice generation. Synthesis responses include provider, voice and measured latency metadata.
 
-For a fair comparison, synthesize the same short Marathi text, with the same language and scene, once with `ttsProvider: "edge-tts"` and once with `ttsProvider: "indic-parler"`. Compare returned `latencyMs`, pronunciation, naturalness, emotion and audio quality by listening to both private audio artifacts. No provider is automatically selected based on benchmark results.
+For a fair comparison, use two different scene numbers in the same private preview so the audio artifacts do not overwrite one another. Pass the exact same short Marathi text and language to both calls: use `ttsProvider: "edge-tts"` for one scene and `ttsProvider: "indic-parler"` for the other. Compare returned `latencyMs`, pronunciation, naturalness, emotion and audio quality after a private preview render. No provider is automatically selected based on benchmark results.
 
 Licensing: the `edge-tts` package is `LGPL-3.0-only AND MIT` (MIT applies to its SRT helper; the rest is LGPLv3). Include the upstream license notices in distributed images and review LGPL obligations before redistributing the renderer image. The library's license does not grant rights to Microsoft's hosted voice service.
 
