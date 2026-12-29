@@ -36,3 +36,35 @@ test("submits Indic Parler speech asynchronously and retrieves completed WAV aud
     if (originalKey === undefined) delete process.env.INDIC_TTS_API_KEY; else process.env.INDIC_TTS_API_KEY = originalKey;
   }
 });
+
+
+test("Indic TTS 403 includes bounded upstream response detail without exposing credentials", async () => {
+  const oldFetch = globalThis.fetch;
+  const oldUrl = process.env.INDIC_TTS_API_URL;
+  const oldKey = process.env.INDIC_TTS_API_KEY;
+  const calls = [];
+  process.env.INDIC_TTS_API_URL = "https://klassyfic-indic-tts.example.run.app";
+  process.env.INDIC_TTS_API_KEY = "test-secret-do-not-log";
+  globalThis.fetch = async (url, options = {}) => {
+    calls.push({ url: String(url), options });
+    if (String(url).includes("metadata.google.internal")) {
+      return new Response("header.payload.signature", { status: 200 });
+    }
+    return new Response("Invalid or missing API key", { status: 403 });
+  };
+  try {
+    await assert.rejects(
+      submitIndicParlerSpeech({ text: "नमस्कार", language: "Marathi" }),
+      /HTTP 403; response: Invalid or missing API key/
+    );
+    assert.equal(calls.length, 2);
+    assert.ok(typeof calls[1].options.headers.Authorization === "string" && calls[1].options.headers.Authorization.startsWith("Bearer "));
+    assert.equal(calls[1].options.headers["X-API-Key"], "test-secret-do-not-log");
+  } finally {
+    globalThis.fetch = oldFetch;
+    if (oldUrl === undefined) delete process.env.INDIC_TTS_API_URL;
+    else process.env.INDIC_TTS_API_URL = oldUrl;
+    if (oldKey === undefined) delete process.env.INDIC_TTS_API_KEY;
+    else process.env.INDIC_TTS_API_KEY = oldKey;
+  }
+});
