@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { validateBlenderScene } from "./blender-render.mjs";
 
 const base = {
@@ -255,4 +256,13 @@ test("Blender scene validation rejects malformed or oversized cue collections in
 test("Blender cast validation rejects malformed and oversized nested cue arrays", () => {
   assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "friend", actionCues: {} }] }, { durationSeconds: 3 }), /action cues must be an array/);
   assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "friend", expressionCues: Array.from({ length: 65 }, () => ({ expression: "happy", startSeconds: 0, endSeconds: 1 })) }] }, { durationSeconds: 3 }), /expression cues must be an array/);
+});
+
+
+test("Blender cast rig scaling is relative to the lead profile and scales limb geometry", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /def profile_ratio\(key\):[\s\S]*?return actor_value \/ max\(0\.001, lead_value\)/);
+  assert.match(source, /clone\.scale\.z \*= profile_ratio\("armLength"\)/);
+  assert.match(source, /clone\.scale\.z \*= profile_ratio\("legLength"\)/);
+  assert.match(source, /scale_object\(clone, profile_ratio\("headScale"\)\)/);
 });
