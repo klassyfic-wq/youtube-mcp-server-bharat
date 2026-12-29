@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { normalizeAssetProvenance, summarizeAssetRights } from "./asset-provenance.mjs";
 
-const valid={assetId:"forest-texture",assetType:"texture",license:"CC-BY-4.0",sourceUrl:"https://assets.example.org/forest.png",sha256:"a".repeat(64),creator:"Studio Example",attribution:"Forest texture by Studio Example",commercialUse:true,derivativeWorks:true,verifiedAt:"2026-12-29T00:00:00.000Z"};
+const valid={assetId:"forest-texture",assetType:"texture",license:"CC-BY-4.0",sourceUrl:"https://assets.example.org/forest.png",licenseUrl:"https://creativecommons.org/licenses/by/4.0/",sha256:"a".repeat(64),creator:"Studio Example",attribution:"Forest texture by Studio Example",commercialUse:true,derivativeWorks:true,verifiedAt:"2026-12-29T00:00:00.000Z"};
 
 test("normalizes auditable asset provenance and computes rights summary",()=>{
  const result=summarizeAssetRights([valid]);
@@ -11,8 +11,14 @@ test("normalizes auditable asset provenance and computes rights summary",()=>{
  assert.equal(result.commercialUseBlocked,false);
  assert.equal(result.assets[0].sha256,"a".repeat(64));
 });
-test("requires a valid license URL for custom licenses",()=>{
- assert.throws(()=>normalizeAssetProvenance([{...valid,license:"custom"}]),/license URL/);
+test("requires a credential-free HTTPS license URL for every asset",()=>{
+ assert.throws(()=>normalizeAssetProvenance([{...valid,licenseUrl:undefined}]),/license URL/);
+ assert.throws(()=>normalizeAssetProvenance([{...valid,licenseUrl:"http://licenses.example.org/terms"}]),/HTTPS/);
+});
+test("requires a valid, non-future UTC rights verification timestamp",()=>{
+ assert.throws(()=>normalizeAssetProvenance([{...valid,verifiedAt:undefined}]),/verification timestamp/);
+ assert.throws(()=>normalizeAssetProvenance([{...valid,verifiedAt:"not-a-date"}]),/ISO-8601/);
+ assert.throws(()=>normalizeAssetProvenance([{...valid,verifiedAt:"2999-01-01T00:00:00.000Z"}]),/future/);
 });
 test("rejects non-HTTPS sources, malformed hashes and implicit rights",()=>{
  assert.throws(()=>normalizeAssetProvenance([{...valid,sourceUrl:"http://assets.example.org/a"}]),/HTTPS/);
