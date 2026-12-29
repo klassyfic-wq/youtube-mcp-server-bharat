@@ -126,6 +126,24 @@ def mouth_scale_for_viseme(cue):
     width, height = VISEME_MOUTH_SHAPES.get(cue, VISEME_MOUTH_SHAPES["X"])
     return (width, 0.045, height)
 
+HAND_POSE_CURLS = {
+    "open": [0.02, 0.02, 0.02, 0.02, 0.04],
+    "fist": [0.92, 0.90, 0.88, 0.86, 0.78],
+    "point": [0.78, 0.0, 0.78, 0.78, 0.62],
+    "grip": [0.76, 0.74, 0.72, 0.70, 0.58],
+    "pinch": [0.58, 0.08, 0.08, 0.08, 0.46],
+    "wave": [0.04, 0.04, 0.04, 0.04, 0.06]
+}
+
+def hand_cue_weight(cue, time_seconds):
+    blend = float(cue.get("blendSeconds", 0.18))
+    if blend <= 0:
+        return 1.0
+    incoming = max(0.0, min(1.0, (time_seconds - cue["startSeconds"]) / blend))
+    outgoing = max(0.0, min(1.0, (cue["endSeconds"] - time_seconds) / blend))
+    weight = min(incoming, outgoing)
+    return weight * weight * (3.0 - 2.0 * weight)
+
 # Ground and softly graded environment.
 bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, 0))
 ground = bpy.context.object
@@ -454,17 +472,24 @@ for frame in range(0, frames):
         key(arm["shoulder"], frame, rotation=upper_rot)
         key(arm["elbow"], frame, rotation=elbow_rot)
         key(arm["wrist"], frame, rotation=wrist_rot)
+        hand_name = "left" if label == "L" else "right"
+        hand_cue = next((cue for cue in cfg.get("handCues", []) if cue["actorId"] == "lead" and cue["hand"] == hand_name and cue["startSeconds"] <= t < cue["endSeconds"]), None)
+        hand_weight = hand_cue_weight(hand_cue, t) if hand_cue else 0.0
+        hand_values = hand_cue.get("fingerCurls", HAND_POSE_CURLS[hand_cue["pose"]]) if hand_cue else None
         for finger_index, finger_pivot in enumerate(arm["fingers"]):
             # Rotate each digit from its MCP/base joint, not around the segment midpoint.
-            # Pointing keeps the index finger extended while the other digits curl.
             if action == "point" and label == "R":
                 curl = 0.0 if finger_index == 1 else 0.72
             elif action in ("wave", "talk"):
                 curl = 0.16 + 0.10*math.sin(phase*2 + finger_index)
             else:
                 curl = 0.10 + 0.06*math.sin(phase*2 + finger_index)
+            if hand_cue:
+                curl = curl * (1.0 - hand_weight) + float(hand_values[finger_index]) * hand_weight
             key(finger_pivot, frame, rotation=[curl * blend_weight, 0, 0])
         thumb_curl = 0.34 if action == "point" and label == "R" else 0.12 + 0.05*math.sin(phase*2)
+        if hand_cue:
+            thumb_curl = thumb_curl * (1.0 - hand_weight) + float(hand_values[4]) * hand_weight
         key(arm["thumbPivot"], frame, rotation=[thumb_curl * blend_weight, 0, math.radians(sign * 18) * blend_weight])
         leg = legs[label]
         if action in ("walk", "run"):
@@ -680,6 +705,10 @@ if cast:
                 key(actor_shoulders[label], frame, rotation=arm_rotation)
                 key(actor_elbows[label], frame, rotation=elbow_rotation)
                 key(actor_wrists[label], frame, rotation=wrist_rotation)
+                hand_name = "left" if label == "L" else "right"
+                hand_cue = next((cue for cue in cfg.get("handCues", []) if cue["actorId"] == actor_cfg["id"] and cue["hand"] == hand_name and cue["startSeconds"] <= time_seconds < cue["endSeconds"]), None)
+                hand_weight = hand_cue_weight(hand_cue, time_seconds) if hand_cue else 0.0
+                hand_values = hand_cue.get("fingerCurls", HAND_POSE_CURLS[hand_cue["pose"]]) if hand_cue else None
                 for finger_index, finger_pivot in enumerate(actor_fingers[label]):
                     if actor_action == "point" and label == "R":
                         curl = 0.0 if finger_index == 1 else 0.72
@@ -687,8 +716,12 @@ if cast:
                         curl = 0.16 + 0.10 * math.sin(phase_actor * 2 + finger_index)
                     else:
                         curl = 0.10 + 0.06 * math.sin(phase_actor * 2 + finger_index)
+                    if hand_cue:
+                        curl = curl * (1.0 - hand_weight) + float(hand_values[finger_index]) * hand_weight
                     key(finger_pivot, frame, rotation=[curl * actor_blend, 0, 0])
                 thumb_curl = 0.34 if actor_action == "point" and label == "R" else 0.12 + 0.05 * math.sin(phase_actor * 2)
+                if hand_cue:
+                    thumb_curl = thumb_curl * (1.0 - hand_weight) + float(hand_values[4]) * hand_weight
                 key(actor_thumbs[label], frame, rotation=[thumb_curl * actor_blend, 0, math.radians(sign * 18) * actor_blend])
                 if actor_action in ("walk", "run"):
                     key(actor_legs[label], frame, rotation=[math.radians(30 * gait_actor * sign * actor_blend), 0, 0])
