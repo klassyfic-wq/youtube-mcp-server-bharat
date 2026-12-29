@@ -603,7 +603,9 @@ async function render(jobId, manifest, edits = {}) {
     finalArgs.push("-r",String(fps),"-c:v","libx264","-preset","slow","-crf","18","-pix_fmt","yuv420p","-c:a","copy","-movflags","+faststart",localOutput);
     await run("ffmpeg", finalArgs);
     const finalDuration = await probeDuration(localOutput);
-    const expectedDurationSeconds = Number(actualDurations.reduce((total, seconds) => total + seconds, 0).toFixed(3));
+    const sceneDurationTotal = actualDurations.reduce((total, seconds) => total + seconds, 0);
+    const transitionOverlap = tracks.slice(1).reduce((total, track) => total + ((track.transition ?? "cut") === "cut" ? 0.01 : 0.35), 0);
+    const expectedDurationSeconds = Number(Math.max(0.001, sceneDurationTotal - transitionOverlap).toFixed(3));
     const qa = await inspectMediaFile({ file: localOutput, expected: { width, height, fps, durationSeconds: expectedDurationSeconds, durationToleranceSeconds: Math.max(0.25, 1 / fps) } });
     if (qa.status !== "pass") throw new Error("Automated media QA failed: " + qa.checks.filter(item => item.status === "fail").map(item => item.name + ": " + item.details).join("; "));
     const bytes = await readFile(localOutput);
