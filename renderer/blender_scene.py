@@ -117,6 +117,8 @@ head.parent = root
 hair_cap = uv("Hair cap", (0, 0.02, 4.05), (0.75, 0.64, 0.36), hair, 32, 16)
 hair_cap.parent = root
 # Fringe and ears.
+eye_parts = []
+brow_parts = []
 fringe = uv("Hair fringe", (-0.18, -0.52, 3.96), (0.40, 0.18, 0.24), hair)
 fringe.parent = root
 for side in (-1, 1):
@@ -134,12 +136,30 @@ for side in (-1, 1):
 mouth = uv("Mouth", (0, -0.595, 3.34), (0.16, 0.045, 0.055), eye_mat)
 mouth.parent = root
 
-# Arms are separate articulated upper/lower segments and palms with visible fingers.
+# Articulated pivots preserve elbow, wrist, knee and ankle motion.
+def make_pivot(name, location, parent):
+    pivot = bpy.data.objects.new(name, None)
+    scene.collection.objects.link(pivot)
+    pivot.empty_display_type = "SPHERE"
+    pivot.empty_display_size = 0.045
+    pivot.location = location
+    pivot.parent = parent
+    return pivot
+
+def parent_keep_world(obj, parent):
+    world = obj.matrix_world.copy()
+    obj.parent = parent
+    obj.matrix_world = world
+
+# Arms: shoulder, elbow and wrist pivots; each hand has independent fingers.
 shoulders = {}
 for side, label in [(-1, "L"), (1, "R")]:
-    shoulder = (side*0.60, 0, 2.62)
-    elbow = (side*0.98, -0.02, 2.05)
-    wrist = (side*1.05, -0.04, 1.55)
+    shoulder = Vector((side*0.60, 0, 2.62))
+    elbow = Vector((side*0.98, -0.02, 2.05))
+    wrist = Vector((side*1.05, -0.04, 1.55))
+    shoulder_pivot = make_pivot("Shoulder pivot " + label, shoulder, root)
+    elbow_pivot = make_pivot("Elbow pivot " + label, elbow - shoulder, shoulder_pivot)
+    wrist_pivot = make_pivot("Wrist pivot " + label, wrist - elbow, elbow_pivot)
     upper = cylinder_between("Upper arm " + label, shoulder, elbow, 0.19, clothes)
     lower = cylinder_between("Forearm " + label, elbow, wrist, 0.145, skin)
     palm = uv("Palm " + label, (side*1.05, -0.05, 1.43), (0.20, 0.13, 0.22), skin)
@@ -148,22 +168,31 @@ for side, label in [(-1, "L"), (1, "R")]:
         x = side * (1.00 + index*0.085)
         fingers.append(cylinder_between("Finger " + label + str(index), (x, -0.08, 1.38), (x, -0.09, 1.18 + (index%2)*0.06), 0.045, skin, 10))
     thumb = cylinder_between("Thumb " + label, (side*0.90, -0.08, 1.46), (side*0.78, -0.10, 1.34), 0.055, skin, 10)
-    shoulders[label] = {"upper": upper, "lower": lower, "palm": palm, "fingers": fingers, "thumb": thumb}
-    for obj in [upper, lower, palm, thumb] + fingers:
-        obj.parent = root
+    parent_keep_world(upper, shoulder_pivot)
+    parent_keep_world(lower, elbow_pivot)
+    for obj in [palm, thumb] + fingers:
+        parent_keep_world(obj, wrist_pivot)
+    shoulders[label] = {
+        "shoulder": shoulder_pivot, "elbow": elbow_pivot, "wrist": wrist_pivot,
+        "upper": upper, "lower": lower, "palm": palm, "fingers": fingers, "thumb": thumb
+    }
 
-# Legs and shoes.
+# Legs: hip, knee and ankle pivots allow actual gait and planted-foot poses.
 legs = {}
 for side, label in [(-1, "L"), (1, "R")]:
-    hip = (side*0.28, 0, 1.40)
-    knee = (side*0.30, -0.01, 0.78)
-    ankle = (side*0.32, -0.02, 0.20)
+    hip = Vector((side*0.28, 0, 1.40))
+    knee = Vector((side*0.30, -0.01, 0.78))
+    ankle = Vector((side*0.32, -0.02, 0.20))
+    hip_pivot = make_pivot("Hip pivot " + label, hip, root)
+    knee_pivot = make_pivot("Knee pivot " + label, knee - hip, hip_pivot)
+    ankle_pivot = make_pivot("Ankle pivot " + label, ankle - knee, knee_pivot)
     upper = cylinder_between("Thigh " + label, hip, knee, 0.24, clothes)
     lower = cylinder_between("Shin " + label, knee, ankle, 0.16, skin)
     shoe = uv("Shoe " + label, (side*0.32, -0.16, 0.13), (0.25, 0.40, 0.14), dark)
-    for obj in (upper, lower, shoe):
-        obj.parent = root
-    legs[label] = (upper, lower, shoe)
+    parent_keep_world(upper, hip_pivot)
+    parent_keep_world(lower, knee_pivot)
+    parent_keep_world(shoe, ankle_pivot)
+    legs[label] = {"hip": hip_pivot, "knee": knee_pivot, "ankle": ankle_pivot, "upper": upper, "lower": lower, "shoe": shoe}
 
 # Lighting and camera.
 bpy.ops.object.light_add(type="AREA", location=(4, -6, 8))
@@ -223,32 +252,47 @@ for frame in range(0, frames):
     for label, sign in (("L", -1), ("R", 1)):
         arm = shoulders[label]
         upper_rot = [0, 0, 0]
+        elbow_rot = [0, 0, 0]
+        wrist_rot = [0, 0, 0]
         if action == "wave" and label == "R":
-            upper_rot = [math.radians(-18), math.radians(-12), math.radians(-105 + 18*math.sin(phase*3))]
+            upper_rot = [math.radians(-18), math.radians(-12), math.radians(-82)]
+            elbow_rot = [math.radians(-18), 0, math.radians(-12)]
+            wrist_rot = [0, 0, math.radians(24*math.sin(phase*3))]
         elif action == "point" and label == "R":
-            upper_rot = [math.radians(0), math.radians(-5), math.radians(-65)]
+            upper_rot = [0, math.radians(-5), math.radians(-58)]
+            elbow_rot = [math.radians(8), 0, math.radians(12)]
         elif action == "jump":
-            upper_rot = [math.radians(-10), 0, math.radians(-55 if label == "R" else 55)]
+            upper_rot = [math.radians(-10), 0, math.radians(-52 if label == "R" else 52)]
+            elbow_rot = [math.radians(-12), 0, 0]
         elif action == "dance":
-            upper_rot = [math.radians(8*math.sin(phase)), 0, math.radians((-50 if label == "R" else 50) + 18*math.sin(phase*2))]
+            upper_rot = [math.radians(8*math.sin(phase)), 0, math.radians((-48 if label == "R" else 48) + 18*math.sin(phase*2))]
+            elbow_rot = [math.radians(12*math.sin(phase*2)), 0, 0]
         elif action == "talk":
-            upper_rot = [0, 0, math.radians((-12 if label == "R" else 12) + 7*math.sin(phase*3))]
+            upper_rot = [0, 0, math.radians((-10 if label == "R" else 10) + 6*math.sin(phase*3))]
+            elbow_rot = [math.radians(5*math.sin(phase*3)), 0, 0]
         elif action in ("walk", "run"):
             upper_rot = [0, 0, math.radians(22*gait*sign)]
-        key(arm["upper"], frame, rotation=upper_rot)
-        key(arm["lower"], frame, rotation=[math.radians(8*math.sin(phase*2)), 0, math.radians(8*math.sin(phase*2))])
-        key(arm["palm"], frame, rotation=[0, 0, math.radians(10*math.sin(phase*2))])
+            elbow_rot = [math.radians(10 + 9*abs(gait)), 0, 0]
+        key(arm["shoulder"], frame, rotation=upper_rot)
+        key(arm["elbow"], frame, rotation=elbow_rot)
+        key(arm["wrist"], frame, rotation=wrist_rot)
         for finger_index, finger in enumerate(arm["fingers"]):
-            curl = 0.10 + 0.08*math.sin(phase*2 + finger_index)
+            curl = 0.0 if action == "point" and label == "R" and finger_index == 1 else 0.10 + 0.08*math.sin(phase*2 + finger_index)
             key(finger, frame, rotation=[curl, 0, 0])
+        leg = legs[label]
         if action in ("walk", "run"):
-            upper, lower, shoe = legs[label]
-            key(upper, frame, rotation=[math.radians(30*gait*sign), 0, 0])
-            key(lower, frame, rotation=[math.radians(max(0, -gait*sign)*35), 0, 0])
-            key(shoe, frame, rotation=[math.radians(8*gait*sign), 0, 0])
+            key(leg["hip"], frame, rotation=[math.radians(30*gait*sign), 0, 0])
+            key(leg["knee"], frame, rotation=[math.radians(max(0, -gait*sign)*35), 0, 0])
+            key(leg["ankle"], frame, rotation=[math.radians(8*gait*sign), 0, 0])
         elif action == "dance":
-            upper, lower, shoe = legs[label]
-            key(upper, frame, rotation=[math.radians(12*math.sin(phase*2+sign)), 0, 0])
+            key(leg["hip"], frame, rotation=[math.radians(12*math.sin(phase*2+sign)), 0, 0])
+            key(leg["knee"], frame, rotation=[math.radians(10*max(0, math.sin(phase*2+sign))), 0, 0])
+        elif action == "jump":
+            key(leg["hip"], frame, rotation=[math.radians(12*math.sin(phase*1.5)), 0, 0])
+            key(leg["knee"], frame, rotation=[math.radians(18*max(0, math.sin(phase*1.5))), 0, 0])
+        elif action == "sit":
+            key(leg["hip"], frame, rotation=[math.radians(72), 0, 0])
+            key(leg["knee"], frame, rotation=[math.radians(-82), 0, 0])
     # Expression micro-motion: subtle blink pulses and mouth movement.
     blink_phase = (frame % max(18, fps*3))
     blink = 0.08 if blink_phase in (0, 1) else 1.0
@@ -277,5 +321,5 @@ scene.camera.data.lens = 50
 scene.render.image_settings.color_mode = "RGBA"
 scene.render.film_transparent = False
 scene.render.resolution_percentage = 100
-scene.frame_set(1)
+scene.frame_set(0)
 bpy.ops.render.render(animation=True)
