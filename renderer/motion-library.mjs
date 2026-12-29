@@ -37,7 +37,9 @@ export function validateMotionCues(cues, durationSeconds) {
         (cue.intensity !== undefined && (!Number.isFinite(cue.intensity) || cue.intensity < 0 || cue.intensity > 1.5))) {
       throw new Error("Motion cue is invalid or outside the scene duration.");
     }
-    return { startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, ...resolveMotionClip(cue.action, cue) };
+    const blendSeconds = cue.blendSeconds === undefined ? 0.22 : cue.blendSeconds;
+    if (!Number.isFinite(blendSeconds) || blendSeconds < 0 || blendSeconds > 1 || blendSeconds * 2 > cue.endSeconds - cue.startSeconds) throw new Error("Motion cue blendSeconds must be between 0 and 1 and fit inside the cue.");
+    return { startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, blendSeconds, ...resolveMotionClip(cue.action, cue) };
   }).sort((a,b) => a.startSeconds - b.startSeconds);
 }
 
