@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { mkdir, writeFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { resolveMotionClip, validateMotionCues, validatePropInteractions } from "./motion-library.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const ACTIONS = new Set(["idle","wave","talk","walk","run","jump","dance","point","turn","sit"]);
@@ -24,10 +25,13 @@ export function validateBlenderScene(scene, options = {}) {
   if (!Number.isFinite(durationSeconds) || durationSeconds <= 0 || durationSeconds > 30) throw new Error("Blender scene duration must be greater than 0 and no more than 30 seconds.");
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 320 || height < 180 || width > 1920 || height > 1920) throw new Error("Blender render dimensions must be within 320x180 and 1920x1920.");
   if (![24,30].includes(fps)) throw new Error("Blender frame rate must be 24 or 30.");
+  const motionProfile = resolveMotionClip(action, scene.motionProfile ?? {});
+  const motionCues = validateMotionCues(scene.motionCues, durationSeconds);
+  const propInteractions = validatePropInteractions(scene.propInteractions, durationSeconds);
   const palette = scene.character.palette ?? {};
   const color = (value, fallback) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
   return {
-    name, action, expression, durationSeconds, width, height, fps,
+    name, action, expression, durationSeconds, width, height, fps, motionProfile, motionCues, propInteractions,
     colors: {
       skin: color(palette.body, "#d9a06c"),
       hair: color(palette.hair, "#342b2a"),
