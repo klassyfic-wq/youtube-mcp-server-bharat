@@ -58,3 +58,25 @@ test("Blender cast validation rejects duplicate IDs, invalid timing and more tha
   assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "friend", actionCues: [{ action: "run", startSeconds: 2, endSeconds: 4 }] }] }, { durationSeconds: 3 }), /outside the scene duration/);
   assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }] }, { durationSeconds: 3 }), /four characters/);
 });
+
+test("Blender cast validation preserves per-speaker palette and dialogue timing", () => {
+  const value = validateBlenderScene({
+    ...base,
+    actors: [{
+      id: "speaker_b",
+      action: "idle",
+      dialogue: "Namaskar Mitra!",
+      dialogueStartSeconds: 0.5,
+      dialogueDurationSeconds: 1.2,
+      palette: { body: "#e0a070", hair: "#202020", clothing: "#2288aa", accent: "#ffcc00" }
+    }]
+  }, { durationSeconds: 3 });
+  assert.equal(value.actors[0].dialogue, "Namaskar Mitra!");
+  assert.equal(value.actors[0].dialogueStartSeconds, 0.5);
+  assert.equal(value.actors[0].dialogueDurationSeconds, 1.2);
+  assert.equal(value.actors[0].palette.clothing, "#2288aa");
+  assert.throws(() => validateBlenderScene({
+    ...base,
+    actors: [{ id: "speaker_b", dialogue: "Too late", dialogueStartSeconds: 2, dialogueDurationSeconds: 2 }]
+  }, { durationSeconds: 3 }), /dialogue timing/);
+});
