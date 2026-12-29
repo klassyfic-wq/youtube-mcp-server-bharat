@@ -580,6 +580,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       instructions:z.string().trim().min(3).max(2000).optional().describe("Natural-language direction for a free-only AI scene revision; paid fallback is disabled."),    },
   },async({jobId,sceneNumber,patch,instructions})=>{
     let scenePatch=patch;
+    let aiRevisionInfo: { tier: string; model: string; paidFallbackAllowed: false } | undefined;
     try{
       const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");
       const rawJob=await env.OAUTH_KV.get(jobKey(userId,jobId));if(!rawJob)throw new Error("Video job not found or expired.");
@@ -598,6 +599,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
           {role:"system",content:"You revise one scene in a provider-free animated video. Return JSON only with one object property patch. Allowed patch fields: narrationText (string), onScreenText (string), durationSeconds (integer 3-30), characterAction (idle,wave,talk,walk,run,jump,dance,point,turn,sit), characterExpression (happy,sad,surprised,angry,thinking,neutral), backgroundSpec (object), sceneSpec (object), programmaticAudioMode (narration_with_music,music_only,silent). Only change fields requested. Preserve all existing character IDs, dialogue wording, character identities, and unrelated scene content. Never invent new dialogue. If narration is changed, keep it faithful to the existing script. Do not output subtitleSrt."},
           {role:"user",content:JSON.stringify({instructions,currentScene:{sceneNumber:track.sceneNumber,durationSeconds:track.durationSeconds,narrationText:track.narrationText,onScreenText:track.onScreenText,characterAction:track.characterAction,characterExpression:track.characterExpression,backgroundSpec:track.backgroundSpec,sceneSpec:track.sceneSpec}})}
         ],{temperature:0.2,maxOutputTokens:2500,allowPaidFallback:false});
+        aiRevisionInfo={tier:revised.provider,model:revised.model,paidFallbackAllowed:false};
         const generated=z.object({patch:ScenePatchSchema}).parse(revised.value).patch;
         if(!Object.keys(generated).length)throw new Error("The scene revision provider returned no changes.");
         scenePatch=ScenePatchSchema.parse({...scenePatch,...generated});
@@ -657,7 +659,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(persistedManifest),{expirationTtl:30*24*60*60});
       job.stage="render";job.revision=revision;job.updatedAt=new Date().toISOString();
       await env.OAUTH_KV.put(jobKey(userId,jobId),JSON.stringify(job),{expirationTtl:30*24*60*60});
-      return response({jobId,revision,sceneNumber,status:"rendering",rendererResult:queued,...(instructions?{aiRevision:{tier:"free-only",model:"configured-free-provider",paidFallbackAllowed:false}}:{}),note:"Targeted scene revision queued. Poll get_video_render_status; previous project revision remains recorded. Private preview only."});
+      return response({jobId,revision,sceneNumber,status:"rendering",rendererResult:queued,...(aiRevisionInfo?{aiRevision:aiRevisionInfo}:{}),note:"Targeted scene revision queued. Poll get_video_render_status; previous project revision remains recorded. Private preview only."});
     }catch(e){return failure(e);}
   });
 
