@@ -109,5 +109,5 @@ A manifest may set `renderMode: "blender_3d"` and provide a validated `character
 - Scene duration is limited to 30 seconds; frame rate is 24 or 30; dimensions follow the validated 720p/1080p manifest.
 - Blender renders on CPU in the current Cloud Run Job; this is not a GPU render farm. Long scenes can be slow and are subject to the Cloud Run Job's total execution budget.
 - This is a procedural starter character, not yet an imported production rig or photorealistic model. Custom licensed Blender rigs, detailed skin/hair/cloth shaders, physics simulations, and advanced facial shape-key libraries remain follow-up work.
-- Blender mode never enables paid AI image, video, motion or TTS providers. Existing local audio generation and per-scene dialogue assets remain the audio path.
+- Blender mode never enables paid AI image, video, motion or TTS providers. Existing local audio generation and per-scene dialogue assets remain the audio path. Rhubarb A–H/X viseme cues attached to the single cast member are passed into Blender and animate the mouth shape over time.
 - The output is a private preview only. No public upload is performed.
