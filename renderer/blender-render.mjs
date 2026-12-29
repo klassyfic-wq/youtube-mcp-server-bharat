@@ -41,6 +41,8 @@ export function validateBlenderScene(scene, options = {}) {
       eyes: color(scene.character.appearance?.eyeColor, "#292525")
     },
     environment: ["meadow","forest","city","space","beach","room","mountain"].includes(scene.background?.environment) ? scene.background.environment : "meadow",
+    lookPreset: ["cinematic","warm","night","magic","studio"].includes(scene.lookPreset) ? scene.lookPreset : "cinematic",
+    particleEffect: ["none","magic","sparkles","dust","rain"].includes(scene.particleEffect) ? scene.particleEffect : "none",
     cameraMovement: ["automatic","static","slow-pan","push-in","tracking"].includes(scene.cameraMovement) ? scene.cameraMovement : "automatic",
     cameraSpec: {
       zoom: Number.isFinite(scene.cameraSpec?.zoom) ? Math.max(1, Math.min(1.5, scene.cameraSpec.zoom)) : 1,
