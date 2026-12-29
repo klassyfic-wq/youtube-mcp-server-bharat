@@ -49,6 +49,10 @@ export function validateBlenderScene(scene, options = {}) {
     return { id: actor.id, action, expression, positionX, scale, palette, dialogue, dialogueStartSeconds, dialogueDurationSeconds, actionCues };
   }) : [];
   if (actors.length > 3) throw new Error("A Blender scene supports up to four characters including the lead character.");
+  const validPropActors = new Set(["lead", ...actors.map(actor => actor.id)]);
+  for (const interaction of propInteractions) {
+    if (!validPropActors.has(interaction.actorId)) throw new Error("Prop interaction references an actor that is not present in this scene.");
+  }
   const palette = scene.character.palette ?? {};
   const color = (value, fallback) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
   return {
