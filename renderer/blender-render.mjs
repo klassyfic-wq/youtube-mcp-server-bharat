@@ -129,10 +129,22 @@ export function validateBlenderScene(scene, options = {}) {
     if (!validPropActors.has(interaction.actorId)) throw new Error("Prop interaction references an actor that is not present in this scene.");
   }
   for (const cue of handCues) if (!validPropActors.has(cue.actorId)) throw new Error("Hand cue references an actor that is not present in this scene.");
+  const propHandCues = propInteractions.filter(item => ["grip","transfer","release"].includes(item.state)).map(item => ({
+    actorId: item.actorId,
+    hand: item.hand,
+    pose: item.state === "release" ? "open" : "grip",
+    startSeconds: item.startSeconds,
+    endSeconds: item.endSeconds,
+    blendSeconds: Math.min(0.12, (item.endSeconds - item.startSeconds) / 2)
+  })).filter(autoCue => !handCues.some(cue =>
+    cue.actorId === autoCue.actorId && cue.hand === autoCue.hand &&
+    cue.startSeconds < autoCue.endSeconds && cue.endSeconds > autoCue.startSeconds
+  ));
+  const resolvedHandCues = [...handCues, ...propHandCues].sort((a,b) => a.startSeconds - b.startSeconds);
   const palette = scene.character.palette ?? {};
   const color = (value, fallback) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
   return {
-    name, action, expression, durationSeconds, width, height, fps, motionProfile, motionCues, propInteractions, handCues, expressionCues, cameraCues, rigProfile, lookPreset, particleEffect, assetProvenance, assetRights, actors,
+    name, action, expression, durationSeconds, width, height, fps, motionProfile, motionCues, propInteractions, handCues: resolvedHandCues, expressionCues, cameraCues, rigProfile, lookPreset, particleEffect, assetProvenance, assetRights, actors,
     colors: {
       skin: color(palette.body, "#d9a06c"),
       hair: color(palette.hair, "#342b2a"),
