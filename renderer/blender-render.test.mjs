@@ -60,6 +60,13 @@ test("Blender cast validation rejects duplicate IDs, invalid timing and more tha
   assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }] }, { durationSeconds: 3 }), /up to three additional cast members/);
 });
 
+test("Blender prop approach cues resolve against animated wrist transforms", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /Resolve approach\/reach\/touch positions against the animated wrist transforms/);
+  assert.match(source, /hand_target\.matrix_world\.translation \+ Vector\(\(side \* 0\.30, 0, -0\.18\)\)/);
+  assert.match(source, /hand_target\.matrix_world\.translation \+ Vector\(\(side \* 0\.08, 0, 0\)\)/);
+});
+
 test("Blender cast gait counter-rotates ankles for steadier foot contact", async () => {
   const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
   assert.match(source, /actor_ankles = \{label: object_map\[legs\[label\]\["ankle"\]\]/);
