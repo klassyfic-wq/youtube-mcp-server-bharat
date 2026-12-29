@@ -120,6 +120,15 @@ export function validateBlenderScene(scene, options = {}) {
       if (!Number.isFinite(blendSeconds) || blendSeconds < 0 || blendSeconds > 1 || blendSeconds * 2 > cue.endSeconds - cue.startSeconds) throw new Error("3D cast expression cue blendSeconds must fit inside the cue.");
       return { expression: cue.expression, startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, blendSeconds };
     }).sort((a,b) => a.startSeconds - b.startSeconds) : [];
+    for (let cueIndex = 1; cueIndex < actionCues.length; cueIndex++) {
+      if (actionCues[cueIndex - 1].endSeconds > actionCues[cueIndex].startSeconds) throw new Error("3D cast action cues must not overlap.");
+    }
+    for (let cueIndex = 1; cueIndex < expressionCues.length; cueIndex++) {
+      if (expressionCues[cueIndex - 1].endSeconds > expressionCues[cueIndex].startSeconds) throw new Error("3D cast expression cues must not overlap.");
+    }
+    for (let cueIndex = 1; cueIndex < mouthCues.length; cueIndex++) {
+      if (mouthCues[cueIndex - 1].end > mouthCues[cueIndex].start) throw new Error("3D cast mouth cues must not overlap.");
+    }
     const actorRigInput = actor.rigProfile ?? rigProfile;
     const actorRigProfile = typeof actorRigInput === "string"
       ? resolveRigProfile(actorRigInput)
