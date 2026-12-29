@@ -37,3 +37,24 @@ test("Blender camera movement and camera framing are bounded", () => {
   assert.deepEqual(value.cameraSpec, { zoom: 1.2, offsetX: 120, offsetY: -50 });
   assert.throws(() => validateBlenderScene({ ...base, cameraMovement: "fly-through" }, { durationSeconds: 3 }), /camera movement/);
 });
+
+test("Blender cast validation supports up to three additional independently timed actors", () => {
+  const value = validateBlenderScene({
+    ...base,
+    actors: [
+      { id: "friend", action: "wave", expression: "happy", positionX: -2, actionCues: [{ action: "talk", startSeconds: 1, endSeconds: 2 }] },
+      { id: "guide", action: "walk", expression: "thinking", positionX: 2, scale: 0.7 },
+      { id: "guest", action: "sit", expression: "neutral" }
+    ]
+  }, { durationSeconds: 3 });
+  assert.equal(value.actors.length, 3);
+  assert.equal(value.actors[0].actionCues[0].action, "talk");
+  assert.equal(value.actors[1].positionX, 2);
+  assert.equal(value.actors[2].action, "sit");
+});
+
+test("Blender cast validation rejects duplicate IDs, invalid timing and more than four total characters", () => {
+  assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "same" }, { id: "same" }] }, { durationSeconds: 3 }), /unique/);
+  assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "friend", actionCues: [{ action: "run", startSeconds: 2, endSeconds: 4 }] }] }, { durationSeconds: 3 }), /outside the scene duration/);
+  assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }] }, { durationSeconds: 3 }), /four characters/);
+});
