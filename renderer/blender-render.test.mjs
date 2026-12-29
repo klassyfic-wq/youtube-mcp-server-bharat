@@ -60,6 +60,12 @@ test("Blender cast validation rejects duplicate IDs, invalid timing and more tha
   assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }] }, { durationSeconds: 3 }), /up to three additional cast members/);
 });
 
+test("Blender lead gaze follows the active cast dialogue speaker", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /speaking_cast_member = next\([\s\S]*?dialogueStartSeconds[\s\S]*?dialogueDurationSeconds/);
+  assert.match(source, /lead_gaze_x = max\(-0\.035, min\(0\.035, speaker_x \* 0\.018\)\)/);
+});
+
 test("Blender cast gaze targets resolve only to present characters", () => {
   const value = validateBlenderScene({
     ...base,
