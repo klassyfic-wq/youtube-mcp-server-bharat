@@ -1,7 +1,45 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { inspectMediaFile } from "./media-qa.mjs";
+import { mkdtemp, writeFile, chmod, rm } from "node:fs/promises";
+import path from "node:path";
+import { tmpdir } from "node:os";
 
 test("media QA rejects missing file input without spawning external tools", async () => {
   await assert.rejects(() => inspectMediaFile({}), /file path/);
+});
+
+async function createQaCommands(directory, mean, peak) {
+  const ffprobe = path.join(directory, "ffprobe-mock");
+  const ffmpeg = path.join(directory, "ffmpeg-mock");
+  await writeFile(ffprobe, '#!/bin/sh\nprintf \'%s\' \'{"format":{"duration":"3"},"streams":[{"codec_type":"video","codec_name":"h264","width":1280,"height":720,"avg_frame_rate":"24/1"},{"codec_type":"audio","codec_name":"mp3","sample_rate":"44100","channels":2}]}\'\n');
+  await writeFile(ffmpeg, '#!/bin/sh\necho "mean_volume: '+mean+' dB" >&2\necho "max_volume: '+peak+' dB" >&2\n');
+  await chmod(ffprobe, 0o755);
+  await chmod(ffmpeg, 0o755);
+  return { ffprobe, ffmpeg };
+}
+
+test("media QA reports audio loudness and passes a valid audible preview", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "klassyfic-media-qa-"));
+  try {
+    const commands = await createQaCommands(directory, "-24.0", "-1.0");
+    const result = await inspectMediaFile({ file: path.join(directory, "preview.mp4"), expected: { width: 1280, height: 720, fps: 24 }, ffprobeBin: commands.ffprobe, ffmpegBin: commands.ffmpeg });
+    assert.equal(result.status, "pass");
+    assert.equal(result.audio.meanVolumeDb, -24);
+    assert.equal(result.audio.peakDb, -1);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("media QA rejects an all-silent audio stream", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "klassyfic-media-qa-silent-"));
+  try {
+    const commands = await createQaCommands(directory, "-Infinity", "-Infinity");
+    const result = await inspectMediaFile({ file: path.join(directory, "silent.mp4"), ffprobeBin: commands.ffprobe, ffmpegBin: commands.ffmpeg });
+    assert.equal(result.status, "fail");
+    assert.equal(result.checks.find(item => item.name === "audio_level").status, "fail");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
