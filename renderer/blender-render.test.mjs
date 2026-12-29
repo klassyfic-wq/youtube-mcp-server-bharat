@@ -60,6 +60,13 @@ test("Blender cast validation rejects duplicate IDs, invalid timing and more tha
   assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }] }, { durationSeconds: 3 }), /up to three additional cast members/);
 });
 
+test("Blender cast gait counter-rotates ankles for steadier foot contact", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /actor_ankles = \{label: object_map\[legs\[label\]\["ankle"\]\]/);
+  assert.match(source, /key\(actor_ankles\[label\], frame, rotation=\[-\(hip_angle \+ knee_angle \* 0\.45\)/);
+  assert.match(source, /key\(actor_ankles\[label\], frame, rotation=\[math\.radians\(12 \* actor_blend\)/);
+});
+
 test("Blender fingers have independently animated proximal and distal joints", async () => {
   const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
   assert.match(source, /Finger distal pivot /);
