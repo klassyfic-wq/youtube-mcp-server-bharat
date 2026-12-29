@@ -227,9 +227,23 @@ function renderSceneEditor(scenePlan,editable=false){
   const action=document.createElement('select');for(const value of ['idle','wave','talk','walk','run','jump','dance','point','turn','sit'])action.add(new Option(value,value));action.value=scene.characterAction||'talk';field('Primary character action',action);
   const expression=document.createElement('select');for(const value of ['happy','sad','surprised','angry','thinking','neutral'])expression.add(new Option(value,value));expression.value=scene.characterExpression||'happy';field('Primary character expression',expression);
   const shot=document.createElement('select');for(const value of ['wide','medium','close-up','over-shoulder','orbit','tracking'])shot.add(new Option(value,value));shot.value=Array.isArray(scene.cameraCues)&&scene.cameraCues[0]?.shot||'medium';field('Cinematic camera shot',shot);
-  const cameraTarget=document.createElement('select');cameraTarget.add(new Option('Scene center',''));for(const actor of (Array.isArray(scene.sceneCast)?scene.sceneCast:[]))cameraTarget.add(new Option(actor.character?.name||actor.id,actor.id));field('Camera focus character',cameraTarget);
-  const secondShot=document.createElement('select');secondShot.add(new Option('None','none'));for(const value of ['wide','medium','close-up','over-shoulder','orbit','tracking'])secondShot.add(new Option(value,value));field('Second camera shot (optional)',secondShot);
-  const secondShotStart=document.createElement('input');secondShotStart.type='number';secondShotStart.min='0.5';secondShotStart.max='30';secondShotStart.step='0.5';secondShotStart.value='2.5';field('Second shot start (seconds)',secondShotStart);
+  const cameraTarget=document.createElement('select');cameraTarget.add(new Option('Scene center',''));for(const actor of (Array.isArray(scene.sceneCast)?scene.sceneCast:[]))cameraTarget.add(new Option(actor.character?.name||actor.id,actor.id));cameraTarget.value=Array.isArray(scene.cameraCues)&&scene.cameraCues[0]?.targetActorId||'';field('Camera focus character',cameraTarget);
+  const cameraTimeline=document.createElement('div');cameraTimeline.style.cssText='margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:8px';
+  const cameraTimelineTitle=document.createElement('strong');cameraTimelineTitle.textContent='Additional camera shots · up to 8 total';cameraTimelineTitle.style.cssText='display:block;font-size:12px;margin-bottom:6px';cameraTimeline.append(cameraTimelineTitle);
+  const cameraShotRows=[];
+  const addCameraShot=(initialShot='close-up',initialStart=2.5)=>{
+   if(cameraShotRows.length>=7)return;
+   const row=document.createElement('div');row.style.cssText='display:grid;grid-template-columns:1fr 92px auto;gap:6px;align-items:end;margin:6px 0';
+   const shotLabel=document.createElement('label');shotLabel.style.cssText='font-size:11px;color:#e8ebf1';shotLabel.append(document.createTextNode('Shot'));
+   const shotSelect=document.createElement('select');for(const value of ['wide','medium','close-up','over-shoulder','orbit','tracking'])shotSelect.add(new Option(value,value));shotSelect.value=initialShot;shotSelect.style.cssText='display:block;width:100%;margin-top:4px';shotLabel.append(shotSelect);
+   const timeLabel=document.createElement('label');timeLabel.style.cssText='font-size:11px;color:#e8ebf1';timeLabel.append(document.createTextNode('Start sec'));
+   const timeInput=document.createElement('input');timeInput.type='number';timeInput.min='0.5';timeInput.max='30';timeInput.step='0.5';timeInput.value=String(initialStart);timeInput.style.cssText='display:block;width:100%;margin-top:4px';timeLabel.append(timeInput);
+   const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='Remove';remove.addEventListener('click',()=>{cameraShotRows.splice(cameraShotRows.findIndex(item=>item.row===row),1);row.remove();});
+   row.append(shotLabel,timeLabel,remove);cameraTimeline.append(row);cameraShotRows.push({row,shotSelect,timeInput});
+  };
+  const existingCameraCues=Array.isArray(scene.cameraCues)?scene.cameraCues.slice(1,8):[];
+  for(const cue of existingCameraCues)addCameraShot(cue.shot,Number(cue.startSeconds)||2.5);
+  const addCameraShotButton=document.createElement('button');addCameraShotButton.type='button';addCameraShotButton.className='secondary';addCameraShotButton.textContent='Add camera shot';addCameraShotButton.addEventListener('click',()=>addCameraShot());cameraTimeline.append(addCameraShotButton);card.append(cameraTimeline);
   const rig=document.createElement('select');for(const value of ['stylized','chibi','heroic'])rig.add(new Option(value,value));rig.value=scene.rigProfile||'stylized';field('Reusable 3D character rig',rig);
   const lighting=document.createElement('select');for(const value of ['cinematic','warm','night','magic','studio','dramatic','softbox','golden-hour'])lighting.add(new Option(value,value));lighting.value=scene.lookPreset||'cinematic';field('3D lighting preset',lighting);
   const particles=document.createElement('select');for(const value of ['none','magic','sparkles','dust','rain'])particles.add(new Option(value,value));particles.value=scene.particleEffect||'none';field('3D particle effect',particles);
@@ -297,11 +311,11 @@ function renderSceneEditor(scenePlan,editable=false){
    const seconds=Number(duration.value);
    if(!Number.isInteger(seconds)||seconds<3||seconds>30){jobStatus.textContent='Scene duration must be between 3 and 30 seconds.';return;}
    save.disabled=true;jobStatus.textContent='Saving scene '+scene.sceneNumber+' and queuing a private revision…';
-   const shotChangeAt=Number(secondShotStart.value);
-   if(secondShot.value!=='none'&&(!Number.isFinite(shotChangeAt)||shotChangeAt<0.5||shotChangeAt>seconds-0.5)){jobStatus.textContent='Second shot start must leave at least 0.5 seconds for both shots.';save.disabled=false;return;}
    const cameraTargetArgs=cameraTarget.value?{targetActorId:cameraTarget.value}:{};
-   const cameraCues=[{shot:shot.value,startSeconds:0,endSeconds:secondShot.value==='none'?seconds:shotChangeAt,blendSeconds:0.25,...cameraTargetArgs}];
-   if(secondShot.value!=='none')cameraCues.push({shot:secondShot.value,startSeconds:shotChangeAt,endSeconds:seconds,blendSeconds:0.25,...cameraTargetArgs});
+   const cameraStarts=cameraShotRows.map(item=>({shot:item.shotSelect.value,startSeconds:Number(item.timeInput.value)})).sort((a,b)=>a.startSeconds-b.startSeconds);
+   if(cameraStarts.some((item,index)=>!Number.isFinite(item.startSeconds)||item.startSeconds<0.5||item.startSeconds>seconds-0.5||(index>0&&item.startSeconds-cameraStarts[index-1].startSeconds<0.5))){jobStatus.textContent='Each additional camera shot must start at least 0.5 seconds after the previous shot and leave 0.5 seconds before the scene ends.';save.disabled=false;return;}
+   const cameraSegments=[{shot:shot.value,startSeconds:0},...cameraStarts];
+   const cameraCues=cameraSegments.map((item,index)=>{const endSeconds=cameraSegments[index+1]?.startSeconds??seconds;return {shot:item.shot,startSeconds:item.startSeconds,endSeconds,blendSeconds:Math.min(0.25,(endSeconds-item.startSeconds)/2),...cameraTargetArgs};});
    const patch={narrationText:narration.value.trim(),onScreenText:caption.value.trim(),durationSeconds:seconds,characterAction:action.value,characterExpression:expression.value,cameraCues,rigProfile:rig.value,lookPreset:lighting.value,particleEffect:particles.value,handCues:[{actorId:handActor.value,hand:"left",pose:leftHand.value,startSeconds:0,endSeconds:seconds,blendSeconds:0.18},{actorId:handActor.value,hand:"right",pose:rightHand.value,startSeconds:0,endSeconds:seconds,blendSeconds:0.18}].filter(cue=>cue.pose!=="auto").filter(cue=>!(customFingerToggle.checked&&cue.hand===fingerHand.value)).concat(customFingerToggle.checked?[{actorId:handActor.value,hand:fingerHand.value,pose:"open",startSeconds:0,endSeconds:seconds,blendSeconds:0.18,fingerCurls:fingerSliders.map(slider=>Number(slider.value))}]:[])};
    try{
     const result=await callStudioTool('revise_video_scene',{jobId:activeJobId,sceneNumber:scene.sceneNumber,patch,...(instructions.value.trim()?{instructions:instructions.value.trim()}:{})});
