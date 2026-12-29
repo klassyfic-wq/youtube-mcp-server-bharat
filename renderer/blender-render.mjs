@@ -36,6 +36,12 @@ export function validateBlenderScene(scene, options = {}) {
       eyes: color(scene.character.appearance?.eyeColor, "#292525")
     },
     environment: ["meadow","forest","city","space","beach","room","mountain"].includes(scene.background?.environment) ? scene.background.environment : "meadow",
+    cameraMovement: ["automatic","static","slow-pan","push-in","tracking"].includes(scene.cameraMovement) ? scene.cameraMovement : "automatic",
+    cameraSpec: {
+      zoom: Number.isFinite(scene.cameraSpec?.zoom) ? Math.max(1, Math.min(1.5, scene.cameraSpec.zoom)) : 1,
+      offsetX: Number.isFinite(scene.cameraSpec?.offsetX) ? Math.max(-300, Math.min(300, scene.cameraSpec.offsetX)) : 0,
+      offsetY: Number.isFinite(scene.cameraSpec?.offsetY) ? Math.max(-150, Math.min(150, scene.cameraSpec.offsetY)) : 0
+    },
     mouthCues: (() => {
       const cues = Array.isArray(scene.mouthCues) ? scene.mouthCues : [];
       if (cues.length > 1000) throw new Error("Blender mouth cue count cannot exceed 1000.");
