@@ -22,6 +22,7 @@ import { createLipSyncCues } from "./lip-sync.mjs";
 import { renderHyperframesTimeline } from "./hyperframes.mjs";
 import { resolveRenderConfig } from "./render-config.mjs";
 import { renderBlenderScene } from "./blender-render.mjs";
+import { inspectMediaQuality } from "./media-qa.mjs";
 
 const PORT = Number(process.env.PORT || 8787);
 const SECRET = process.env.RENDERER_SHARED_SECRET;
@@ -592,13 +593,29 @@ async function render(jobId, manifest, edits = {}) {
     finalArgs.push("-r",String(fps),"-c:v","libx264","-preset","slow","-crf","18","-pix_fmt","yuv420p","-c:a","copy","-movflags","+faststart",localOutput);
     await run("ffmpeg", finalArgs);
     const finalDuration = await probeDuration(localOutput);
+    const mediaQa = await inspectMediaQuality(localOutput, {
+      ffprobeBin: process.env.FFPROBE_BIN || "ffprobe",
+      expectedWidth: width,
+      expectedHeight: height,
+      expectedFps: fps,
+      expectedDurationSeconds: finalDuration,
+      requireAudio: manifest.programmaticAudioMode !== "silent",
+      maxBlackSeconds: Number.isFinite(manifest.qualityGates?.maxBlackSeconds) ? manifest.qualityGates.maxBlackSeconds : 0.35,
+      maxFreezeSeconds: Number.isFinite(manifest.qualityGates?.maxFreezeSeconds) ? manifest.qualityGates.maxFreezeSeconds : 1.5,
+      maxSilenceSeconds: Number.isFinite(manifest.qualityGates?.maxSilenceSeconds) ? manifest.qualityGates.maxSilenceSeconds : 2.0
+    });
+    await writeFile(path.join(finalDir, "media-qa.json"), JSON.stringify(mediaQa, null, 2), "utf8");
+    if (mediaQa.status !== "passed") {
+      const failures = mediaQa.checks.filter(check => !check.passed).map(check => check.name);
+      throw new Error("Automated media QA failed: " + failures.join(", "));
+    }
     const bytes = await readFile(localOutput);
     if (!bytes.length) throw new Error("FFmpeg returned an empty render preview.");
     // Upload only the completed MP4 to GCSFuse, avoiding seek/out-of-order writes.
     const output = path.join(finalDir, "preview.mp4");
     await writeFile(output, bytes);
     const info = await stat(output);
-    return { jobId, status: "preview_ready", previewPath: output, byteLength: info.size, durationSeconds: finalDuration, sceneCount: tracks.length, aiMotionScenes, renderRuntime: renderConfig.renderRuntime || "ffmpeg", revision: (jobs.get(jobId)?.revision || 0) + 1 };
+    return { jobId, status: "preview_ready", previewPath: output, byteLength: info.size, durationSeconds: finalDuration, sceneCount: tracks.length, aiMotionScenes, renderRuntime: renderConfig.renderRuntime || "ffmpeg", mediaQa, revision: (jobs.get(jobId)?.revision || 0) + 1 };
   } finally { await rm(work, { recursive: true, force: true }); }
 }
 const app = http.createServer(async (req,res) => {
