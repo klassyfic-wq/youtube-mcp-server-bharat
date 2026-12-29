@@ -67,7 +67,7 @@ export function validateBlenderScene(scene, options = {}) {
     if (!Number.isFinite(blendSeconds) || blendSeconds < 0 || blendSeconds > 1 || blendSeconds * 2 > cue.endSeconds - cue.startSeconds) throw new Error("Blender expression cue blendSeconds must fit inside the cue.");
     return { expression: cue.expression, startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, blendSeconds };
   }).sort((a,b) => a.startSeconds - b.startSeconds) : [];
-  const actorIds = new Set(["lead"]);
+  const actorIds = new Set(["lead", leadActorId]);
   const actors = Array.isArray(scene.actors) ? scene.actors.map((actor, index) => {
     if (!actor || typeof actor !== "object" || typeof actor.id !== "string" || !/^[a-z0-9_-]{1,64}$/i.test(actor.id) || actorIds.has(actor.id)) throw new Error("3D cast member IDs must be valid and unique.");
     actorIds.add(actor.id);
