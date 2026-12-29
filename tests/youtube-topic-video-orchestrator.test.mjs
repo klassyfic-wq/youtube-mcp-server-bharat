@@ -200,3 +200,43 @@ test("Studio reuses a saved character ID and its existing vector appearance",asy
   assert.ok(renderManifest.voiceoverTracks.every(track=>track.sceneSpec.characters[0].character.name==="Saved Mira"));
  }finally{globalThis.fetch=originalFetch;}
 });
+
+
+test("Studio routes a single-character brief to the Blender 3D CPU renderer", async () => {
+  const server = fakeServer(), kv = new Map();
+  const env = {
+    OAUTH_KV: { async get(key) { return kv.get(key) ?? null; }, async put(key, value) { kv.set(key, value); } },
+    RENDERER_API_URL: "https://renderer.example", RENDERER_API_KEY: "renderer-key", MEDIA_BASE_URL: "https://worker.example",
+    AI_FREE_API_URL: "https://ai.example/v1/chat/completions", AI_FREE_API_KEY: "free-key", AI_FREE_MODEL: "vision-free",
+    AI_PAID_FALLBACK_ENABLED: "false"
+  };
+  registerTopicVideoOrchestrator(server, { userId: "user-3" }, env);
+  const originalFetch = globalThis.fetch;
+  let sentManifest;
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(String(input));
+    if (url.hostname === "ai.example") return aiResponse();
+    if (url.hostname === "renderer.example" && url.pathname === "/v1/characters" && init.method === "POST") {
+      const body = JSON.parse(init.body);
+      return Response.json({ id: body.character.id }, { status: 201 });
+    }
+    if (url.hostname === "renderer.example" && url.pathname === "/render") {
+      sentManifest = JSON.parse(init.body).manifest;
+      return Response.json({ jobId: sentManifest.jobId, executionMode: "cloud-run-jobs" }, { status: 202 });
+    }
+    throw new Error("Unexpected fetch: " + url);
+  };
+  try {
+    const result = await server.handlers.get("create_topic_video_private_preview")({
+      topic: "A child explores a magical forest",
+      script: "A curious child enters a magical forest, meets a friendly bird, and discovers a glowing flower.",
+      title: "Forest Adventure", language: "English", durationMinutes: 0.5,
+      audience: "General audience", research: false, characterEngine: "blender_3d"
+    });
+    assert.equal(result.isError, undefined);
+    assert.equal(sentManifest.renderMode, "blender_3d");
+    assert.equal(sentManifest.renderer.engine, "blender-cycles-cpu+ffmpeg");
+    assert.ok(sentManifest.voiceoverTracks.every(track => track.characterSpec?.name));
+    assert.equal(sentManifest.programmaticAudioMode, "music_only");
+  } finally { globalThis.fetch = originalFetch; }
+});
