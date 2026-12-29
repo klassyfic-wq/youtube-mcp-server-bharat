@@ -164,6 +164,7 @@ function execute(command,args,{input,timeoutMs=90000}={}){
 export async function synthesizeLocalSpeech({text,voiceModel,language,style="default",description,provider,outputDir=tmpdir(),piperBin=process.env.PIPER_BIN||"piper",ffmpegBin=process.env.FFMPEG_BIN||"ffmpeg"}={}){
  if(typeof text!=="string"||!text.trim()||text.length>5000)throw new Error("TTS text must contain 1 to 5000 characters.");
  if(provider==="edge-tts")return synthesizeEdgeTts({text,language,voiceModel,style,outputDir});
+ if(provider==="indic-parler")return synthesizeIndicParler({text,language,style,description});
  if(provider!==undefined&&provider!=="auto")throw new Error("Unsupported TTS provider selection.");
  if(process.env.MITHI_TTS_API_URL){return synthesizeMithi({text,language,voiceModel});}
  if(process.env.INDIC_TTS_API_URL){return synthesizeIndicParler({text,language,style,description});}
