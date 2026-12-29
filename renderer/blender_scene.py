@@ -801,6 +801,10 @@ for prop_id, prop in prop_objects.items():
                 previous.keyframe_insert(data_path="influence", frame=end_frame)
             scene.frame_set(start_frame)
             bpy.context.view_layer.update()
+            if not previous_constraints:
+                prop.location = hand_target.matrix_world.translation.copy()
+                prop.keyframe_insert(data_path="location", frame=start_frame)
+                bpy.context.view_layer.update()
             prop_world_at_grip = prop.matrix_world.copy()
             hand_world_at_grip = hand_target.matrix_world.copy()
             scene.frame_set(0)
