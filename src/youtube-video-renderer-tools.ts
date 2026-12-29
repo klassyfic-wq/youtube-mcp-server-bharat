@@ -35,7 +35,6 @@ const ScenePatchSchema = z.object({
   cameraCues:z.array(z.object({shot:z.enum(["wide","medium","close-up","over-shoulder","orbit","tracking"]),startSeconds:z.number().min(0).max(30),endSeconds:z.number().min(0.01).max(30),blendSeconds:z.number().min(0).max(1).optional(),targetActorId:z.string().regex(/^[a-z0-9_-]{1,64}$/i).optional()})).max(32).optional(),
   handCues:z.array(z.object({actorId:z.string().regex(/^[a-z0-9_-]{1,64}$/i),hand:z.enum(["left","right"]),pose:z.enum(["open","fist","point","grip","pinch","wave"]),startSeconds:z.number().min(0).max(30),endSeconds:z.number().min(0.01).max(30),blendSeconds:z.number().min(0).max(1).optional(),fingerCurls:z.array(z.number().min(0).max(1)).length(5).optional()})).max(64).optional(),
   expressionCues:z.array(z.object({expression:z.enum(["happy","sad","surprised","angry","thinking","neutral"]),startSeconds:z.number().min(0).max(30),endSeconds:z.number().min(0.01).max(30),blendSeconds:z.number().min(0).max(1).optional()})).max(64).optional(),
-  expressionCues:z.array(z.object({expression:z.enum(["happy","sad","surprised","angry","thinking","neutral"]),startSeconds:z.number().min(0).max(30),endSeconds:z.number().min(0.01).max(30),blendSeconds:z.number().min(0).max(1).optional()})).max(64).optional(),
   subtitleSrt:z.string().min(1).max(200000).optional(),
   programmaticAudioMode:z.enum(["narration_with_music","music_only","silent"]).optional(),
 });
