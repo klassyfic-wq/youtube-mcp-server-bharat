@@ -44,8 +44,10 @@ export function validateBlenderScene(scene, options = {}) {
     if (dialogueStartSeconds + dialogueDurationSeconds > durationSeconds + 0.001) throw new Error("3D cast dialogue timing exceeds the scene duration.");
     const actionCues = Array.isArray(actor.actionCues) ? actor.actionCues.slice(0, 64).map(cue => {
       if (!cue || !["idle","wave","talk","walk","run","jump","dance","point","turn","sit"].includes(cue.action) || !Number.isFinite(cue.startSeconds) || !Number.isFinite(cue.endSeconds) || cue.startSeconds < 0 || cue.endSeconds <= cue.startSeconds || cue.endSeconds > durationSeconds) throw new Error("3D cast action cue is outside the scene duration.");
-      return { action: cue.action, startSeconds: cue.startSeconds, endSeconds: cue.endSeconds };
-    }) : [];
+      const blendSeconds = cue.blendSeconds === undefined ? 0.22 : cue.blendSeconds;
+      if (!Number.isFinite(blendSeconds) || blendSeconds < 0 || blendSeconds > 1 || blendSeconds * 2 > cue.endSeconds - cue.startSeconds) throw new Error("3D cast action cue blendSeconds must fit inside the cue.");
+      return { action: cue.action, startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, blendSeconds };
+    }).sort((a, b) => a.startSeconds - b.startSeconds) : [];
     return { id: actor.id, action, expression, positionX, scale, palette, dialogue, dialogueStartSeconds, dialogueDurationSeconds, actionCues };
   }) : [];
   if (actors.length > 3) throw new Error("A Blender scene supports up to four characters including the lead character.");
