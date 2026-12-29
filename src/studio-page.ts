@@ -103,7 +103,8 @@ async function finishStudioOAuth(){
   if(typeof result.access_token!=='string')throw new Error('No access token was returned.');
   studioAccessToken=result.access_token;
   mcpSessionId=null;mcpInitialized=false;
-  authStatus.textContent='Google / YouTube connected for this page session.';\n  await loadSavedCharacters();
+  authStatus.textContent='Google / YouTube connected for this page session.';
+  await loadSavedCharacters();
  }catch(error){authStatus.textContent=error instanceof Error?error.message:'Could not complete sign-in.';}
  finally{sessionStorage.removeItem('studio_oauth_state');sessionStorage.removeItem('studio_oauth_verifier');sessionStorage.removeItem('studio_oauth_client');history.replaceState({},document.title,location.pathname);}
 }
