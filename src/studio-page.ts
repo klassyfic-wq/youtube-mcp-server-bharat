@@ -31,12 +31,12 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 <option value="Traditional Indian Art">Traditional Indian Art · experimental art direction</option>
 <option value="2D Cartoon">2D Cartoon · experimental art direction</option>
 <option value="Anime">Anime · experimental art direction</option>
-<option value="3D Animation">3D Animation · unsupported by current renderer</option>
+<option value="3D Animation">3D Animation · Blender 3D mode</option>
 <option value="Claymation">Claymation · experimental art direction</option>
 <option value="Motion Graphics">Motion Graphics · experimental art direction</option>
 <option value="Pixel Art">Pixel Art · experimental art direction</option>
-<option value="Realistic / Cinematic">Realistic / Cinematic · unsupported by current renderer</option>
-</select><p class="hint">Only the procedural 2D renderer is currently guaranteed. Other choices guide the storyboard; they do not activate a separate renderer.</p></div>
+<option value="Realistic / Cinematic">Realistic / Cinematic · art direction only</option>
+</select><p class="hint">Select Blender 3D under Character renderer to activate the actual 3D CPU renderer. The first 3D version supports one stylized character per scene; other visual styles guide storyboard art direction.</p></div>
 <div class="two">
 <div class="field"><label for="language">Language</label><select id="language"><option value="Marathi">मराठी</option><option value="Hindi">हिन्दी</option><option value="English">English</option></select></div>
 <div class="field"><label for="duration">Duration</label><select id="duration"><option value="15 seconds">15 seconds</option><option value="30 seconds">30 seconds</option><option value="1 minute">1 minute</option><option value="3 minutes" disabled>3 minutes · coming soon</option></select></div>
