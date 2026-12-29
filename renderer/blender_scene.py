@@ -474,6 +474,9 @@ for frame in range(0, frames):
         mouth.scale.z = 0.055
     mouth.keyframe_insert(data_path="scale", frame=frame)
 
+# Resolve stable hand targets for the lead and each independently animated cast member.
+hand_targets = {"lead": {"left": shoulders["L"]["wrist"], "right": shoulders["R"]["wrist"]}}
+
 # Duplicate the complete articulated lead rig for up to three additional cast members.
 # Each duplicate owns independent animation actions and its own root transform.
 cast = cfg.get("actors", [])
@@ -524,6 +527,10 @@ if cast:
             clone.data.materials.clear()
             clone.data.materials.append(chosen_material)
         actor_root = object_map[root]
+        hand_targets[actor_cfg["id"]] = {
+            "left": object_map[shoulders["L"]["wrist"]],
+            "right": object_map[shoulders["R"]["wrist"]]
+        }
         actor_shoulders = {label: object_map[shoulders[label]["shoulder"]] for label in ("L", "R")}
         actor_elbows = {label: object_map[shoulders[label]["elbow"]] for label in ("L", "R")}
         actor_wrists = {label: object_map[shoulders[label]["wrist"]] for label in ("L", "R")}
@@ -577,6 +584,39 @@ if cast:
                     key(actor_knees[label], frame, rotation=[math.radians(-82), 0, 0])
             actor_mouth.scale.z = 0.11 if actor_expression == "surprised" else (0.055 + 0.035 * abs(math.sin(phase_actor * 5)) if actor_action == "talk" else 0.055)
             actor_mouth.keyframe_insert(data_path="scale", frame=frame)
+
+# Attach held props to the requested character hand with animated Child Of
+# constraints. Grip begins the attachment; transfer changes the owning hand;
+# release detaches so the prop can follow its authored drop trajectory.
+for prop_id, prop in prop_objects.items():
+    interactions = sorted(
+        [item for item in cfg.get("propInteractions", []) if item["propId"] == prop_id],
+        key=lambda item: (item["startSeconds"], item["endSeconds"])
+    )
+    for interaction in interactions:
+        actor_id = interaction.get("actorId", "lead")
+        if actor_id not in hand_targets:
+            raise RuntimeError("Prop interaction references an unknown actor: " + str(actor_id))
+        hand_name = "left" if interaction.get("hand") == "left" else "right"
+        hand_target = hand_targets[actor_id][hand_name]
+        start_frame = max(0, min(frames - 1, int(round(interaction["startSeconds"] * fps))))
+        end_frame = max(start_frame, min(frames - 1, int(round(interaction["endSeconds"] * fps))))
+        if interaction["state"] in ("grip", "transfer"):
+            constraint = prop.constraints.new(type="CHILD_OF")
+            constraint.name = "Grip " + prop_id + " " + actor_id + " " + hand_name
+            constraint.target = hand_target
+            constraint.inverse_matrix = hand_target.matrix_world.inverted() @ prop.matrix_world
+            constraint.influence = 0.0
+            constraint.keyframe_insert(data_path="influence", frame=start_frame)
+            constraint.influence = 1.0
+            constraint.keyframe_insert(data_path="influence", frame=end_frame)
+        elif interaction["state"] == "release":
+            for constraint in prop.constraints:
+                if constraint.type == "CHILD_OF":
+                    constraint.influence = 1.0
+                    constraint.keyframe_insert(data_path="influence", frame=start_frame)
+                    constraint.influence = 0.0
+                    constraint.keyframe_insert(data_path="influence", frame=end_frame)
 
 # Smooth interpolation and render.
 for obj in scene.objects:
