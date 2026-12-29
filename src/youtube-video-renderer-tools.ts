@@ -306,7 +306,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
         if(Array.isArray(track.dialogueAudioTracks)&&track.dialogueAudioTracks.length)throw new Error("This scene already has character-specific dialogue tracks. Remove those speaker tracks before replacing them with narration-only audio.");
         await env.OAUTH_KV.put(audioKey(userId,jobId,sceneNumber),encodedAudio,{expirationTtl:30*24*60*60});
         track.audioArtifactRef="local-tts";track.audioMimeType=audioMimeType;track.narrationText=speechText;track.ttsProvider=upstream.headers.get("x-audio-provider")||"local-tts";track.ttsVoice=actualVoice;track.ttsLatencyMs=latencyMs;
-        const cast=getTrackCast(track);for(const actor of cast){actor.mouthCues=[];if(actor.action==="talk")actor.action="idle";}
+        const cast=getTrackCast(track);for(const actor of cast){actor.mouthCues=[];if(actor.isLeadRig||actor.id==="lead"||actor.id===(track.characterSpec as Record<string,unknown>|undefined)?.id)track.mouthCues=[];if(actor.action==="talk")actor.action="idle";}
       }
       await env.OAUTH_KV.delete(soundscapeSourceKey(userId,jobId,sceneNumber));
       if(subtitlesFollowNarration)manifest.subtitles.content=buildNarrationSrt(manifest.voiceoverTracks);
@@ -340,7 +340,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       track.dialogueAudioTracks=remainingDialogueTracks;
       await env.OAUTH_KV.delete(soundscapeSourceKey(userId,jobId,sceneNumber));
       track.narrationText=remainingDialogueTracks.map(item=>String(item.text||"")).join(" ");
-      actor.dialogue="";actor.mouthCues=[];if(actor.isLeadRig)delete track.mouthCues;if(actor.action==="talk")actor.action="idle";
+      actor.dialogue="";actor.mouthCues=[];if(actor.isLeadRig||actor.id==="lead"||actor.id===(track.characterSpec as Record<string,unknown>|undefined)?.id)delete track.mouthCues;if(actor.action==="talk")actor.action="idle";
       if(remainingDialogueTracks.length){track.audioArtifactRef="pending-dialogue-mix";delete track.audioMimeType;}
       else{
         await env.OAUTH_KV.delete(audioKey(userId,jobId,sceneNumber));
@@ -436,7 +436,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const cues=await upstream.json() as {cues?:Array<{start:number;end:number;shape:string}>};
       const cast=getTrackCast(track);if(!cast.length)throw new Error("Scene does not contain a multi-character or Blender cast to receive lip-sync cues.");
       const actor=cast.find(item=>item.id===characterId||item.character&&typeof item.character==="object"&&(item.character as Record<string,unknown>).id===characterId);if(!actor)throw new Error("The requested character is not in this scene cast.");
-      const dialogueTracks=Array.isArray(track.dialogueAudioTracks)?track.dialogueAudioTracks as Array<Record<string,unknown>>:[];const offset=Number(dialogueTracks.find(item=>item.characterId===characterId)?.startSeconds)||0;const alignedCues=(cues.cues??[]).map(cue=>({...cue,start:cue.start+offset,end:cue.end+offset}));actor.mouthCues=alignedCues;if(actor.isLeadRig)track.mouthCues=alignedCues;const blenderActors=Array.isArray(track.actors)?track.actors as Array<Record<string,unknown>>:[];const blenderActor=blenderActors.find(item=>item.id===characterId);if(blenderActor)blenderActor.mouthCues=alignedCues;
+      const dialogueTracks=Array.isArray(track.dialogueAudioTracks)?track.dialogueAudioTracks as Array<Record<string,unknown>>:[];const offset=Number(dialogueTracks.find(item=>item.characterId===characterId)?.startSeconds)||0;const alignedCues=(cues.cues??[]).map(cue=>({...cue,start:cue.start+offset,end:cue.end+offset}));actor.mouthCues=alignedCues;if(actor.isLeadRig||actor.id==="lead"||actor.id===(track.characterSpec as Record<string,unknown>|undefined)?.id)track.mouthCues=alignedCues;const blenderActors=Array.isArray(track.actors)?track.actors as Array<Record<string,unknown>>:[];const blenderActor=blenderActors.find(item=>item.id===characterId);if(blenderActor)blenderActor.mouthCues=alignedCues;
       await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(manifest),{expirationTtl:30*24*60*60});
       return response({jobId,sceneNumber,...cues,nextAction:"After all speaking characters have mouth cues, call revise_video_scene with an empty patch to render the audio-backed private revision."});
     }catch(e){return failure(e);}
