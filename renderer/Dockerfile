@@ -26,6 +26,7 @@ COPY character-engine.mjs ./character-engine.mjs
 COPY generic-character.mjs ./generic-character.mjs
 COPY multi-character-scene.mjs ./multi-character-scene.mjs
 COPY character-library.mjs ./character-library.mjs
+COPY asset-provenance.mjs ./asset-provenance.mjs
 COPY local-tts.mjs ./local-tts.mjs
 COPY lip-sync.mjs ./lip-sync.mjs
 COPY audio-mix.mjs ./audio-mix.mjs
