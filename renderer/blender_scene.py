@@ -465,7 +465,8 @@ if cast:
         for frame in range(frames):
             time_seconds = frame / fps
             cue = next((item for item in actor_cues if item["startSeconds"] <= time_seconds < item["endSeconds"]), None)
-            actor_action = cue["action"] if cue else actor_base_action
+            dialogue_active = bool(actor_cfg.get("dialogue")) and float(actor_cfg.get("dialogueStartSeconds", 0)) <= time_seconds < float(actor_cfg.get("dialogueStartSeconds", 0)) + float(actor_cfg.get("dialogueDurationSeconds", 0))
+            actor_action = "talk" if dialogue_active else (cue["action"] if cue else actor_base_action)
             phase_actor = time_seconds * (2 * math.pi) * (3.2 if actor_action == "run" else 1.8)
             gait_actor = math.sin(phase_actor)
             bob_actor = 0.035 * math.sin(phase_actor * 2)
