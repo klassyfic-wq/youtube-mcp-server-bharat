@@ -42,7 +42,7 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 <div class="field"><label for="duration">Duration</label><select id="duration"><option value="15 seconds">15 seconds</option><option value="30 seconds">30 seconds</option><option value="1 minute">1 minute</option><option value="3 minutes" disabled>3 minutes · coming soon</option></select></div>
 <div class="field"><label for="ratio">Video format</label><select id="ratio"><option value="16:9">YouTube · 16:9</option><option value="9:16">Reels / Shorts · 9:16</option><option value="1:1">Square · 1:1</option></select></div>
 <div class="field"><label for="voice">Audio</label><select id="voice"><option value="instrumental">Local instrumental only</option><option value="self-hosted">Self-hosted voice + lip-sync where dialogue is identified</option></select></div>
-<div class="field"><label for="tts-provider">Speech provider</label><select id="tts-provider"><option value="indic-parler" selected>Indic Parler · asynchronous self-hosted</option><option value="mithi">Mithi v2 Flash · self-hosted experimental</option></select><p class="hint">Indic Parler uses queued synthesis to avoid long browser requests. Mithi is a separate self-hosted provider and may take longer.</p></div>
+<div class="field"><label for="tts-provider">Speech provider</label><select id="tts-provider"><option value="indic-parler" selected>Indic Parler · asynchronous self-hosted</option><option value="edge-tts">Microsoft Edge TTS · online neural voices</option><option value="mithi">Mithi v2 Flash · self-hosted experimental</option></select><p class="hint">Edge TTS is an unofficial online service integration (not offline or SLA-backed). Indic Parler is self-hosted and queued; Mithi is a separate self-hosted experimental provider.</p></div>
 <div class="field"><label for="voice-style">Voice style</label><select id="voice-style"><option value="default">Natural / default</option><option value="warm">Warm</option><option value="formal">Formal</option></select></div>
 <div class="field"><label for="mithi-voice">Mithi voice</label><select id="mithi-voice"><option value="satvik" selected>Satvik</option><option value="anirban">Anirban</option><option value="nakul">Nakul</option><option value="vasant">Vasant</option><option value="siddhant">Siddhant</option><option value="charvi">Charvi</option><option value="ahana">Ahana</option><option value="vaidehi">Vaidehi</option><option value="malini">Malini</option><option value="jahnavi">Jahnavi</option></select><p class="hint">Used only with Mithi v2 Flash. Indic Parler uses its configured language/style voice.</p></div>
 </div>
@@ -272,13 +272,14 @@ async function addSelfHostedVoice(created,language,style,mithiVoice,provider){
    sessionStorage.setItem(marker,'1');
    return completed;
   };
-  if(provider==='mithi'){
+  if(provider==='mithi'||provider==='edge-tts'){
+   const providerArgs=provider==='edge-tts'?{ttsProvider:'edge-tts'}:{};
    if(speakerDialogueMatches){
-    for(const actor of speakers)await callStudioTool('synthesize_video_scene_voice',{jobId:created.jobId,sceneNumber:scene.sceneNumber,language,style,mithiVoice,characterId:actor.id,startSeconds:Number(actor.dialogueStartSeconds)||0});
+    for(const actor of speakers)await callStudioTool('synthesize_video_scene_voice',{jobId:created.jobId,sceneNumber:scene.sceneNumber,language,style,mithiVoice,...providerArgs,characterId:actor.id,startSeconds:Number(actor.dialogueStartSeconds)||0});
     if(speakers.length>1||speakers.some(actor=>(Number(actor.dialogueStartSeconds)||0)>0))await callStudioTool('mix_video_scene_dialogue',{jobId:created.jobId,sceneNumber:scene.sceneNumber});
     for(const actor of speakers)await callStudioTool('align_video_scene_lipsync',{jobId:created.jobId,sceneNumber:scene.sceneNumber,characterId:actor.id,language});
    }else{
-    await callStudioTool('synthesize_video_scene_voice',{jobId:created.jobId,sceneNumber:scene.sceneNumber,language,style,mithiVoice,text:narration});
+    await callStudioTool('synthesize_video_scene_voice',{jobId:created.jobId,sceneNumber:scene.sceneNumber,language,style,mithiVoice,...providerArgs,text:narration});
    }
   }else if(speakerDialogueMatches){
    for(const actor of speakers)await submitAndWait(actor.id,undefined,Number(actor.dialogueStartSeconds)||0);
