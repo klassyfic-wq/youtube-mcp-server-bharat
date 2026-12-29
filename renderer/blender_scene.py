@@ -402,6 +402,87 @@ for frame in range(0, frames):
         mouth.scale.z = 0.055
     mouth.keyframe_insert(data_path="scale", frame=frame)
 
+# Duplicate the complete articulated lead rig for up to three additional cast members.
+# Each duplicate owns independent animation actions and its own root transform.
+cast = cfg.get("actors", [])
+if cast:
+    source_objects = [root] + list(root.children_recursive)
+    for actor_index, actor_cfg in enumerate(cast[:3]):
+        wrapper = bpy.data.objects.new("Cast root " + actor_cfg["id"], None)
+        scene.collection.objects.link(wrapper)
+        wrapper.location = (float(actor_cfg.get("positionX", (-2.1 if actor_index % 2 == 0 else 2.1))), 0, 0)
+        wrapper.scale = (float(actor_cfg.get("scale", 0.78)),) * 3
+        object_map = {}
+        for original in source_objects:
+            clone = original.copy()
+            if original.data is not None:
+                clone.data = original.data.copy()
+            if original.animation_data and original.animation_data.action:
+                clone.animation_data_create()
+                clone.animation_data.action = original.animation_data.action.copy()
+            scene.collection.objects.link(clone)
+            object_map[original] = clone
+        for original in source_objects:
+            clone = object_map[original]
+            if original is root:
+                clone.parent = wrapper
+            elif original.parent in object_map:
+                clone.parent = object_map[original.parent]
+            clone.matrix_basis = original.matrix_basis.copy()
+        actor_root = object_map[root]
+        actor_shoulders = {label: object_map[shoulders[label]["shoulder"]] for label in ("L", "R")}
+        actor_elbows = {label: object_map[shoulders[label]["elbow"]] for label in ("L", "R")}
+        actor_wrists = {label: object_map[shoulders[label]["wrist"]] for label in ("L", "R")}
+        actor_legs = {label: object_map[legs[label]["hip"]] for label in ("L", "R")}
+        actor_knees = {label: object_map[legs[label]["knee"]] for label in ("L", "R")}
+        actor_mouth = object_map[mouth]
+        actor_cues = actor_cfg.get("actionCues", [])
+        actor_base_action = actor_cfg.get("action", "idle")
+        actor_expression = actor_cfg.get("expression", "happy")
+        for frame in range(frames):
+            time_seconds = frame / fps
+            cue = next((item for item in actor_cues if item["startSeconds"] <= time_seconds < item["endSeconds"]), None)
+            actor_action = cue["action"] if cue else actor_base_action
+            phase_actor = time_seconds * (2 * math.pi) * (3.2 if actor_action == "run" else 1.8)
+            gait_actor = math.sin(phase_actor)
+            bob_actor = 0.035 * math.sin(phase_actor * 2)
+            actor_root.location = (0, 0, bob_actor)
+            actor_root.rotation_euler = (0, 0, math.sin(phase_actor * 0.5) * 0.65 if actor_action == "turn" else 0)
+            if actor_action == "jump":
+                actor_root.location.z += max(0, math.sin(phase_actor * 1.5)) * 0.85
+            elif actor_action == "sit":
+                actor_root.location.z -= 0.32
+            key(actor_root, frame, location=actor_root.location.copy(), rotation=actor_root.rotation_euler.copy())
+            for label, sign in (("L", -1), ("R", 1)):
+                arm_rotation = [0, 0, 0]
+                elbow_rotation = [0, 0, 0]
+                wrist_rotation = [0, 0, 0]
+                if actor_action == "wave" and label == "R":
+                    arm_rotation = [math.radians(-18), math.radians(-12), math.radians(-82)]
+                    elbow_rotation = [math.radians(-18), 0, math.radians(-12)]
+                    wrist_rotation = [0, 0, math.radians(24 * math.sin(phase_actor * 3))]
+                elif actor_action == "point" and label == "R":
+                    arm_rotation = [0, math.radians(-5), math.radians(-58)]
+                    elbow_rotation = [math.radians(8), 0, math.radians(12)]
+                elif actor_action in ("walk", "run"):
+                    arm_rotation = [0, 0, math.radians(22 * gait_actor * sign)]
+                    elbow_rotation = [math.radians(10 + 9 * abs(gait_actor)), 0, 0]
+                elif actor_action == "dance":
+                    arm_rotation = [math.radians(8 * math.sin(phase_actor)), 0, math.radians((-48 if label == "R" else 48) + 18 * math.sin(phase_actor * 2))]
+                elif actor_action == "talk":
+                    arm_rotation = [0, 0, math.radians((-10 if label == "R" else 10) + 6 * math.sin(phase_actor * 3))]
+                key(actor_shoulders[label], frame, rotation=arm_rotation)
+                key(actor_elbows[label], frame, rotation=elbow_rotation)
+                key(actor_wrists[label], frame, rotation=wrist_rotation)
+                if actor_action in ("walk", "run"):
+                    key(actor_legs[label], frame, rotation=[math.radians(30 * gait_actor * sign), 0, 0])
+                    key(actor_knees[label], frame, rotation=[math.radians(max(0, -gait_actor * sign) * 35), 0, 0])
+                elif actor_action == "sit":
+                    key(actor_legs[label], frame, rotation=[math.radians(72), 0, 0])
+                    key(actor_knees[label], frame, rotation=[math.radians(-82), 0, 0])
+            actor_mouth.scale.z = 0.11 if actor_expression == "surprised" else (0.055 + 0.035 * abs(math.sin(phase_actor * 5)) if actor_action == "talk" else 0.055)
+            actor_mouth.keyframe_insert(data_path="scale", frame=frame)
+
 # Smooth interpolation and render.
 for obj in scene.objects:
     animation = obj.animation_data
