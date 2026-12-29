@@ -149,22 +149,29 @@ hair_cap.parent = root
 # Fringe and ears.
 eye_parts = []
 brow_parts = []
+head_parts = []
 fringe = uv("Hair fringe", (-0.18, -0.52, 3.96), (0.40, 0.18, 0.24), hair)
 fringe.parent = root
+head_parts.extend([head, hair_cap, fringe])
 for side in (-1, 1):
     ear = uv("Ear", (side*0.70, -0.015, 3.55), (0.18, 0.16, 0.28), skin)
     ear.parent = root
+    head_parts.append(ear)
     eye_white = uv("Eye white", (side*0.27, -0.575, 3.66), (0.14, 0.075, 0.18), white)
     eye_white.parent = root
     eye_parts.append(eye_white)
+    head_parts.append(eye_white)
     pupil = uv("Pupil", (side*0.27, -0.642, 3.65), (0.064, 0.04, 0.095), eye_mat)
     pupil.parent = root
     eye_parts.append(pupil)
+    head_parts.append(pupil)
     brow = cylinder_between("Eyebrow", (side*0.12, -0.60, 3.90), (side*0.43, -0.58, 3.91), 0.045, hair)
     brow.parent = root
     brow_parts.append((brow, side))
+    head_parts.append(brow)
 mouth = uv("Mouth", (0, -0.595, 3.34), (0.16, 0.045, 0.055), eye_mat)
 mouth.parent = root
+head_parts.append(mouth)
 
 # Articulated pivots preserve elbow, wrist, knee and ankle motion.
 def make_pivot(name, location, parent):
@@ -181,12 +188,26 @@ def parent_keep_world(obj, parent):
     obj.parent = parent
     obj.matrix_world = world
 
+# Reusable rig profiles alter proportions without changing animation contracts.
+rig_profile = cfg.get("rigProfile", {})
+head_scale = float(rig_profile.get("headScale", 1.0))
+torso_scale = float(rig_profile.get("torsoScale", 1.0))
+shoulder_width = float(rig_profile.get("shoulderWidth", 1.0))
+arm_length = float(rig_profile.get("armLength", 1.0))
+leg_length = float(rig_profile.get("legLength", 1.0))
+hand_scale = float(rig_profile.get("handScale", 1.0))
+head_pivot = make_pivot("Head pivot", (0, 0, 3.55), root)
+for part in head_parts:
+    parent_keep_world(part, head_pivot)
+head_pivot.scale = (head_scale, head_scale, head_scale)
+torso.scale = tuple(value * torso_scale for value in torso.scale)
+
 # Arms: shoulder, elbow and wrist pivots; each hand has independent fingers.
 shoulders = {}
 for side, label in [(-1, "L"), (1, "R")]:
-    shoulder = Vector((side*0.60, 0, 2.62))
-    elbow = Vector((side*0.98, -0.02, 2.05))
-    wrist = Vector((side*1.05, -0.04, 1.55))
+    shoulder = Vector((side*0.60*shoulder_width, 0, 2.62))
+    elbow = Vector((side*0.98*arm_length, -0.02, 2.05))
+    wrist = Vector((side*1.05*arm_length, -0.04, 1.55))
     shoulder_pivot = make_pivot("Shoulder pivot " + label, shoulder, root)
     elbow_pivot = make_pivot("Elbow pivot " + label, elbow - shoulder, shoulder_pivot)
     wrist_pivot = make_pivot("Wrist pivot " + label, wrist - elbow, elbow_pivot)
@@ -212,6 +233,9 @@ for side, label in [(-1, "L"), (1, "R")]:
     parent_keep_world(upper, shoulder_pivot)
     parent_keep_world(lower, elbow_pivot)
     parent_keep_world(palm, wrist_pivot)
+    palm.scale = tuple(value * hand_scale for value in palm.scale)
+    for digit_pivot in fingers + [thumb_pivot]:
+        digit_pivot.scale = (hand_scale, hand_scale, hand_scale)
     shoulders[label] = {
         "shoulder": shoulder_pivot, "elbow": elbow_pivot, "wrist": wrist_pivot,
         "upper": upper, "lower": lower, "palm": palm, "fingers": fingers,
@@ -221,9 +245,9 @@ for side, label in [(-1, "L"), (1, "R")]:
 # Legs: hip, knee and ankle pivots allow actual gait and planted-foot poses.
 legs = {}
 for side, label in [(-1, "L"), (1, "R")]:
-    hip = Vector((side*0.28, 0, 1.40))
-    knee = Vector((side*0.30, -0.01, 0.78))
-    ankle = Vector((side*0.32, -0.02, 0.20))
+    hip = Vector((side*0.28*shoulder_width, 0, 1.40))
+    knee = Vector((side*0.30*shoulder_width, -0.01, 0.78*leg_length))
+    ankle = Vector((side*0.32*shoulder_width, -0.02, 0.20*leg_length))
     hip_pivot = make_pivot("Hip pivot " + label, hip, root)
     knee_pivot = make_pivot("Knee pivot " + label, knee - hip, hip_pivot)
     ankle_pivot = make_pivot("Ankle pivot " + label, ankle - knee, knee_pivot)
