@@ -237,11 +237,56 @@ elif environment == "space":
         z = 1 + (i*0.83)%5
         uv("Star", (x, 2.8, z), (0.035, 0.035, 0.035), white, 8, 6)
 
+# Reusable prop objects are animated on a deterministic contact timeline.
+prop_objects = {}
+for interaction in cfg.get("propInteractions", []):
+    prop_id = interaction["propId"]
+    if prop_id not in prop_objects:
+        prop_type = interaction["propType"]
+        if prop_type == "ball":
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=16, radius=0.22, location=(1.35, -0.34, 1.5))
+        elif prop_type == "box":
+            bpy.ops.mesh.primitive_cube_add(size=0.34, location=(1.35, -0.34, 1.5))
+        elif prop_type == "book":
+            bpy.ops.mesh.primitive_cube_add(size=0.34, location=(1.35, -0.34, 1.5))
+            bpy.context.object.scale = (0.72, 0.12, 1.0)
+        elif prop_type == "cup":
+            bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.12, depth=0.28, location=(1.35, -0.34, 1.5))
+        elif prop_type == "flower":
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=0.16, location=(1.35, -0.34, 1.5))
+        elif prop_type == "wand":
+            bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.035, depth=0.62, location=(1.35, -0.34, 1.5))
+        else:
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=0.18, location=(1.35, -0.34, 1.5))
+        prop = bpy.context.object
+        prop.name = "Prop " + prop_id
+        prop.data.materials.append(accent)
+        prop_objects[prop_id] = prop
+    prop = prop_objects[prop_id]
+    start_frame = max(0, min(frames - 1, int(interaction["startSeconds"] * fps)))
+    end_frame = max(start_frame + 1, min(frames - 1, int(interaction["endSeconds"] * fps)))
+    hand_x = -1.15 if interaction.get("hand") == "left" else 1.15
+    prop.location = (hand_x * 1.3, -0.36, 1.55)
+    prop.keyframe_insert(data_path="location", frame=start_frame)
+    contact_x = hand_x * (0.94 if interaction["state"] in ("touch", "grip", "transfer") else 1.18)
+    contact_z = 1.55 if interaction["state"] in ("touch", "grip", "transfer") else 1.35
+    prop.location = (contact_x, -0.43, contact_z)
+    prop.keyframe_insert(data_path="location", frame=end_frame)
+    if interaction["state"] == "release":
+        prop.location.z = 0.25
+        prop.keyframe_insert(data_path="location", frame=end_frame)
+
 # Animate character root, arms, hands and legs. Frames are deterministic.
-action = cfg["action"]
+base_action = cfg["action"]
+motion_cues = cfg.get("motionCues", [])
+motion_profile = cfg.get("motionProfile", {})
 for frame in range(0, frames):
     t = frame / fps
-    phase = t * (2 * math.pi)
+    active_cue = next((cue for cue in motion_cues if cue["startSeconds"] <= t < cue["endSeconds"]), None)
+    action = active_cue["name"] if active_cue else base_action
+    intensity = float(active_cue.get("intensity", 1.0)) if active_cue else float(motion_profile.get("intensity", 1.0))
+    speed = float(active_cue.get("speed", 1.0)) if active_cue else float(motion_profile.get("speed", 1.0))
+    phase = t * (2 * math.pi) * speed
     gait = math.sin(phase * (3.2 if action == "run" else 1.8))
     bob = 0.035 * math.sin(phase * 2)
     root.location = (0, 0, bob)
@@ -278,7 +323,7 @@ for frame in range(0, frames):
             upper_rot = [0, 0, math.radians((-10 if label == "R" else 10) + 6*math.sin(phase*3))]
             elbow_rot = [math.radians(5*math.sin(phase*3)), 0, 0]
         elif action in ("walk", "run"):
-            upper_rot = [0, 0, math.radians(22*gait*sign)]
+            upper_rot = [0, 0, math.radians(22*gait*sign*intensity)]
             elbow_rot = [math.radians(10 + 9*abs(gait)), 0, 0]
         key(arm["shoulder"], frame, rotation=upper_rot)
         key(arm["elbow"], frame, rotation=elbow_rot)
@@ -288,7 +333,7 @@ for frame in range(0, frames):
             key(finger, frame, rotation=[curl, 0, 0])
         leg = legs[label]
         if action in ("walk", "run"):
-            key(leg["hip"], frame, rotation=[math.radians(30*gait*sign), 0, 0])
+            key(leg["hip"], frame, rotation=[math.radians(30*gait*sign*intensity), 0, 0])
             key(leg["knee"], frame, rotation=[math.radians(max(0, -gait*sign)*35), 0, 0])
             key(leg["ankle"], frame, rotation=[math.radians(8*gait*sign), 0, 0])
         elif action == "dance":
