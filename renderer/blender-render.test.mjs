@@ -80,3 +80,33 @@ test("Blender cast validation preserves per-speaker palette and dialogue timing"
     actors: [{ id: "speaker_b", dialogue: "Too late", dialogueStartSeconds: 2, dialogueDurationSeconds: 2 }]
   }, { durationSeconds: 3 }), /dialogue timing/);
 });
+
+test("Blender prop interactions require a valid actor reference and accept timed handoff cues", () => {
+  const value = validateBlenderScene({
+    ...base,
+    actors: [{ id: "friend", action: "idle" }],
+    propInteractions: [
+      { actorId: "lead", propId: "ball", propType: "ball", state: "grip", startSeconds: 0.5, endSeconds: 1.2, hand: "right" },
+      { actorId: "friend", propId: "ball", propType: "ball", state: "transfer", startSeconds: 1.2, endSeconds: 1.8, hand: "left" },
+      { actorId: "friend", propId: "ball", propType: "ball", state: "release", startSeconds: 1.8, endSeconds: 2.2, hand: "left" }
+    ]
+  }, { durationSeconds: 3 });
+  assert.equal(value.propInteractions.length, 3);
+  assert.equal(value.propInteractions[1].actorId, "friend");
+  assert.throws(() => validateBlenderScene({
+    ...base,
+    propInteractions: [{ actorId: "missing", propId: "ball", propType: "ball", state: "grip", startSeconds: 0, endSeconds: 1 }]
+  }, { durationSeconds: 3 }), /actor that is not present/);
+});
+
+test("Blender cast action cues preserve bounded smooth blend windows", () => {
+  const value = validateBlenderScene({
+    ...base,
+    actors: [{ id: "friend", actionCues: [{ action: "wave", startSeconds: 0.5, endSeconds: 2, blendSeconds: 0.2 }] }]
+  }, { durationSeconds: 3 });
+  assert.equal(value.actors[0].actionCues[0].blendSeconds, 0.2);
+  assert.throws(() => validateBlenderScene({
+    ...base,
+    actors: [{ id: "friend", actionCues: [{ action: "wave", startSeconds: 0, endSeconds: 0.3, blendSeconds: 0.2 }] }]
+  }, { durationSeconds: 3 }), /blendSeconds/);
+});
