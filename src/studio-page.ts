@@ -42,8 +42,9 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 <div class="field"><label for="duration">Duration</label><select id="duration"><option value="15 seconds">15 seconds</option><option value="30 seconds">30 seconds</option><option value="1 minute">1 minute</option><option value="3 minutes" disabled>3 minutes · coming soon</option></select></div>
 <div class="field"><label for="ratio">Video format</label><select id="ratio"><option value="16:9">YouTube · 16:9</option><option value="9:16">Reels / Shorts · 9:16</option><option value="1:1">Square · 1:1</option></select></div>
 <div class="field"><label for="voice">Audio</label><select id="voice"><option value="instrumental">Local instrumental only</option><option value="self-hosted">Self-hosted voice + lip-sync where dialogue is identified</option></select></div>
+<div class="field"><label for="tts-provider">Speech provider</label><select id="tts-provider"><option value="indic-parler" selected>Indic Parler · asynchronous self-hosted</option><option value="mithi">Mithi v2 Flash · self-hosted experimental</option></select><p class="hint">Indic Parler uses queued synthesis to avoid long browser requests. Mithi is a separate self-hosted provider and may take longer.</p></div>
 <div class="field"><label for="voice-style">Voice style</label><select id="voice-style"><option value="default">Natural / default</option><option value="warm">Warm</option><option value="formal">Formal</option></select></div>
-<div class="field"><label for="mithi-voice">Mithi voice</label><select id="mithi-voice"><option value="satvik" selected>Satvik</option><option value="anirban">Anirban</option><option value="nakul">Nakul</option><option value="vasant">Vasant</option><option value="siddhant">Siddhant</option><option value="charvi">Charvi</option><option value="ahana">Ahana</option><option value="vaidehi">Vaidehi</option><option value="malini">Malini</option><option value="jahnavi">Jahnavi</option></select><p class="hint">Used only when the self-hosted Mithi provider is configured; otherwise the configured local Indic voice is used.</p></div>
+<div class="field"><label for="mithi-voice">Mithi voice</label><select id="mithi-voice"><option value="satvik" selected>Satvik</option><option value="anirban">Anirban</option><option value="nakul">Nakul</option><option value="vasant">Vasant</option><option value="siddhant">Siddhant</option><option value="charvi">Charvi</option><option value="ahana">Ahana</option><option value="vaidehi">Vaidehi</option><option value="malini">Malini</option><option value="jahnavi">Jahnavi</option></select><p class="hint">Used only with Mithi v2 Flash. Indic Parler uses its configured language/style voice.</p></div>
 </div>
 <div class="two">
 <div class="field"><label for="resolution">Output resolution</label><select id="resolution"><option value="1080p" selected>Full HD · 1080p</option><option value="720p">HD · 720p</option></select></div>
@@ -56,16 +57,20 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 <div class="field"><label for="music">Background music</label><select id="music"><option value="local-instrumental" selected>Local instrumental</option><option value="none">None</option></select></div>
 </div>
 <p class="hint">720p/1080p and 24/30 FPS are applied by the renderer. Camera presets map to framing. Motion intensity and experimental visual styles guide storyboard planning only. HyperFrames uses FFmpeg for non-cut transitions.</p>
-<div class="field"><label for="creative-instructions">Additional creative instructions (optional)</label><textarea id="creative-instructions" maxlength="5000" placeholder="उदा. warm lighting, close-up expressions, slow camera movement, character consistency..."></textarea></div><div class="field"><label for="character">Character description (optional)</label><input id="character" maxlength="500" placeholder="उदा. लाल कपडे, काळे केस, मोठे डोळे असलेली लहान मुलगी"></div><div class="field"><label for="reference-image">Reference image (optional)</label><input id="reference-image" type="file" accept="image/png,image/jpeg,image/webp"><p class="hint">PNG, JPEG or WebP · maximum 5 MiB. The image is sent to your configured AI endpoint for visual analysis and stored privately with this job.</p></div>
+<div class="field"><label for="creative-instructions">Additional creative instructions (optional)</label><textarea id="creative-instructions" maxlength="5000" placeholder="उदा. warm lighting, close-up expressions, slow camera movement, character consistency..."></textarea></div><div class="field"><label for="saved-character">Reuse a saved character</label><select id="saved-character"><option value="">Create a new character</option></select><p class="hint" id="character-library-status">Connect Google / YouTube to load your private character library.</p></div>
+<div class="field"><label for="character">New character description (optional)</label><input id="character" maxlength="500" placeholder="उदा. लाल कपडे, काळे केस, मोठे डोळे असलेली लहान मुलगी"></div><div class="field"><label for="reference-image">Reference image (optional)</label><input id="reference-image" type="file" accept="image/png,image/jpeg,image/webp"><p class="hint">PNG, JPEG or WebP · maximum 5 MiB. The image is sent to your configured AI endpoint for visual analysis and stored privately with this job.</p></div>
 <button class="primary" type="submit">Preview video brief</button>
 </form>
 <div class="notice">Storyboard planning uses your configured AI endpoint. Character frames and instrumental audio are code-rendered locally. Optional speech uses your private self-hosted Indic TTS service; per-character lip-sync is added when the script can be aligned to identified speaker dialogue. Paid media-provider fallback is disabled.</div>
 </section>
 <aside class="panel"><h2>2. Your production brief</h2><div class="preview"><div class="preview-icon">🎬</div><h3 id="preview-title">Your story starts here</h3><p id="preview-copy">Fill in the brief and tap “Preview video brief” to see your selected settings.</p></div><pre class="summary" id="summary" aria-live="polite"></pre>
+<div id="scene-editor" style="display:none;margin-top:16px;padding:14px;border:1px solid var(--line);border-radius:12px">
+<h3 style="margin:0 0 6px">Storyboard editor</h3><p class="hint">Edit a scene's narration, caption, action, expression and duration. Save queues a new private render revision.</p><div id="scene-list"></div>
+</div>
 <div id="job-controls" style="display:none;margin-top:14px">
 <button class="primary" id="create-job" type="button">Generate private animated video</button>
 <p class="hint" id="job-status" role="status" aria-live="polite">Preview your brief first. Code-based rendering starts without paid media-provider calls.</p>
-<button class="primary" id="refresh-job" type="button" style="display:none">Refresh render status</button>
+<button class="primary" id="refresh-job" type="button" style="display:none">Refresh render status</button><button class="primary" id="resume-voice" type="button" style="display:none">Resume voice processing</button>
 <video id="video-preview" controls playsinline style="display:none;width:100%;margin-top:14px;border-radius:12px;background:#000"></video><a id="download-preview" href="#" download style="display:none;color:#ffd39a;margin-top:10px">Download private MP4</a>
 </div>
 <div class="steps"><div class="step"><span class="num">1</span><span>Review your story and creative settings.</span></div><div class="step"><span class="num">2</span><span>Plan scenes, create a reusable character rig, render frame-by-frame movement, and optionally synthesize self-hosted speech with speaker lip-sync.</span></div><div class="step"><span class="num">3</span><span>Refresh render status, watch the private MP4, and download it for review.</span></div></div>
@@ -99,6 +104,7 @@ async function finishStudioOAuth(){
   studioAccessToken=result.access_token;
   mcpSessionId=null;mcpInitialized=false;
   authStatus.textContent='Google / YouTube connected for this page session.';
+  await loadSavedCharacters();
  }catch(error){authStatus.textContent=error instanceof Error?error.message:'Could not complete sign-in.';}
  finally{sessionStorage.removeItem('studio_oauth_state');sessionStorage.removeItem('studio_oauth_verifier');sessionStorage.removeItem('studio_oauth_client');history.replaceState({},document.title,location.pathname);}
 }
@@ -126,6 +132,8 @@ let mcpSessionId=null;
 let mcpInitialized=false;
 let mcpRequestId=0;
 let activeJobId=null;
+let voiceResumeContext=null;
+let activeScenePlan=null;
 async function mcpRequest(method,params,notification=false){
  if(!studioAccessToken)throw new Error('Connect Google / YouTube first.');
  const headers={'Authorization':'Bearer '+studioAccessToken,'Content-Type':'application/json','Accept':'application/json, text/event-stream'};
@@ -164,11 +172,62 @@ async function callStudioTool(name,args){
  if(!textContent)throw new Error('Video workflow returned no job details.');
  try{return JSON.parse(textContent);}catch{throw new Error('Video workflow returned invalid job details.');}
 }
+async function loadSavedCharacters(){
+ const status=document.getElementById('character-library-status');
+ const select=document.getElementById('saved-character');
+ if(!studioAccessToken)return;
+ status.textContent='Loading your private character library…';
+ try{
+  const records=await callStudioTool('list_animation_characters',{});
+  const characters=Array.isArray(records)?records:(Array.isArray(records?.characters)?records.characters:[]);
+  select.replaceChildren(new Option('Create a new character',''));
+  for(const record of characters){
+   if(typeof record?.id!=='string'||typeof record?.character?.name!=='string')continue;
+   select.add(new Option(record.character.name+' · v'+(record.version||1),record.id));
+  }
+  status.textContent=characters.length?characters.length+' private saved character(s) available.':'No saved characters yet. New characters are saved automatically after planning.';
+ }catch(error){status.textContent=error instanceof Error?error.message:'Could not load the private character library.';}
+}
 const form=document.getElementById('brief-form');
 const jobControls=document.getElementById('job-controls');
 const jobStatus=document.getElementById('job-status');
 const createJobButton=document.getElementById('create-job');
 const refreshJobButton=document.getElementById('refresh-job');
+const resumeVoiceButton=document.getElementById('resume-voice');
+function renderSceneEditor(scenePlan,editable=false){
+ const editor=document.getElementById('scene-editor'),list=document.getElementById('scene-list');
+ if(!scenePlan||!Array.isArray(scenePlan.scenes)||!scenePlan.scenes.length){editor.style.display='none';return;}
+ activeScenePlan=scenePlan;editor.style.display='block';list.replaceChildren();
+ for(const scene of scenePlan.scenes){
+  const card=document.createElement('section');card.style.cssText='padding:12px 0;border-top:1px solid var(--line)';
+  const heading=document.createElement('h4');heading.textContent='Scene '+scene.sceneNumber+' · '+scene.durationSeconds+' sec';heading.style.margin='0 0 10px';card.append(heading);
+  const field=(labelText,control)=>{
+   const wrap=document.createElement('label');wrap.style.cssText='display:block;margin:8px 0;color:#e8ebf1;font-size:12px;font-weight:650';wrap.append(document.createTextNode(labelText));
+   control.style.cssText='display:block;width:100%;margin-top:5px';wrap.append(control);card.append(wrap);return control;
+  };
+  const narration=document.createElement('textarea');narration.value=scene.narration||'';narration.maxLength=1000;narration.rows=3;field('Narration',narration);
+  const caption=document.createElement('input');caption.value=scene.onScreenText||'';caption.maxLength=200;field('On-screen caption',caption);
+  const duration=document.createElement('input');duration.type='number';duration.min='3';duration.max='30';duration.step='1';duration.value=String(scene.durationSeconds);field('Duration (seconds)',duration);
+  const action=document.createElement('select');for(const value of ['idle','wave','talk','walk','run','jump','dance','point','turn','sit'])action.add(new Option(value,value));action.value=scene.characterAction||'talk';field('Primary character action',action);
+  const expression=document.createElement('select');for(const value of ['happy','sad','surprised','angry','thinking','neutral'])expression.add(new Option(value,value));expression.value=scene.characterExpression||'happy';field('Primary character expression',expression);
+  const instructions=document.createElement('textarea');instructions.rows=2;instructions.maxLength=2000;instructions.placeholder='उदा. Scene मध्ये character हळू चालू दे आणि चेहऱ्यावर आश्चर्य दाखव…';field('Natural-language revision (optional)',instructions);
+  const save=document.createElement('button');save.type='button';save.className='primary';save.textContent='Save scene revision';save.disabled=!editable;
+  save.addEventListener('click',async()=>{
+   const seconds=Number(duration.value);
+   if(!Number.isInteger(seconds)||seconds<3||seconds>30){jobStatus.textContent='Scene duration must be between 3 and 30 seconds.';return;}
+   save.disabled=true;jobStatus.textContent='Saving scene '+scene.sceneNumber+' and queuing a private revision…';
+   const patch={narrationText:narration.value.trim(),onScreenText:caption.value.trim(),durationSeconds:seconds,characterAction:action.value,characterExpression:expression.value};
+   try{
+    const result=await callStudioTool('revise_video_scene',{jobId:activeJobId,sceneNumber:scene.sceneNumber,patch,...(instructions.value.trim()?{instructions:instructions.value.trim()}:{})});
+    Object.assign(scene,{narration:patch.narrationText,onScreenText:patch.onScreenText,durationSeconds:seconds,characterAction:patch.characterAction,characterExpression:patch.characterExpression});
+    heading.textContent='Scene '+scene.sceneNumber+' · '+seconds+' sec · revision '+(result.revision||'queued');
+    jobStatus.textContent='Scene '+scene.sceneNumber+' revision queued. Refresh render status when it finishes.';
+   }catch(error){jobStatus.textContent=error instanceof Error?error.message:'Could not save this scene revision.';save.disabled=false;}
+  });
+  card.append(save);list.append(card);
+ }
+ for(const button of list.querySelectorAll('button'))button.disabled=!editable;
+}
 async function waitForInitialPreview(jobId){
  for(let attempt=0;attempt<90;attempt++){
   const status=await callStudioTool('get_video_render_status',{jobId});
@@ -179,28 +238,58 @@ async function waitForInitialPreview(jobId){
  }
  throw new Error('Initial render is still running. Use Refresh render status, then continue voice work from Claude with this job ID: '+jobId);
 }
-async function addSelfHostedVoice(created,language,style,mithiVoice){
+async function pollQueuedVoice(jobId,sceneNumber,characterId){
+ for(let attempt=0;attempt<225;attempt++){
+  const status=await callStudioTool('get_video_scene_voice_status',{jobId,sceneNumber,...(characterId?{characterId}:{})});
+  if(status.status==='completed')return status;
+  if(status.status==='failed')throw new Error('Self-hosted speech failed for scene '+sceneNumber+'.');
+  jobStatus.textContent='Self-hosted speech is '+status.status+' · scene '+sceneNumber+(characterId?' · speaker '+characterId:'')+' · check '+(attempt+1)+'/225…';
+  await new Promise(resolve=>setTimeout(resolve,8000));
+ }
+ throw new Error('Speech is still processing. Your queued job is preserved; tap Resume voice processing to continue without submitting a duplicate.');
+}
+async function addSelfHostedVoice(created,language,style,mithiVoice,provider){
  const scenes=created.scenePlan&&Array.isArray(created.scenePlan.scenes)?created.scenePlan.scenes:[];
  if(!scenes.length)throw new Error('Storyboard scenes were not returned; cannot attach self-hosted voice.');
  await waitForInitialPreview(created.jobId);
  for(let index=0;index<scenes.length;index++){
   const scene=scenes[index],cast=Array.isArray(scene.sceneCast)?scene.sceneCast:[];
   const speakers=cast.filter(actor=>typeof actor.dialogue==='string'&&actor.dialogue.trim()).sort((a,b)=>(Number(a.dialogueStartSeconds)||0)-(Number(b.dialogueStartSeconds)||0));
-  const dialogueText=speakers.map(actor=>actor.dialogue.trim()).join(' ').replace(/\s+/g,' ').trim();
-  const narration=String(scene.narration||'').replace(/\s+/g,' ').trim();
+  const dialogueText=speakers.map(actor=>actor.dialogue.trim()).join(' ').replace(/\\s+/g,' ').trim();
+  const narration=String(scene.narration||'').replace(/\\s+/g,' ').trim();
   const speakerDialogueMatches=!!speakers.length&&dialogueText===narration;
-  if(speakerDialogueMatches){
-   for(const actor of speakers){
-    await callStudioTool('synthesize_video_scene_voice',{jobId:created.jobId,sceneNumber:scene.sceneNumber,language,style,mithiVoice,characterId:actor.id,startSeconds:Number(actor.dialogueStartSeconds)||0});
+  const submitAndWait=async(characterId,text,startSeconds)=>{
+   const marker='studio_voice_done:'+created.jobId+':'+scene.sceneNumber+':'+(characterId||'narration');
+   if(sessionStorage.getItem(marker)==='1')return {status:'completed',resumed:true};
+   const args={jobId:created.jobId,sceneNumber:scene.sceneNumber,language,style,...(characterId?{characterId,startSeconds}:{text})};
+   try{
+    const queued=await callStudioTool('submit_video_scene_voice',args);
+    if(queued.status!=='queued')throw new Error('Speech queue did not accept scene '+scene.sceneNumber+'.');
+   }catch(error){
+    if(!(error instanceof Error)||!error.message.toLowerCase().includes('already pending'))throw error;
    }
-   if(cast.length>1||speakers.some(actor=>(Number(actor.dialogueStartSeconds)||0)>0)){
+   const completed=await pollQueuedVoice(created.jobId,scene.sceneNumber,characterId);
+   sessionStorage.setItem(marker,'1');
+   return completed;
+  };
+  if(provider==='mithi'){
+   if(speakerDialogueMatches){
+    for(const actor of speakers)await callStudioTool('synthesize_video_scene_voice',{jobId:created.jobId,sceneNumber:scene.sceneNumber,language,style,mithiVoice,characterId:actor.id,startSeconds:Number(actor.dialogueStartSeconds)||0});
+    if(speakers.length>1||speakers.some(actor=>(Number(actor.dialogueStartSeconds)||0)>0))await callStudioTool('mix_video_scene_dialogue',{jobId:created.jobId,sceneNumber:scene.sceneNumber});
+    for(const actor of speakers)await callStudioTool('align_video_scene_lipsync',{jobId:created.jobId,sceneNumber:scene.sceneNumber,characterId:actor.id,language});
+   }else{
+    await callStudioTool('synthesize_video_scene_voice',{jobId:created.jobId,sceneNumber:scene.sceneNumber,language,style,mithiVoice,text:narration});
+   }
+  }else if(speakerDialogueMatches){
+   for(const actor of speakers)await submitAndWait(actor.id,undefined,Number(actor.dialogueStartSeconds)||0);
+   if(speakers.length>1||speakers.some(actor=>(Number(actor.dialogueStartSeconds)||0)>0)){
     await callStudioTool('mix_video_scene_dialogue',{jobId:created.jobId,sceneNumber:scene.sceneNumber});
-   }
-   for(const actor of speakers){
-    await callStudioTool('align_video_scene_lipsync',{jobId:created.jobId,sceneNumber:scene.sceneNumber,characterId:actor.id,language});
+    for(const actor of speakers)await callStudioTool('align_video_scene_lipsync',{jobId:created.jobId,sceneNumber:scene.sceneNumber,characterId:actor.id,language});
+   }else{
+    await callStudioTool('align_video_scene_lipsync',{jobId:created.jobId,sceneNumber:scene.sceneNumber,characterId:speakers[0].id,language});
    }
   }else{
-   await callStudioTool('synthesize_video_scene_voice',{jobId:created.jobId,sceneNumber:scene.sceneNumber,language,style,mithiVoice,text:String(scene.narration||'')});
+   await submitAndWait(undefined,narration,0);
   }
   jobStatus.textContent='Self-hosted voice processed · scene '+(index+1)+' of '+scenes.length+'…';
  }
@@ -236,18 +325,32 @@ createJobButton.addEventListener('click',async()=>{
    creativeInstructions:[document.getElementById('creative-instructions').value.trim(),
     'Studio production preferences (honour only where supported; never claim unsupported capabilities): '+JSON.stringify({resolution:document.getElementById('resolution').value,fps:Number(document.getElementById('fps').value),renderRuntime:document.getElementById('renderRuntime').value,camera:document.getElementById('camera').value,transitions:document.getElementById('transitions').value,motion:document.getElementById('motion').value,subtitles:document.getElementById('subtitles').value,music:document.getElementById('music').value,visualStyle:document.getElementById('style').value})].filter(Boolean).join('\n'),
    characterName:document.getElementById('character').value.trim()||'Create a character that fits the supplied script and reference.',
+   ...(document.getElementById('saved-character').value?{savedCharacterId:document.getElementById('saved-character').value}:{}),
   });
   if(!created.jobId)throw new Error('Animation workflow returned no job ID.');
   activeJobId=created.jobId;
   refreshJobButton.style.display='block';
+  renderSceneEditor(created.scenePlan,false);
   if(document.getElementById('voice').value==='self-hosted'){
    jobStatus.textContent='Initial private animation queued. Waiting for it to finish before adding self-hosted speech…';
-   await addSelfHostedVoice(created,language,document.getElementById('voice-style').value,document.getElementById('mithi-voice').value);
+   voiceResumeContext={created,language,style:document.getElementById('voice-style').value,mithiVoice:document.getElementById('mithi-voice').value,provider:document.getElementById('tts-provider').value};
+   await addSelfHostedVoice(created,voiceResumeContext.language,voiceResumeContext.style,voiceResumeContext.mithiVoice,voiceResumeContext.provider);
+   resumeVoiceButton.style.display='none';voiceResumeContext=null;
   }else{
    jobStatus.textContent='Animation job queued · '+created.jobId+'\nStage: '+created.stage+' · Status: '+created.status+'\nAI-planned scenes · reusable character rig · local frame-by-frame animation · Private preview only.';
   }
- }catch(error){jobStatus.textContent=(error instanceof Error?error.message:'Could not start animation workflow.')+(activeJobId?'\nCurrent private job ID: '+activeJobId+'. You can continue voice/lip-sync steps from Claude without creating another job.':'');}
+ }catch(error){const message=error instanceof Error?error.message:'Could not start animation workflow.';jobStatus.textContent=message+(activeJobId?'\nCurrent private job ID: '+activeJobId+'.':'');if(voiceResumeContext&&voiceResumeContext.provider==='indic-parler'&&(message.includes('Resume voice processing')||message.includes('Initial render is still running')))resumeVoiceButton.style.display='block';}
  finally{createJobButton.disabled=false;}
+});
+resumeVoiceButton.addEventListener('click',async()=>{
+ if(!voiceResumeContext)return;
+ resumeVoiceButton.disabled=true;jobStatus.textContent='Resuming queued self-hosted speech…';
+ try{
+  const ctx=voiceResumeContext;
+  await addSelfHostedVoice(ctx.created,ctx.language,ctx.style,ctx.mithiVoice,ctx.provider);
+  resumeVoiceButton.style.display='none';voiceResumeContext=null;
+ }catch(error){jobStatus.textContent=error instanceof Error?error.message:'Could not resume speech processing.';if(jobStatus.textContent.includes('Resume voice processing')||jobStatus.textContent.includes('Initial render is still running'))resumeVoiceButton.style.display='block';}
+ finally{resumeVoiceButton.disabled=false;}
 });
 refreshJobButton.addEventListener('click',async()=>{
  if(!activeJobId)return;
@@ -262,6 +365,7 @@ refreshJobButton.addEventListener('click',async()=>{
    video.src=link.url;video.style.display='block';
    const download=document.getElementById('download-preview');download.href=link.url;download.style.display='inline-block';
    jobStatus.textContent+='\nPrivate MP4 preview is ready. No YouTube upload or publishing occurred.';
+   for(const button of document.querySelectorAll('#scene-list button'))button.disabled=false;
   }
  }catch(error){jobStatus.textContent=error instanceof Error?error.message:'Could not refresh render status.';}
  finally{refreshJobButton.disabled=false;}
