@@ -360,6 +360,44 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       return response({jobId,sceneNumber,speakerCount:inputs.length,audioBytes:bytes.length,provider:"ffmpeg-local-mix",status:"saved",nextAction:"Call align_video_scene_lipsync once per character, then revise_video_scene to queue the updated private render."});
     }catch(e){return failure(e);}
   });
+  server.registerTool("mix_video_scene_soundscape",{
+    description:"Mix an existing private scene dialogue track with user-supplied licensed music, ambience and SFX using the local FFmpeg soundscape mixer. Dialogue ducking is supported. No paid media provider is used.",
+    inputSchema:{
+      jobId:z.string().uuid(),sceneNumber:z.number().int().positive(),
+      tracks:z.array(z.object({role:z.enum(["music","ambience","sfx"]),audioBase64:z.string().min(4).max(11200000),mimeType:z.enum(["audio/wav","audio/mpeg"]),startSeconds:z.number().min(0).max(3600).default(0),gainDb:z.number().min(-36).max(12).default(0)})).max(11).default([]),
+      ducking:z.boolean().default(true)
+    },
+  },async({jobId,sceneNumber,tracks,ducking})=>{
+    try{
+      const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");
+      const rawJob=await env.OAUTH_KV.get(jobKey(userId,jobId));if(!rawJob)throw new Error("Video job not found or expired.");
+      const job=JSON.parse(rawJob) as Job;if(job.userId!==userId||job.stage!=="review")throw new Error("Soundscape editing requires this account's private preview at review stage.");
+      const rawManifest=await env.OAUTH_KV.get(manifestKey(userId,jobId));if(!rawManifest)throw new Error("Video manifest not found.");
+      const manifest=JSON.parse(rawManifest) as Manifest;const track=manifest.voiceoverTracks.find(item=>item.sceneNumber===sceneNumber);if(!track)throw new Error("Scene not found.");
+      const sourceKey="youtube:video-soundscape-source:"+userId+":"+jobId+":"+sceneNumber;
+      let dialogueBase=await env.OAUTH_KV.get(sourceKey);
+      if(!dialogueBase){
+        dialogueBase=await env.OAUTH_KV.get(audioKey(userId,jobId,sceneNumber));
+        if(!dialogueBase)throw new Error("Scene dialogue audio is missing. Generate or attach speech before adding a soundscape.");
+        await env.OAUTH_KV.put(sourceKey,dialogueBase,{expirationTtl:30*24*60*60});
+      }
+      const dialogueMime=String(track.soundscapeBaseMimeType??track.audioMimeType??"audio/mpeg");
+      const totalEncoded=tracks.reduce((sum,item)=>sum+item.audioBase64.length,dialogueBase.length);
+      if(totalEncoded>20*1024*1024)throw new Error("Combined soundscape upload exceeds the 20 MiB encoded limit.");
+      const inputs=[{role:"dialogue",audioBase64:dialogueBase,mimeType:dialogueMime,startSeconds:0,gainDb:0},...tracks];
+      const endpoint=rendererBase(env);
+      const upstream=await fetch(new URL("/v1/audio/mix",endpoint),{method:"POST",headers:{Authorization:"Bearer "+rendererApiKey(env),"Content-Type":"application/json"},body:JSON.stringify({soundscapeTracks:inputs,ducking}),signal:AbortSignal.timeout(240000)});
+      if(!upstream.ok)throw await rendererFailure(upstream,"Local soundscape mixer returned");
+      const bytes=new Uint8Array(await upstream.arrayBuffer());if(!bytes.length||bytes.length>15*1024*1024)throw new Error("Mixed soundscape is empty or exceeds the private artifact limit.");
+      let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));
+      await env.OAUTH_KV.put(audioKey(userId,jobId,sceneNumber),btoa(binary),{expirationTtl:30*24*60*60});
+      track.audioArtifactRef="soundscape-mix";track.audioMimeType=upstream.headers.get("x-audio-mime-type")||"audio/mpeg";
+      track.soundscapeRoles=tracks.map(item=>item.role);track.soundscapeDucking=ducking;track.soundscapeBaseMimeType=dialogueMime;
+      manifest.programmaticAudioMode="silent";
+      await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(manifest),{expirationTtl:30*24*60*60});
+      return response({jobId,sceneNumber,trackCount:inputs.length-1,roles:track.soundscapeRoles,ducking,provider:"ffmpeg-soundscape-mix",audioBytes:bytes.length,status:"saved",nextAction:"Call revise_video_scene with an empty patch to queue the updated private preview."});
+    }catch(e){return failure(e);}
+  });
   server.registerTool("align_video_scene_lipsync",{
     description:"Create local Rhubarb mouth-cue timings for the selected character's saved voice audio and attach the cues to its scene manifest. Rhubarb Lip Sync is bundled in the renderer image.",
     inputSchema:{jobId:z.string().uuid(),sceneNumber:z.number().int().positive(),characterId:z.string().regex(/^[a-z0-9_-]{1,64}$/i),language:z.enum(["Marathi","Hindi","English"]).default("Marathi"),dialogue:z.string().max(5000).optional()},
