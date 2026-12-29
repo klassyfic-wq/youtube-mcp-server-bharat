@@ -201,18 +201,18 @@ for side, label in [(-1, "L"), (1, "R")]:
 # Lighting and camera.
 bpy.ops.object.light_add(type="AREA", location=(4, -6, 8))
 key_light = bpy.context.object
-key_light.data.energy = 1150
+key_light.data.energy = 1150 * (0.72 if cfg.get("lookPreset") == "night" else 1.12 if cfg.get("lookPreset") == "magic" else 1.0)
 key_light.data.shape = "DISK"
 key_light.data.size = 5
 key_light.rotation_euler = (math.radians(25), 0, math.radians(28))
 bpy.ops.object.light_add(type="AREA", location=(-5, -2, 5))
 fill = bpy.context.object
-fill.data.energy = 650
+fill.data.energy = 650 * (0.55 if cfg.get("lookPreset") == "night" else 1.0)
 fill.data.size = 4
 fill.rotation_euler = (math.radians(18), 0, math.radians(-48))
 bpy.ops.object.light_add(type="AREA", location=(0, 4, 6))
 rim = bpy.context.object
-rim.data.energy = 900
+rim.data.energy = 900 * (1.35 if cfg.get("lookPreset") in ("cinematic", "magic") else 0.9)
 rim.data.size = 3
 rim.rotation_euler = (math.radians(35), 0, math.pi)
 bpy.ops.object.camera_add(location=(6.8, -12.5, 5.2))
@@ -236,6 +236,34 @@ elif environment == "space":
         x = -5 + (i*1.71)%10
         z = 1 + (i*0.83)%5
         uv("Star", (x, 2.8, z), (0.035, 0.035, 0.035), white, 8, 6)
+
+# Deterministic lightweight particle accents; keep the face and action silhouette clear.
+particle_effect = cfg.get("particleEffect", "none")
+if particle_effect != "none":
+    random.seed(int(cfg.get("seed", 17)))
+    particle_count = 28 if particle_effect in ("magic", "sparkles") else 18
+    for particle_index in range(particle_count):
+        x = random.uniform(-4.2, 4.2)
+        y = random.uniform(0.5, 2.2)
+        z = random.uniform(0.5, 5.4)
+        radius = random.uniform(0.025, 0.075) if particle_effect != "rain" else 0.025
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=radius, location=(x, y, z))
+        particle = bpy.context.object
+        particle.name = "FX " + particle_effect + " " + str(particle_index)
+        particle.data.materials.append(accent if particle_effect in ("magic", "sparkles") else white)
+        start = random.randint(0, max(0, frames - 2))
+        end = min(frames - 1, start + random.randint(max(2, fps // 2), max(3, fps * 2)))
+        particle.location = (x, y, z)
+        particle.keyframe_insert(data_path="location", frame=start)
+        drift = -0.55 if particle_effect in ("dust", "rain") else 0.45
+        particle.location = (x + random.uniform(-0.35, 0.35), y, max(0.15, z + drift))
+        particle.keyframe_insert(data_path="location", frame=end)
+        particle.scale = (0.0, 0.0, 0.0)
+        particle.keyframe_insert(data_path="scale", frame=max(0, start - 1))
+        particle.scale = (1.0, 1.0, 1.0)
+        particle.keyframe_insert(data_path="scale", frame=start)
+        particle.scale = (0.0, 0.0, 0.0)
+        particle.keyframe_insert(data_path="scale", frame=end)
 
 # Reusable prop objects are animated on a deterministic contact timeline.
 prop_objects = {}
