@@ -210,6 +210,7 @@ function renderSceneEditor(scenePlan,editable=false){
   const duration=document.createElement('input');duration.type='number';duration.min='3';duration.max='30';duration.step='1';duration.value=String(scene.durationSeconds);field('Duration (seconds)',duration);
   const action=document.createElement('select');for(const value of ['idle','wave','talk','walk','run','jump','dance','point','turn','sit'])action.add(new Option(value,value));action.value=scene.characterAction||'talk';field('Primary character action',action);
   const expression=document.createElement('select');for(const value of ['happy','sad','surprised','angry','thinking','neutral'])expression.add(new Option(value,value));expression.value=scene.characterExpression||'happy';field('Primary character expression',expression);
+  const instructions=document.createElement('textarea');instructions.rows=2;instructions.maxLength=2000;instructions.placeholder='उदा. Scene मध्ये character हळू चालू दे आणि चेहऱ्यावर आश्चर्य दाखव…';field('Natural-language revision (optional)',instructions);
   const save=document.createElement('button');save.type='button';save.className='primary';save.textContent='Save scene revision';save.disabled=!editable;
   save.addEventListener('click',async()=>{
    const seconds=Number(duration.value);
@@ -217,7 +218,7 @@ function renderSceneEditor(scenePlan,editable=false){
    save.disabled=true;jobStatus.textContent='Saving scene '+scene.sceneNumber+' and queuing a private revision…';
    const patch={narrationText:narration.value.trim(),onScreenText:caption.value.trim(),durationSeconds:seconds,characterAction:action.value,characterExpression:expression.value};
    try{
-    const result=await callStudioTool('revise_video_scene',{jobId:activeJobId,sceneNumber:scene.sceneNumber,patch});
+    const result=await callStudioTool('revise_video_scene',{jobId:activeJobId,sceneNumber:scene.sceneNumber,patch,...(instructions.value.trim()?{instructions:instructions.value.trim()}:{})});
     Object.assign(scene,{narration:patch.narrationText,onScreenText:patch.onScreenText,durationSeconds:seconds,characterAction:patch.characterAction,characterExpression:patch.characterExpression});
     heading.textContent='Scene '+scene.sceneNumber+' · '+seconds+' sec · revision '+(result.revision||'queued');
     jobStatus.textContent='Scene '+scene.sceneNumber+' revision queued. Refresh render status when it finishes.';
