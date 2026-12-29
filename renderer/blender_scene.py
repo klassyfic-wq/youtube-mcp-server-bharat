@@ -105,6 +105,21 @@ def cylinder_between(name, a, b, radius, mat, vertices=16):
     obj.modifiers.new("Weighted normals", "WEIGHTED_NORMAL")
     return obj
 
+def blink_envelope(frame, fps, offset=0):
+    """Smooth deterministic eyelid close/hold/open envelope (1=open, 0.08=closed)."""
+    period = max(18, int(fps * 3))
+    phase = (int(frame) + int(offset)) % period
+    def smooth(value):
+        value = max(0.0, min(1.0, value))
+        return value * value * (3.0 - 2.0 * value)
+    if phase < 2:
+        return 1.0 - 0.92 * smooth(phase / 2.0)
+    if phase < 3:
+        return 0.08
+    if phase < 6:
+        return 0.08 + 0.92 * smooth((phase - 3.0) / 3.0)
+    return 1.0
+
 def key(obj, frame, location=None, rotation=None, scale=None):
     if location is not None:
         obj.location = location
@@ -580,8 +595,7 @@ for frame in range(0, frames):
     camera.keyframe_insert(data_path="rotation_euler", frame=frame)
     camera.data.keyframe_insert(data_path="ortho_scale", frame=frame)
     # Expression micro-motion: subtle blink pulses and mouth movement.
-    blink_phase = (frame % max(18, fps*3))
-    blink = 0.08 if blink_phase in (0, 1) else 1.0
+    blink = blink_envelope(frame, fps)
     for obj in eye_parts:
         base_eye_height = 0.18 if obj.name.startswith("Eye white") else 0.095
         obj.scale.z = base_eye_height * blink
@@ -827,7 +841,7 @@ if cast:
                 elif actor_action == "sit":
                     key(actor_legs[label], frame, rotation=[math.radians(72 * actor_blend), 0, 0])
                     key(actor_knees[label], frame, rotation=[math.radians(-82 * actor_blend), 0, 0])
-            blink_actor = 0.08 if frame % max(18, fps * 3) in (0, 1) else 1.0
+            blink_actor = blink_envelope(frame, fps, offset=(actor_index + 1) * max(2, fps // 3))
             for eye in actor_eyes:
                 eye.scale.z = (0.18 if eye.name.startswith("Eye white") else 0.095) * blink_actor
                 eye.keyframe_insert(data_path="scale", frame=frame)
