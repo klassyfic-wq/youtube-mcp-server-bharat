@@ -281,22 +281,37 @@ for side, label in [(-1, "L"), (1, "R")]:
     parent_keep_world(shoe, ankle_pivot)
     legs[label] = {"hip": hip_pivot, "knee": knee_pivot, "ankle": ankle_pivot, "upper": upper, "lower": lower, "shoe": shoe}
 
-# Lighting and camera.
+# Three-point lighting presets with tunable key/fill/rim balance and color temperature.
+look_preset = cfg.get("lookPreset", "cinematic")
+lighting_profiles = {
+    "cinematic": {"key": 1.0, "fill": 0.82, "rim": 1.35, "key_size": 5.0, "key_color": (1.0, 0.93, 0.84)},
+    "warm": {"key": 1.12, "fill": 0.88, "rim": 1.05, "key_size": 5.8, "key_color": (1.0, 0.78, 0.56)},
+    "night": {"key": 0.72, "fill": 0.55, "rim": 1.25, "key_size": 4.0, "key_color": (0.58, 0.72, 1.0)},
+    "magic": {"key": 1.12, "fill": 0.92, "rim": 1.55, "key_size": 4.2, "key_color": (0.72, 0.78, 1.0)},
+    "studio": {"key": 1.0, "fill": 1.25, "rim": 0.9, "key_size": 7.0, "key_color": (1.0, 1.0, 1.0)},
+    "dramatic": {"key": 1.35, "fill": 0.38, "rim": 1.7, "key_size": 3.0, "key_color": (1.0, 0.86, 0.72)},
+    "softbox": {"key": 0.92, "fill": 1.38, "rim": 0.72, "key_size": 8.0, "key_color": (1.0, 0.97, 0.91)},
+    "golden-hour": {"key": 1.32, "fill": 0.62, "rim": 1.42, "key_size": 5.5, "key_color": (1.0, 0.68, 0.38)}
+}
+lighting = lighting_profiles.get(look_preset, lighting_profiles["cinematic"])
 bpy.ops.object.light_add(type="AREA", location=(4, -6, 8))
 key_light = bpy.context.object
-key_light.data.energy = 1150 * (0.72 if cfg.get("lookPreset") == "night" else 1.12 if cfg.get("lookPreset") == "magic" else 1.0)
+key_light.data.energy = 1150 * lighting["key"]
+key_light.data.color = lighting["key_color"]
 key_light.data.shape = "DISK"
-key_light.data.size = 5
+key_light.data.size = lighting["key_size"]
 key_light.rotation_euler = (math.radians(25), 0, math.radians(28))
 bpy.ops.object.light_add(type="AREA", location=(-5, -2, 5))
 fill = bpy.context.object
-fill.data.energy = 650 * (0.55 if cfg.get("lookPreset") == "night" else 1.0)
-fill.data.size = 4
+fill.data.energy = 650 * lighting["fill"]
+fill.data.color = (0.72, 0.82, 1.0) if look_preset in ("night", "magic") else (1.0, 0.92, 0.82)
+fill.data.size = 4.0 if look_preset != "softbox" else 6.5
 fill.rotation_euler = (math.radians(18), 0, math.radians(-48))
 bpy.ops.object.light_add(type="AREA", location=(0, 4, 6))
 rim = bpy.context.object
-rim.data.energy = 900 * (1.35 if cfg.get("lookPreset") in ("cinematic", "magic") else 0.9)
-rim.data.size = 3
+rim.data.energy = 900 * lighting["rim"]
+rim.data.color = (1.0, 0.72, 0.42) if look_preset in ("warm", "golden-hour") else (0.72, 0.82, 1.0)
+rim.data.size = 3.0 if look_preset in ("dramatic", "magic") else 4.0
 rim.rotation_euler = (math.radians(35), 0, math.pi)
 bpy.ops.object.camera_add(location=(6.8, -12.5, 5.2))
 camera = bpy.context.object
