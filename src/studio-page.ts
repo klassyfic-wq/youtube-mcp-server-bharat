@@ -64,6 +64,9 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 <div class="notice">Storyboard planning uses your configured AI endpoint. Character frames and instrumental audio are code-rendered locally. Optional speech uses your private self-hosted Indic TTS service; per-character lip-sync is added when the script can be aligned to identified speaker dialogue. Paid media-provider fallback is disabled.</div>
 </section>
 <aside class="panel"><h2>2. Your production brief</h2><div class="preview"><div class="preview-icon">🎬</div><h3 id="preview-title">Your story starts here</h3><p id="preview-copy">Fill in the brief and tap “Preview video brief” to see your selected settings.</p></div><pre class="summary" id="summary" aria-live="polite"></pre>
+<div id="scene-editor" style="display:none;margin-top:16px;padding:14px;border:1px solid var(--line);border-radius:12px">
+<h3 style="margin:0 0 6px">Storyboard editor</h3><p class="hint">Edit a scene's narration, caption, action, expression and duration. Save queues a new private render revision.</p><div id="scene-list"></div>
+</div>
 <div id="job-controls" style="display:none;margin-top:14px">
 <button class="primary" id="create-job" type="button">Generate private animated video</button>
 <p class="hint" id="job-status" role="status" aria-live="polite">Preview your brief first. Code-based rendering starts without paid media-provider calls.</p>
@@ -129,6 +132,7 @@ let mcpInitialized=false;
 let mcpRequestId=0;
 let activeJobId=null;
 let voiceResumeContext=null;
+let activeScenePlan=null;
 async function mcpRequest(method,params,notification=false){
  if(!studioAccessToken)throw new Error('Connect Google / YouTube first.');
  const headers={'Authorization':'Bearer '+studioAccessToken,'Content-Type':'application/json','Accept':'application/json, text/event-stream'};
@@ -189,6 +193,39 @@ const jobStatus=document.getElementById('job-status');
 const createJobButton=document.getElementById('create-job');
 const refreshJobButton=document.getElementById('refresh-job');
 const resumeVoiceButton=document.getElementById('resume-voice');
+function renderSceneEditor(scenePlan,editable=false){
+ const editor=document.getElementById('scene-editor'),list=document.getElementById('scene-list');
+ if(!scenePlan||!Array.isArray(scenePlan.scenes)||!scenePlan.scenes.length){editor.style.display='none';return;}
+ activeScenePlan=scenePlan;editor.style.display='block';list.replaceChildren();
+ for(const scene of scenePlan.scenes){
+  const card=document.createElement('section');card.style.cssText='padding:12px 0;border-top:1px solid var(--line)';
+  const heading=document.createElement('h4');heading.textContent='Scene '+scene.sceneNumber+' · '+scene.durationSeconds+' sec';heading.style.margin='0 0 10px';card.append(heading);
+  const field=(labelText,control)=>{
+   const wrap=document.createElement('label');wrap.style.cssText='display:block;margin:8px 0;color:#e8ebf1;font-size:12px;font-weight:650';wrap.append(document.createTextNode(labelText));
+   control.style.cssText='display:block;width:100%;margin-top:5px';wrap.append(control);card.append(wrap);return control;
+  };
+  const narration=document.createElement('textarea');narration.value=scene.narration||'';narration.maxLength=1000;narration.rows=3;field('Narration',narration);
+  const caption=document.createElement('input');caption.value=scene.onScreenText||'';caption.maxLength=200;field('On-screen caption',caption);
+  const duration=document.createElement('input');duration.type='number';duration.min='3';duration.max='30';duration.step='1';duration.value=String(scene.durationSeconds);field('Duration (seconds)',duration);
+  const action=document.createElement('select');for(const value of ['idle','wave','talk','walk','run','jump','dance','point','turn','sit'])action.add(new Option(value,value));action.value=scene.characterAction||'talk';field('Primary character action',action);
+  const expression=document.createElement('select');for(const value of ['happy','sad','surprised','angry','thinking','neutral'])expression.add(new Option(value,value));expression.value=scene.characterExpression||'happy';field('Primary character expression',expression);
+  const save=document.createElement('button');save.type='button';save.className='primary';save.textContent='Save scene revision';save.disabled=!editable;
+  save.addEventListener('click',async()=>{
+   const seconds=Number(duration.value);
+   if(!Number.isInteger(seconds)||seconds<3||seconds>30){jobStatus.textContent='Scene duration must be between 3 and 30 seconds.';return;}
+   save.disabled=true;jobStatus.textContent='Saving scene '+scene.sceneNumber+' and queuing a private revision…';
+   const patch={narrationText:narration.value.trim(),onScreenText:caption.value.trim(),durationSeconds:seconds,characterAction:action.value,characterExpression:expression.value};
+   try{
+    const result=await callStudioTool('revise_video_scene',{jobId:activeJobId,sceneNumber:scene.sceneNumber,patch});
+    Object.assign(scene,{narration:patch.narrationText,onScreenText:patch.onScreenText,durationSeconds:seconds,characterAction:patch.characterAction,characterExpression:patch.characterExpression});
+    heading.textContent='Scene '+scene.sceneNumber+' · '+seconds+' sec · revision '+(result.revision||'queued');
+    jobStatus.textContent='Scene '+scene.sceneNumber+' revision queued. Refresh render status when it finishes.';
+   }catch(error){jobStatus.textContent=error instanceof Error?error.message:'Could not save this scene revision.';save.disabled=false;}
+  });
+  card.append(save);list.append(card);
+ }
+ for(const button of list.querySelectorAll('button'))button.disabled=!editable;
+}
 async function waitForInitialPreview(jobId){
  for(let attempt=0;attempt<90;attempt++){
   const status=await callStudioTool('get_video_render_status',{jobId});
@@ -291,6 +328,7 @@ createJobButton.addEventListener('click',async()=>{
   if(!created.jobId)throw new Error('Animation workflow returned no job ID.');
   activeJobId=created.jobId;
   refreshJobButton.style.display='block';
+  renderSceneEditor(created.scenePlan,false);
   if(document.getElementById('voice').value==='self-hosted'){
    jobStatus.textContent='Initial private animation queued. Waiting for it to finish before adding self-hosted speech…';
    voiceResumeContext={created,language,style:document.getElementById('voice-style').value,mithiVoice:document.getElementById('mithi-voice').value,provider:document.getElementById('tts-provider').value};
@@ -325,6 +363,7 @@ refreshJobButton.addEventListener('click',async()=>{
    video.src=link.url;video.style.display='block';
    const download=document.getElementById('download-preview');download.href=link.url;download.style.display='inline-block';
    jobStatus.textContent+='\nPrivate MP4 preview is ready. No YouTube upload or publishing occurred.';
+   for(const button of document.querySelectorAll('#scene-list button'))button.disabled=false;
   }
  }catch(error){jobStatus.textContent=error instanceof Error?error.message:'Could not refresh render status.';}
  finally{refreshJobButton.disabled=false;}
