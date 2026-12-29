@@ -7,8 +7,8 @@ Optional self-hosted Marathi, Hindi and Indian-English TTS candidate. The model 
 From repository root:
 
 ```bash
-GCP_PROJECT_ID=crafty-isotope-515315-n7 GCP_REGION=asia-south1 MITHI_MIN_INSTANCES=0 bash infra/mithi-tts/deploy.sh > ~/mithi-deploy.txt 2>&1
-cat ~/mithi-deploy.txt
+GCP_PROJECT_ID=crafty-isotope-515315-n7 GCP_REGION=asia-south1 MITHI_MIN_INSTANCES=0 bash infra/mithi-tts/deploy.sh > mithi-deploy.log 2>&1
+cat mithi-deploy.log
 ```
 
 The script creates the Mithi API key only when no enabled version exists, builds the image, deploys a private Cloud Run service with 4 vCPU / 8 GiB, and grants the renderer service identity `roles/run.invoker`. It defaults to zero warm instances to avoid idle charges; expect a cold-start delay while the model loads. Set `MITHI_MIN_INSTANCES=1` only when you explicitly accept ongoing idle-instance costs. Set `MITHI_MAX_INSTANCES` to control scaling. Set `MITHI_CPU_ALWAYS_ALLOCATED=true` only when you need background CPU allocation and accept its cost. API-key rotation is opt-in with `MITHI_ROTATE_API_KEY=true`. The script does not change renderer traffic or its environment.
