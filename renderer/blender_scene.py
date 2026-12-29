@@ -255,16 +255,22 @@ for side, label in [(-1, "L"), (1, "R")]:
     lower = cylinder_between("Forearm " + label, elbow, wrist, 0.145, skin)
     palm = uv("Palm " + label, (side*1.05, -0.05, 1.43), (0.20, 0.13, 0.22), skin)
     fingers = []
+    finger_tips = []
     finger_bases = []
     for index in range(4):
         x = side * (0.91 + index*0.095)
-        base = (x, -0.08, 1.38)
-        tip = (x + side*0.012, -0.09, 1.18 + (index%2)*0.06)
-        pivot = make_pivot("Finger base " + label + str(index), Vector(base) - wrist, wrist_pivot)
-        segment = cylinder_between("Finger " + label + str(index), base, tip, 0.045, skin, 10)
-        parent_keep_world(segment, pivot)
+        base = Vector((x, -0.08, 1.38))
+        tip = Vector((x + side*0.012, -0.09, 1.18 + (index%2)*0.06))
+        middle = base.lerp(tip, 0.58)
+        pivot = make_pivot("Finger base " + label + str(index), base - wrist, wrist_pivot)
+        distal_pivot = make_pivot("Finger distal pivot " + label + str(index), middle - base, pivot)
+        proximal_segment = cylinder_between("Finger proximal " + label + str(index), base, middle, 0.045, skin, 10)
+        distal_segment = cylinder_between("Finger distal " + label + str(index), middle, tip, 0.036, skin, 10)
+        parent_keep_world(proximal_segment, pivot)
+        parent_keep_world(distal_segment, distal_pivot)
         fingers.append(pivot)
-        finger_bases.append(segment)
+        finger_tips.append(distal_pivot)
+        finger_bases.extend((proximal_segment, distal_segment))
     thumb_base = (side*0.90, -0.08, 1.46)
     thumb_tip = (side*0.78, -0.10, 1.34)
     thumb_pivot = make_pivot("Thumb base " + label, Vector(thumb_base) - wrist, wrist_pivot)
@@ -279,7 +285,7 @@ for side, label in [(-1, "L"), (1, "R")]:
     shoulders[label] = {
         "shoulder": shoulder_pivot, "elbow": elbow_pivot, "wrist": wrist_pivot,
         "upper": upper, "lower": lower, "palm": palm, "fingers": fingers,
-        "fingerSegments": finger_bases, "thumb": thumb, "thumbPivot": thumb_pivot
+        "fingerTips": finger_tips, "fingerSegments": finger_bases, "thumb": thumb, "thumbPivot": thumb_pivot
     }
 
 # Legs: hip, knee and ankle pivots allow actual gait and planted-foot poses.
@@ -527,7 +533,9 @@ for frame in range(0, frames):
                 curl = 0.10 + 0.06*math.sin(phase*2 + finger_index)
             if hand_cue:
                 curl = curl * (1.0 - hand_weight) + float(hand_values[finger_index]) * hand_weight
-            key(finger_pivot, frame, rotation=[curl * blend_weight, 0, 0])
+            key(finger_pivot, frame, rotation=[curl * 0.62 * blend_weight, 0, 0])
+            distal_pivot = arm["fingerTips"][finger_index]
+            key(distal_pivot, frame, rotation=[curl * 0.78 * blend_weight, 0, 0])
         thumb_curl = 0.34 if action == "point" and label == "R" else 0.12 + 0.05*math.sin(phase*2)
         if hand_cue:
             thumb_curl = thumb_curl * (1.0 - hand_weight) + float(hand_values[4]) * hand_weight
@@ -736,7 +744,7 @@ if cast:
                 clone.scale.z *= profile_ratio("armLength")
             elif object_name.startswith(("Thigh ", "Shin ")):
                 clone.scale.z *= profile_ratio("legLength")
-            elif object_name.startswith(("Palm ", "Finger base ", "Thumb base ")):
+            elif object_name.startswith(("Palm ", "Finger base ", "Finger distal pivot ", "Thumb base ")):
                 scale_object(clone, profile_ratio("handScale"))
         actor_root = object_map[root]
         hand_targets[actor_cfg["id"]] = {
@@ -755,6 +763,7 @@ if cast:
         actor_pupil_bases = {pupil: pupil.location.copy() for pupil in actor_pupils}
         actor_brows = [(object_map[brow], side) for brow, side in brow_parts]
         actor_fingers = {label: [object_map[pivot] for pivot in shoulders[label]["fingers"]] for label in ("L", "R")}
+        actor_finger_tips = {label: [object_map[pivot] for pivot in shoulders[label]["fingerTips"]] for label in ("L", "R")}
         actor_thumbs = {label: object_map[shoulders[label]["thumbPivot"]] for label in ("L", "R")}
         actor_cues = actor_cfg.get("actionCues", [])
         actor_base_action = actor_cfg.get("action", "idle")
@@ -830,7 +839,9 @@ if cast:
                         curl = 0.10 + 0.06 * math.sin(phase_actor * 2 + finger_index)
                     if hand_cue:
                         curl = curl * (1.0 - hand_weight) + float(hand_values[finger_index]) * hand_weight
-                    key(finger_pivot, frame, rotation=[curl * actor_blend, 0, 0])
+                    key(finger_pivot, frame, rotation=[curl * 0.62 * actor_blend, 0, 0])
+                    distal_pivot = actor_finger_tips[label][finger_index]
+                    key(distal_pivot, frame, rotation=[curl * 0.78 * actor_blend, 0, 0])
                 thumb_curl = 0.34 if actor_action == "point" and label == "R" else 0.12 + 0.05 * math.sin(phase_actor * 2)
                 if hand_cue:
                     thumb_curl = thumb_curl * (1.0 - hand_weight) + float(hand_values[4]) * hand_weight
