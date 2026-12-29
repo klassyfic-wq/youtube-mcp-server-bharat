@@ -26,7 +26,7 @@ export function normalizeAssetProvenance(input){
   if(!TYPES.has(assetType))throw new Error("Unsupported asset type: "+assetType+".");
   const license=cleanText(item.license,64,"asset license",{required:true});
   if(!LICENSES.has(license))throw new Error("Unsupported license identifier: "+license+".");
-  const licenseUrl=httpsUrl(item.licenseUrl,"license URL",{required:license==="custom"});
+  const licenseUrl=httpsUrl(item.licenseUrl,"license URL",{required:true});
   const sourceUrl=httpsUrl(item.sourceUrl,"source URL",{required:true});
   const sha256=cleanText(item.sha256,64,"asset SHA-256",{required:true});
   if(!SHA256.test(sha256))throw new Error("Asset SHA-256 must be 64 hexadecimal characters.");
@@ -36,8 +36,10 @@ export function normalizeAssetProvenance(input){
   const restrictions=cleanText(item.restrictions,1000,"asset restrictions");
   const creator=cleanText(item.creator,200,"asset creator");
   const attribution=cleanText(item.attribution,1000,"asset attribution");
-  const verifiedAt=cleanText(item.verifiedAt,40,"asset verification timestamp");
-  if(verifiedAt&&Number.isNaN(Date.parse(verifiedAt)))throw new Error("Asset verifiedAt must be a valid ISO date.");
+  const verifiedAt=cleanText(item.verifiedAt,40,"asset verification timestamp",{required:true});
+  const verifiedTime=Date.parse(verifiedAt);
+  if(!Number.isFinite(verifiedTime)||new Date(verifiedTime).toISOString()!==verifiedAt)throw new Error("Asset verifiedAt must be a valid ISO-8601 UTC timestamp.");
+  if(verifiedTime>Date.now()+86400000)throw new Error("Asset verifiedAt cannot be in the future.");
   return {assetId,assetType,license,licenseUrl,sourceUrl,sha256:sha256.toLowerCase(),creator,attribution,commercialUse,derivativeWorks,restrictions,verifiedAt};
  });
 }
