@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveMotionClip, validateMotionCues, validatePropInteractions } from "./motion-library.mjs";
 import { resolveRigProfile } from "./rig-library.mjs";
+import { normalizeAssetProvenance, summarizeAssetRights } from "./asset-provenance.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const ACTIONS = new Set(["idle","wave","talk","walk","run","jump","dance","point","turn","sit"]);
@@ -41,6 +42,9 @@ export function validateBlenderScene(scene, options = {}) {
   const motionProfile = resolveMotionClip(action, scene.motionProfile ?? {});
   const rigInput = scene.rigProfile ?? scene.character.rigProfile ?? "stylized";
   const rigProfile = typeof rigInput === "string" ? resolveRigProfile(rigInput) : resolveRigProfile(rigInput?.name ?? "stylized", rigInput);
+  const assetProvenance = normalizeAssetProvenance(scene.assetProvenance ?? scene.character.assetProvenance ?? []);
+  const assetRights = summarizeAssetRights(assetProvenance);
+  if (assetRights.unknownLicenseCount > 0 || assetRights.commercialUseBlocked || assetRights.derivativesBlocked) throw new Error("3D render blocked: every external asset must have verified commercial and derivative-use rights.");
   const lookPreset = scene.lookPreset ?? "cinematic";
   if (!["cinematic","warm","night","magic","studio","dramatic","softbox","golden-hour"].includes(lookPreset)) throw new Error("Unsupported Blender lighting preset.");
   const motionCues = validateMotionCues(scene.motionCues, durationSeconds);
@@ -114,7 +118,7 @@ export function validateBlenderScene(scene, options = {}) {
   const palette = scene.character.palette ?? {};
   const color = (value, fallback) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
   return {
-    name, action, expression, durationSeconds, width, height, fps, motionProfile, motionCues, propInteractions, handCues, expressionCues, cameraCues, rigProfile, lookPreset, actors,
+    name, action, expression, durationSeconds, width, height, fps, motionProfile, motionCues, propInteractions, handCues, expressionCues, cameraCues, rigProfile, lookPreset, assetProvenance, assetRights, actors,
     colors: {
       skin: color(palette.body, "#d9a06c"),
       hair: color(palette.hair, "#342b2a"),
