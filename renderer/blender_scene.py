@@ -462,9 +462,42 @@ for frame in range(0, frames):
         camera_target.x += (progress - 0.5) * 0.55
     elif movement == "tracking":
         camera_target.x += math.sin(phase * 0.5) * 0.18
-    camera.location = Vector((6.8, -12.5, 5.2)) + (camera_target - Vector((0, 0, 2.2)))
-    camera.rotation_euler = (camera_target - camera.location).to_track_quat("-Z", "Y").to_euler()
+    base_camera_location = Vector((6.8, -12.5, 5.2)) + (camera_target - Vector((0, 0, 2.2)))
+    camera_location = base_camera_location.copy()
     zoom_factor = 1.0 - (0.055 * progress if movement in ("push-in", "automatic") else 0.0)
+    camera_cue = next((cue for cue in cfg.get("cameraCues", []) if cue["startSeconds"] <= t < cue["endSeconds"]), None)
+    if camera_cue:
+        blend_seconds = float(camera_cue.get("blendSeconds", 0.25))
+        camera_weight = 1.0
+        if blend_seconds > 0:
+            blend_in = max(0.0, min(1.0, (t - camera_cue["startSeconds"]) / blend_seconds))
+            blend_out = max(0.0, min(1.0, (camera_cue["endSeconds"] - t) / blend_seconds))
+            camera_weight = min(blend_in, blend_out)
+            camera_weight = camera_weight * camera_weight * (3.0 - 2.0 * camera_weight)
+        shot_target = camera_target.copy()
+        target_actor_id = camera_cue.get("targetActorId", "")
+        if target_actor_id:
+            target_x = 0.0 if target_actor_id == "lead" else next((float(actor.get("positionX", 0)) for actor in cfg.get("actors", []) if actor.get("id") == target_actor_id), 0.0)
+            shot_target.x += target_x * 0.55
+        shot = camera_cue["shot"]
+        shot_zoom = {"wide": 0.88, "medium": 1.0, "close-up": 1.42, "over-shoulder": 1.18, "orbit": 1.08, "tracking": 1.12}.get(shot, 1.0)
+        shot_location = base_camera_location.copy()
+        if shot == "over-shoulder":
+            shot_location = shot_target + Vector((4.8, -10.8, 4.2))
+            shot_target.x += 0.24
+        elif shot == "orbit":
+            cue_progress = (t - camera_cue["startSeconds"]) / max(0.001, camera_cue["endSeconds"] - camera_cue["startSeconds"])
+            angle = (cue_progress - 0.5) * 0.62
+            shot_location = shot_target + Vector((6.8 * math.cos(angle), -12.5 * math.cos(angle) + 12.5 * math.sin(angle), 5.2))
+        elif shot == "tracking":
+            shot_location.x += math.sin((t - camera_cue["startSeconds"]) * 1.6) * 0.32
+        elif shot == "close-up":
+            shot_location.z += 0.35
+        camera_target = camera_target.lerp(shot_target, camera_weight)
+        camera_location = base_camera_location.lerp(shot_location, camera_weight)
+        zoom_factor *= 1.0 + (shot_zoom - 1.0) * camera_weight
+    camera.location = camera_location
+    camera.rotation_euler = (camera_target - camera.location).to_track_quat("-Z", "Y").to_euler()
     camera.data.ortho_scale = base_ortho * zoom_factor
     camera.keyframe_insert(data_path="location", frame=frame)
     camera.keyframe_insert(data_path="rotation_euler", frame=frame)
