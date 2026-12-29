@@ -137,3 +137,24 @@ test("Blender scene resolves reusable rig presets and bounded proportion overrid
   assert.equal(custom.rigProfile.handScale, 1.2);
   assert.throws(() => validateBlenderScene({ ...base, rigProfile: "unknown" }, { durationSeconds: 3 }), /Unsupported/);
 });
+
+test("Blender hand cues validate actor, hand, pose, timing and five finger curls", () => {
+  const value = validateBlenderScene({
+    ...base,
+    actors: [{ id: "friend" }],
+    handCues: [
+      { actorId: "lead", hand: "right", pose: "pinch", startSeconds: 0.5, endSeconds: 2, fingerCurls: [0.6, 0.1, 0.1, 0.1, 0.5] },
+      { actorId: "friend", hand: "left", pose: "fist", startSeconds: 1, endSeconds: 2 }
+    ]
+  }, { durationSeconds: 3 });
+  assert.equal(value.handCues.length, 2);
+  assert.equal(value.handCues[0].fingerCurls[0], 0.6);
+  assert.throws(() => validateBlenderScene({
+    ...base,
+    handCues: [{ actorId: "missing", hand: "right", pose: "fist", startSeconds: 0, endSeconds: 1 }]
+  }, { durationSeconds: 3 }), /actor that is not present/);
+  assert.throws(() => validateBlenderScene({
+    ...base,
+    handCues: [{ actorId: "lead", hand: "right", pose: "fist", startSeconds: 0, endSeconds: 1, fingerCurls: [0, 0, 0, 0] }]
+  }, { durationSeconds: 3 }), /five values/);
+});
