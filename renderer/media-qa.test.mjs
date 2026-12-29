@@ -9,10 +9,10 @@ test("media QA rejects missing file input without spawning external tools", asyn
   await assert.rejects(() => inspectMediaFile({}), /file path/);
 });
 
-async function createQaCommands(directory, mean, peak) {
+async function createQaCommands(directory, mean, peak, videoDuration = 3, audioDuration = 3) {
   const ffprobe = path.join(directory, "ffprobe-mock");
   const ffmpeg = path.join(directory, "ffmpeg-mock");
-  await writeFile(ffprobe, '#!/bin/sh\nprintf \'%s\' \'{"format":{"duration":"3"},"streams":[{"codec_type":"video","codec_name":"h264","width":1280,"height":720,"avg_frame_rate":"24/1"},{"codec_type":"audio","codec_name":"mp3","sample_rate":"44100","channels":2}]}\'\n');
+  await writeFile(ffprobe, '#!/bin/sh\nprintf \'%s\' \'{"format":{"duration":"3"},"streams":[{"codec_type":"video","codec_name":"h264","width":1280,"height":720,"avg_frame_rate":"24/1","duration":"' + videoDuration + '"},{"codec_type":"audio","codec_name":"mp3","sample_rate":"44100","channels":2,"duration":"' + audioDuration + '"}]}\'\n');
   await writeFile(ffmpeg, '#!/bin/sh\necho "mean_volume: '+mean+' dB" >&2\necho "max_volume: '+peak+' dB" >&2\n');
   await chmod(ffprobe, 0o755);
   await chmod(ffmpeg, 0o755);
@@ -80,6 +80,22 @@ test("media QA rejects output whose container duration differs from the requeste
       ffmpegBin: commands.ffmpeg
     });
     assert.equal(result.checks.find(item => item.name === "expected_duration").status, "fail");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+
+test("media QA rejects materially misaligned video and audio stream durations", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "klassyfic-media-qa-streams-"));
+  try {
+    const commands = await createQaCommands(directory, "-24.0", "-1.0", "3", "1.5");
+    const result = await inspectMediaFile({
+      file: path.join(directory, "misaligned.mp4"),
+      ffprobeBin: commands.ffprobe,
+      ffmpegBin: commands.ffmpeg
+    });
+    assert.equal(result.checks.find(item => item.name === "stream_duration_alignment").status, "fail");
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
