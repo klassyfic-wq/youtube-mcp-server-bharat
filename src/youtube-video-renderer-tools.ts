@@ -595,7 +595,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const manifest=JSON.parse(rawManifest) as Manifest;const subtitlesFollowNarration=manifest.subtitles.content===buildNarrationSrt(manifest.voiceoverTracks);const track=manifest.voiceoverTracks.find(t=>t.sceneNumber===sceneNumber);if(!track)throw new Error("Scene not found in video manifest.");
       if(instructions){
         const revised=await callAiProvider(env,[
-          {role:"system",content:"You revise one scene in a provider-free animated video. Return JSON only with one object property scenePatch. Allowed patch fields: narrationText (string), onScreenText (string), durationSeconds (integer 3-30), characterAction (idle,wave,talk,walk,run,jump,dance,point,turn,sit), characterExpression (happy,sad,surprised,angry,thinking,neutral), backgroundSpec (object), sceneSpec (object), programmaticAudioMode (narration_with_music,music_only,silent). Only change fields requested. Preserve all existing character IDs, dialogue wording, character identities, and unrelated scene content. Never invent new dialogue. If narration is changed, keep it faithful to the existing script. Do not output subtitleSrt."},
+          {role:"system",content:"You revise one scene in a provider-free animated video. Return JSON only with one object property patch. Allowed patch fields: narrationText (string), onScreenText (string), durationSeconds (integer 3-30), characterAction (idle,wave,talk,walk,run,jump,dance,point,turn,sit), characterExpression (happy,sad,surprised,angry,thinking,neutral), backgroundSpec (object), sceneSpec (object), programmaticAudioMode (narration_with_music,music_only,silent). Only change fields requested. Preserve all existing character IDs, dialogue wording, character identities, and unrelated scene content. Never invent new dialogue. If narration is changed, keep it faithful to the existing script. Do not output subtitleSrt."},
           {role:"user",content:JSON.stringify({instructions,currentScene:{sceneNumber:track.sceneNumber,durationSeconds:track.durationSeconds,narrationText:track.narrationText,onScreenText:track.onScreenText,characterAction:track.characterAction,characterExpression:track.characterExpression,backgroundSpec:track.backgroundSpec,sceneSpec:track.sceneSpec}})}
         ],{temperature:0.2,maxOutputTokens:2500,allowPaidFallback:false});
         const generated=z.object({patch:ScenePatchSchema}).parse(revised.value).patch;
@@ -653,7 +653,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       if(upstream.status!==202)throw await rendererFailure(upstream,"Scene revision renderer returned");
       const queued=await upstream.json() as Record<string,unknown>;
       const revision=(job.revision??1)+1;
-      await env.OAUTH_KV.put(revisionKey(userId,jobId,revision),JSON.stringify({revision,parentRevision:revision-1,sceneNumber,patch,manifest:persistedManifest,createdAt:new Date().toISOString()}),{expirationTtl:30*24*60*60});
+      await env.OAUTH_KV.put(revisionKey(userId,jobId,revision),JSON.stringify({revision,parentRevision:revision-1,sceneNumber,patch:scenePatch,manifest:persistedManifest,createdAt:new Date().toISOString()}),{expirationTtl:30*24*60*60});
       await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(persistedManifest),{expirationTtl:30*24*60*60});
       job.stage="render";job.revision=revision;job.updatedAt=new Date().toISOString();
       await env.OAUTH_KV.put(jobKey(userId,jobId),JSON.stringify(job),{expirationTtl:30*24*60*60});
