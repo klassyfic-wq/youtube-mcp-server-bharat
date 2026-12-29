@@ -411,7 +411,7 @@ async function render(jobId, manifest, edits = {}) {
         await stat(generatedVideoPath).catch(() => { throw new Error(`Google Flow MP4 is missing for scene ${track.sceneNumber}; upload it to the private media bucket at ${track.googleFlowAssetPath}.`); });
         const videoStream = await capture("ffprobe", ["-v","error","-select_streams","v:0","-show_entries","stream=codec_type","-of","csv=p=0",generatedVideoPath]);
         if (videoStream !== "video") throw new Error(`Google Flow asset for scene ${track.sceneNumber} is not a valid video file.`);
-      } else if (!programmaticMode && !genericCharacterMode) {
+      } else if (!programmaticMode && !genericCharacterMode && !multiCharacterMode && !blender3dMode) {
         await download(track.imageUrl, image, 8*1024*1024);
       }
       if ((programmaticMode || genericCharacterMode || multiCharacterMode || blender3dMode) && typeof track.audioUrl === "string" && manifest.programmaticAudioMode !== "music_only") {
@@ -424,7 +424,7 @@ async function render(jobId, manifest, edits = {}) {
           await rm(audio, { force: true });
           await writeFile(audio, await readFile(mixed));
         }
-      } else if (programmaticMode || genericCharacterMode || multiCharacterMode) {
+      } else if (programmaticMode || genericCharacterMode || multiCharacterMode || blender3dMode) {
         if (manifest.programmaticAudioMode === "silent") {
           await run("ffmpeg", buildSilentAudioArgs({ durationSeconds: track.durationSeconds, outputPath: audio }));
         } else {
