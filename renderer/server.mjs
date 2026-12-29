@@ -500,7 +500,7 @@ async function render(jobId, manifest, edits = {}) {
             expression: track.characterExpression || "happy",
             background: track.backgroundSpec,
             cameraSpec: track.sceneSpec?.cameraSpec,
-            cameraMovement: manifest.cameraMovement || "automatic",
+            cameraMovement: manifest.cameraMovement || "automatic",\n            cameraCues: track.cameraCues,
             motionCues: track.motionCues,
             propInteractions: track.propInteractions,
             lookPreset: track.lookPreset,
