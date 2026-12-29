@@ -207,3 +207,14 @@ test("Blender scene preserves every supported cinematic lighting preset", () => 
     assert.equal(validateBlenderScene({ ...base, lookPreset }, { durationSeconds: 3 }).lookPreset, lookPreset);
   }
 });
+
+
+test("Blender camera choreography rejects overlapping shot cues", () => {
+  assert.throws(() => validateBlenderScene({
+    ...base,
+    cameraCues: [
+      { shot: "wide", startSeconds: 0, endSeconds: 1.5 },
+      { shot: "close-up", startSeconds: 1.25, endSeconds: 2.5 }
+    ]
+  }, { durationSeconds: 3 }), /must not overlap/);
+});
