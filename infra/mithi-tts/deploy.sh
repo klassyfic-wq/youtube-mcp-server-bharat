@@ -26,6 +26,7 @@ if [[ -z "$HAS_ENABLED_VERSION" || "${MITHI_ROTATE_API_KEY:-false}" == "true" ]]
   openssl rand -hex 32 | gcloud secrets versions add "$SECRET" --project="$PROJECT_ID" --data-file=- >/dev/null
 fi
 gcloud secrets add-iam-policy-binding "$SECRET" --project="$PROJECT_ID" --member="serviceAccount:${RUNTIME_SA}" --role="roles/secretmanager.secretAccessor" >/dev/null
+gcloud secrets add-iam-policy-binding "$SECRET" --project="$PROJECT_ID" --member="serviceAccount:${RENDERER_SA}" --role="roles/secretmanager.secretAccessor" >/dev/null
 gcloud builds submit infra/mithi-tts --project="$PROJECT_ID" --tag "$IMAGE"
 gcloud run deploy "$SERVICE" --project="$PROJECT_ID" --region="$REGION" --image="$IMAGE" --cpu=4 --memory=8Gi --concurrency=1 --min="$MIN_INSTANCES" --max="$MAX_INSTANCES" "${CPU_ALLOCATION_ARGS[@]}" --timeout=3600 --port=8080 --service-account="$RUNTIME_SA" --no-allow-unauthenticated --set-secrets="MITHI_TTS_API_KEY=${SECRET}:latest" --set-env-vars="MITHI_CPU_THREADS=4"
 gcloud run services add-iam-policy-binding "$SERVICE" --project="$PROJECT_ID" --region="$REGION" --member="serviceAccount:${RENDERER_SA}" --role="roles/run.invoker" >/dev/null
