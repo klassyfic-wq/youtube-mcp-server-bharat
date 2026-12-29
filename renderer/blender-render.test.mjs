@@ -60,6 +60,14 @@ test("Blender cast validation rejects duplicate IDs, invalid timing and more tha
   assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }] }, { durationSeconds: 3 }), /up to three additional cast members/);
 });
 
+test("Blender fingers have independently animated proximal and distal joints", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /Finger distal pivot /);
+  assert.match(source, /"fingerTips": finger_tips/);
+  assert.match(source, /distal_pivot = arm\["fingerTips"\]\[finger_index\]/);
+  assert.match(source, /distal_pivot = actor_finger_tips\[label\]\[finger_index\]/);
+});
+
 test("Blender eyelid animation uses smooth staggered blink envelopes", async () => {
   const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
   assert.match(source, /def blink_envelope\(frame, fps, offset=0\)/);
