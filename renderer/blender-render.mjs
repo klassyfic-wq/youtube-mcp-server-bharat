@@ -45,6 +45,8 @@ export function validateBlenderScene(scene, options = {}) {
   const assetProvenance = normalizeAssetProvenance(scene.assetProvenance ?? scene.character.assetProvenance ?? []);
   const assetRights = summarizeAssetRights(assetProvenance);
   if (assetRights.unknownLicenseCount > 0 || assetRights.commercialUseBlocked || assetRights.derivativesBlocked) throw new Error("3D render blocked: every external asset must have verified commercial and derivative-use rights.");
+  const particleEffect = scene.particleEffect ?? "none";
+  if (!["none","magic","sparkles","dust","rain"].includes(particleEffect)) throw new Error("Unsupported Blender particle effect.");
   const lookPreset = scene.lookPreset ?? "cinematic";
   if (!["cinematic","warm","night","magic","studio","dramatic","softbox","golden-hour"].includes(lookPreset)) throw new Error("Unsupported Blender lighting preset.");
   const motionCues = validateMotionCues(scene.motionCues, durationSeconds);
@@ -118,7 +120,7 @@ export function validateBlenderScene(scene, options = {}) {
   const palette = scene.character.palette ?? {};
   const color = (value, fallback) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
   return {
-    name, action, expression, durationSeconds, width, height, fps, motionProfile, motionCues, propInteractions, handCues, expressionCues, cameraCues, rigProfile, lookPreset, assetProvenance, assetRights, actors,
+    name, action, expression, durationSeconds, width, height, fps, motionProfile, motionCues, propInteractions, handCues, expressionCues, cameraCues, rigProfile, lookPreset, particleEffect, assetProvenance, assetRights, actors,
     colors: {
       skin: color(palette.body, "#d9a06c"),
       hair: color(palette.hair, "#342b2a"),
