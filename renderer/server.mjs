@@ -656,8 +656,9 @@ const app = http.createServer(async (req,res) => {
     }
     if (req.method === "POST" && url.pathname === "/v1/audio/local-speech") {
       const payload = await body(req, 64 * 1024);
-      const audio = await synthesizeLocalSpeech({ text: payload.text, voiceModel: process.env.MITHI_TTS_API_URL ? payload.mithiVoice : process.env.PIPER_VOICE_MODEL, language: payload.language, style: payload.style, description: payload.voiceDescription });
-      res.writeHead(200, { "content-type": audio.mimeType, "content-length": audio.bytes.length, "cache-control": "private, no-store", "x-content-type-options": "nosniff", "x-audio-provider": audio.provider, "x-audio-mime-type": audio.mimeType });
+      const synthesisStartedAt = Date.now();
+      const audio = await synthesizeLocalSpeech({ text: payload.text, voiceModel: payload.provider === "edge-tts" ? payload.edgeTtsVoice : process.env.MITHI_TTS_API_URL ? payload.mithiVoice : process.env.PIPER_VOICE_MODEL, language: payload.language, style: payload.style, description: payload.voiceDescription, provider: payload.provider });
+      res.writeHead(200, { "content-type": audio.mimeType, "content-length": audio.bytes.length, "cache-control": "private, no-store", "x-content-type-options": "nosniff", "x-audio-provider": audio.provider, "x-audio-mime-type": audio.mimeType, "x-tts-latency-ms": String(Date.now() - synthesisStartedAt), ...(audio.voiceModel ? { "x-tts-voice": audio.voiceModel } : {}) });
       return res.end(audio.bytes);
     }
     if (req.method === "POST" && url.pathname === "/v1/audio/lip-sync") {

@@ -15,6 +15,11 @@ RUN curl -fsSL -o /tmp/rhubarb.zip https://github.com/DanielSWolf/rhubarb-lip-sy
  && rm -f /tmp/rhubarb.zip
 RUN npm install --global hyperframes@0.10.63 && hyperframes browser ensure
 RUN python3 -m venv /opt/piper && /opt/piper/bin/pip install --no-cache-dir --upgrade pip && /opt/piper/bin/pip install --no-cache-dir piper-tts==1.9.2 && ln -s /opt/piper/bin/piper /usr/local/bin/piper && /usr/local/bin/piper --help >/dev/null
+RUN python3 -m venv /opt/edge-tts && /opt/edge-tts/bin/pip install --no-cache-dir --upgrade pip && /opt/edge-tts/bin/pip install --no-cache-dir edge-tts==7.4.3 && /opt/edge-tts/bin/edge-tts --help >/dev/null \
+ && mkdir -p /usr/share/licenses/edge-tts \
+ && LICENSE_DIR="$(find /opt/edge-tts/lib -type d -path "*/edge_tts-7.4.3.dist-info/licenses" -print -quit)" \
+ && test -n "$LICENSE_DIR" \
+ && cp "$LICENSE_DIR"/LICENSE "$LICENSE_DIR"/gpl-3.0.txt /usr/share/licenses/edge-tts/
 WORKDIR /app
 COPY server.mjs ./server.mjs
 COPY google-media.mjs ./google-media.mjs
@@ -35,7 +40,7 @@ COPY cloud-run-reconcile.mjs ./cloud-run-reconcile.mjs
 COPY google-flow-assets.mjs ./google-flow-assets.mjs
 COPY hyperframes.mjs ./hyperframes.mjs
 COPY render-config.mjs ./render-config.mjs
-ENV PORT=8787 RENDERER_DATA_DIR=/data PIPER_BIN=/usr/local/bin/piper RHUBARB_BIN=/usr/local/bin/rhubarb
+ENV PORT=8787 RENDERER_DATA_DIR=/data PIPER_BIN=/usr/local/bin/piper EDGE_TTS_BIN=/opt/edge-tts/bin/edge-tts RHUBARB_BIN=/usr/local/bin/rhubarb
 VOLUME ["/data"]
 EXPOSE 8787
 CMD ["node", "server.mjs"]

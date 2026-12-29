@@ -77,6 +77,27 @@ The separate private service in `infra/mithi-tts` provides Mithi v2 Flash for Ma
 
 See `docs/video-production-pipeline.md` for the OpenMontage-inspired stage workflow and rollout gates.
 
+
+## Optional Edge TTS provider and comparison
+
+The renderer image includes the pinned `edge-tts` 7.4.3 Python CLI in an isolated `/opt/edge-tts` virtual environment. It uses Microsoft's online Edge read-aloud endpoint; no Microsoft API key is configured or required by the library. This is an unofficial integration, not the Azure Speech API: availability, throttling and continued access are not guaranteed. Do not treat it as an offline model or a production SLA-backed service. Text is sent to Microsoft's online service.
+
+The MCP tool `synthesize_video_scene_voice` accepts `ttsProvider`:
+- `edge-tts`: explicitly synthesize with Edge TTS; optional `edgeTtsVoice` must match the selected language.
+- `indic-parler`: explicitly synthesize with the existing self-hosted AI4Bharat Indic Parler service, even if Mithi is configured.
+- `auto` (default): preserve the existing configured-provider order and behavior.
+
+Default Edge voices:
+- Marathi: `mr-IN-AarohiNeural` (female), `mr-IN-ManoharNeural` (male).
+- Hindi: `hi-IN-SwaraNeural` (female), `hi-IN-MadhurNeural` (male).
+- Indian English: `en-IN-NeerjaNeural` (female), `en-IN-PrabhatNeural` (male).
+
+Edge TTS produces MP3 and an SRT timing sidecar. The current scene pipeline stores the MP3 and continues to use its existing subtitle/lip-sync pipeline; the Edge SRT is not yet used to drive character mouth cues. Edge voice styles are limited to small prosody-rate adjustments; Parler remains the option for prompted expressive voice generation. Synthesis responses include provider, voice and measured latency metadata.
+
+For a fair comparison, use two different scene numbers in the same private preview so the audio artifacts do not overwrite one another. Pass the exact same short Marathi text and language to both calls: use `ttsProvider: "edge-tts"` for one scene and `ttsProvider: "indic-parler"` for the other. Compare returned `latencyMs`, pronunciation, naturalness, emotion and audio quality after a private preview render. No provider is automatically selected based on benchmark results.
+
+Licensing: the `edge-tts` package is `LGPL-3.0-only AND MIT` (MIT applies to its SRT helper; the rest is LGPLv3). Include the upstream license notices in distributed images and review LGPL obligations before redistributing the renderer image. The library's license does not grant rights to Microsoft's hosted voice service.
+
 ## Self-hosted local speech and lip sync
 
 The renderer image includes local Piper support, FFmpeg mixing, and Rhubarb Lip Sync. The private Indic Parler service supports Marathi (`mr-IN`), Hindi (`hi-IN`) and Indian English (`en-IN`) through the Cloud Run deployment script in `infra/indic-tts`. MCP voice tools include speaker-track synthesis, dialogue mixing, per-character lip-sync alignment and speaker-track removal for ongoing revisions. The Studio portal can optionally run a self-hosted voice pass after the initial silent preview; it creates per-character tracks and Rhubarb mouth cues when the planned speaker dialogue exactly covers the scene narration, otherwise it synthesizes a narration voice-over. The TTS service is IAM-protected and also checks its API key; the renderer obtains a short-lived Cloud Run identity token for each request. Multi-speaker scenes store individual voice tracks, mix them locally, and attach per-speaker mouth cues before the private re-render. A single-character dialogue track is attached directly to the scene audio artifact. English alignment uses Rhubarb's PocketSphinx recognizer; Marathi and Hindi use its phonetic mode and should be reviewed for timing and mouth-shape accuracy.
