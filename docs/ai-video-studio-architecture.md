@@ -104,9 +104,9 @@ The portal is the product surface and the source of truth for the project, scrip
 - The topic-video orchestrator can search Wikipedia for a small set of public source snippets, then call the configured free-only OpenAI-compatible multimodal model to produce a structured character specification and scene plan.
 - User-supplied script text is checked against the concatenated scene narration. If the planner changes or omits words, the job is rejected rather than silently replacing the script.
 - Reference images are sent to the configured free vision-capable model and retained in the authenticated user's KV namespace with the job's 30-day TTL.
-- Paid fallback is explicitly disabled for this Studio planning call, regardless of whether paid credentials/fallback settings exist. Image generation, AI motion, and TTS are not invoked by this render path.
-- Renderer now accepts `renderMode: "generic_character"`, validates the character specification, and renders 24-fps vector frames with action/expression animation, per-scene procedural environments, and local instrumental audio. The hard-coded Fox and Bal Hanuman source files and tests were deleted.
-- Added unit tests for generic character schema/rendering, multimodal free-only provider calls, and script/reference-image orchestration.
+- Paid fallback is explicitly disabled for this Studio planning call, regardless of whether paid credentials/fallback settings exist. The default animation render does not invoke paid image or AI-motion providers. Optional speech uses the self-hosted asynchronous Indic Parler queue, with an explicit experimental Mithi v2 Flash path and no paid TTS fallback.
+- Renderer accepts `generic_character` and `multi_character` modes, validates reusable character specifications, and renders procedural vector frames with action/expression animation, timed interactions, and per-scene environments. Multi-character scenes support up to four cast members. The hard-coded Fox and Bal Hanuman source files and tests were deleted.
+- Studio now lists the authenticated user’s saved characters, exposes a scene-by-scene editor for narration/captions/duration/action/expression, and supports free-provider-only natural-language scene revisions. Indic Parler speech uses an asynchronous queue with resumable polling; Mithi v2 Flash remains an explicit experimental self-hosted choice. Added regression tests for these paths.
 
 ## Explicit remaining product gaps
 
@@ -114,9 +114,9 @@ This branch is a substantial first integration, not a claim that a complete Clau
 
 - The AI endpoint must be configured in Cloudflare Worker secrets/vars. It must support JSON chat completions; reference-image mode additionally requires vision/multimodal support. Studio fails closed and does not use paid fallback. The application cannot verify vendor pricing: configure an endpoint independently confirmed as free or self-hosted; app-reported provider cost is unknown, not guaranteed zero.
 - Research currently uses Wikipedia search only. It is not broad Internet research, and source material must still be reviewed.
-- The procedural character rig currently supports one primary character per scene and a limited set of stylized 2D traits. It does not yet reconstruct arbitrary image anatomy, detailed costumes, or multiple interacting characters.
+- The procedural character rig supports up to four cast members with timed interactions, but remains a stylized 2D system. It does not reconstruct arbitrary image anatomy or detailed costumes with pixel-level fidelity.
 - Reference images guide the free vision model's structured description; they are not converted pixel-perfectly into layered skeletal rigs.
-- Spoken narration is not included. The default output has subtitles/captions and local instrumental audio only; paid TTS remains intentionally unused.
-- Scene transitions currently use hard cuts in the generic character manifest.
-- The portal still needs a persistent multi-turn project chat, saved character library, scene-by-scene visual editor, and natural-language revision workflow to match the full conversational product vision.
+- The default output remains local instrumental audio plus optional subtitles. Spoken narration is available through self-hosted Indic Parler; Mithi v2 Flash is experimental and needs deployment plus measured Marathi latency/quality before production use. No paid TTS fallback is allowed.
+- Scene transitions support cuts and FFmpeg-rendered fade/dissolve/slide options; HyperFrames falls back to FFmpeg when a non-cut transition is selected.
+- The portal still needs a persistent multi-turn project chat and project-history navigation to match the full conversational product vision. Saved characters, scene editing, and natural-language scene revisions are now exposed in Studio.
 - Production acceptance still requires CI, a deployed free vision model configuration, one private end-to-end render, and visual inspection of the actual MP4 before any production-readiness claim.
