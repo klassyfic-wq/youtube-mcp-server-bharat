@@ -88,9 +88,9 @@ export async function renderBlenderScene({ scene, durationSeconds, width, height
     "--background", "--factory-startup", "--python", scriptPath, "--", configPath
   ], timeoutMs);
   const expectedFrames = Math.ceil(config.durationSeconds * config.fps);
-  const first = path.join(outputDir, "frame-00000.png");
-  const last = path.join(outputDir, "frame-" + String(expectedFrames - 1).padStart(5, "0") + ".png");
+  const first = path.join(outputDir, "frame-0000.png");
+  const last = path.join(outputDir, "frame-" + String(expectedFrames - 1).padStart(4, "0") + ".png");
   await stat(first).catch(() => { throw new Error("Blender did not produce the first expected frame."); });
   await stat(last).catch(() => { throw new Error("Blender did not produce the final expected frame."); });
-  return { framePattern: path.join(outputDir, "frame-%05d.png"), frameCount: expectedFrames, outputDir };
+  return { framePattern: path.join(outputDir, "frame-%04d.png"), frameCount: expectedFrames, outputDir };
 }
