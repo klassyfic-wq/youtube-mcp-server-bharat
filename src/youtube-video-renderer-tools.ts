@@ -1,8 +1,9 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import type { Props } from "./utils.ts";
+import { callAiProvider, type AiProviderEnv } from "./ai-provider.ts";
 
-type RendererEnv = Env & {
+type RendererEnv = Env & AiProviderEnv & {
   MEDIA_BASE_URL?: string;
   RENDERER_API_URL?: string;
   RENDERER_API_KEY?: string;
@@ -12,6 +13,18 @@ type RendererEnv = Env & {
 type Job = { jobId: string; userId: string; stage: string; artifacts: Record<string,string>; updatedAt: string; revision?: number };
 type Track = { sceneNumber: number; startSeconds: number; durationSeconds: number; audioArtifactRef?: string; imageArtifactRef?: string; googleFlowAssetPath?: string; [key: string]: unknown };
 type Manifest = { jobId: string; aspectRatio: string; voiceoverTracks: Track[]; subtitles: { format: string; content: string }; [key: string]: unknown };
+const ScenePatchSchema = z.object({
+  narrationText:z.string().trim().min(1).max(1000).optional(),
+  onScreenText:z.string().max(200).optional(),
+  durationSeconds:z.number().int().min(3).max(30).optional(),
+  characterAction:z.enum(["idle","wave","talk","walk","run","jump","dance","point","turn","sit"]).optional(),
+  characterExpression:z.enum(["happy","sad","surprised","angry","thinking","neutral"]).optional(),
+  characterSpec:z.record(z.string(),z.unknown()).optional(),
+  sceneSpec:z.record(z.string(),z.unknown()).optional(),
+  backgroundSpec:z.record(z.string(),z.unknown()).optional(),
+  subtitleSrt:z.string().min(1).max(200000).optional(),
+  programmaticAudioMode:z.enum(["narration_with_music","music_only","silent"]).optional(),
+});
 export function canReviseVideoJob(jobStage:string,rendererStatus?:string):boolean{return jobStage==="review"||(jobStage==="render"&&rendererStatus==="failed");}
 const jobKey = (u:string,j:string)=>`youtube:video-job:${u}:${j}`;
 const manifestKey = (u:string,j:string)=>`youtube:video-media-manifest:${u}:${j}`;
@@ -563,20 +576,10 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
     description:"Apply a targeted scene revision to an existing private video project, persist an immutable manifest revision, and queue a private FFmpeg re-render. Supports narration, captions, actions, expressions, character specs, multi-character scene specs and backgrounds. Never publishes.",
     inputSchema:{
       jobId:z.string().uuid(),sceneNumber:z.number().int().positive(),
-      patch:z.object({
-        narrationText:z.string().trim().min(1).max(1000).optional(),
-        onScreenText:z.string().max(200).optional(),
-        durationSeconds:z.number().int().min(3).max(30).optional(),
-        characterAction:z.enum(["idle","wave","talk","walk","run","jump","dance","point","turn","sit"]).optional(),
-        characterExpression:z.enum(["happy","sad","surprised","angry","thinking","neutral"]).optional(),
-        characterSpec:z.record(z.string(),z.unknown()).optional(),
-        sceneSpec:z.record(z.string(),z.unknown()).optional(),
-        backgroundSpec:z.record(z.string(),z.unknown()).optional(),
-        subtitleSrt:z.string().min(1).max(200000).optional(),
-        programmaticAudioMode:z.enum(["narration_with_music","music_only","silent"]).optional(),
-      }).default({}),
-    },
-  },async({jobId,sceneNumber,patch})=>{
+      patch:ScenePatchSchema.default({}),
+      instructions:z.string().trim().min(3).max(2000).optional().describe("Natural-language direction for a free-only AI scene revision; paid fallback is disabled."),    },
+  },async({jobId,sceneNumber,patch,instructions})=>{
+    let scenePatch=patch;
     try{
       const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");
       const rawJob=await env.OAUTH_KV.get(jobKey(userId,jobId));if(!rawJob)throw new Error("Video job not found or expired.");
@@ -590,12 +593,22 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       if(!canReviseVideoJob(job.stage,rendererStatus))throw new Error("A completed private preview or a confirmed failed render is required before revising. Active and unverified jobs cannot be overwritten.");
       const rawManifest=await env.OAUTH_KV.get(manifestKey(userId,jobId));if(!rawManifest)throw new Error("Video manifest not found.");
       const manifest=JSON.parse(rawManifest) as Manifest;const subtitlesFollowNarration=manifest.subtitles.content===buildNarrationSrt(manifest.voiceoverTracks);const track=manifest.voiceoverTracks.find(t=>t.sceneNumber===sceneNumber);if(!track)throw new Error("Scene not found in video manifest.");
+      if(instructions){
+        const revised=await callAiProvider(env,[
+          {role:"system",content:"You revise one scene in a provider-free animated video. Return JSON only with one object property scenePatch. Allowed patch fields: narrationText (string), onScreenText (string), durationSeconds (integer 3-30), characterAction (idle,wave,talk,walk,run,jump,dance,point,turn,sit), characterExpression (happy,sad,surprised,angry,thinking,neutral), backgroundSpec (object), sceneSpec (object), programmaticAudioMode (narration_with_music,music_only,silent). Only change fields requested. Preserve all existing character IDs, dialogue wording, character identities, and unrelated scene content. Never invent new dialogue. If narration is changed, keep it faithful to the existing script. Do not output subtitleSrt."},
+          {role:"user",content:JSON.stringify({instructions,currentScene:{sceneNumber:track.sceneNumber,durationSeconds:track.durationSeconds,narrationText:track.narrationText,onScreenText:track.onScreenText,characterAction:track.characterAction,characterExpression:track.characterExpression,backgroundSpec:track.backgroundSpec,sceneSpec:track.sceneSpec}})}
+        ],{temperature:0.2,maxOutputTokens:2500,allowPaidFallback:false});
+        const generated=z.object({patch:ScenePatchSchema}).parse(revised.value).patch;
+        if(!Object.keys(generated).length)throw new Error("The scene revision provider returned no changes.");
+        scenePatch=ScenePatchSchema.parse({...scenePatch,...generated});
+      }
+      if(!Object.keys(scenePatch).length)throw new Error("Provide a scene patch or natural-language revision instructions.");
       const pendingMix=manifest.voiceoverTracks.find(item=>item.audioArtifactRef==="pending-dialogue-mix");if(pendingMix)throw new Error("Scene "+pendingMix.sceneNumber+" has speaker audio that has not been mixed. Call mix_video_scene_dialogue for every changed multi-speaker scene before revising.");
       for(const item of manifest.voiceoverTracks){const speakers=Array.isArray(item.dialogueAudioTracks)?item.dialogueAudioTracks as Array<Record<string,unknown>>:[];const cast=item.sceneSpec&&Array.isArray((item.sceneSpec as Record<string,unknown>).characters)?(item.sceneSpec as {characters:Array<Record<string,unknown>>}).characters:[];const unaligned=speakers.find(speaker=>!cast.some(actor=>(actor.id===speaker.characterId||actor.character&&typeof actor.character==="object"&&(actor.character as Record<string,unknown>).id===speaker.characterId)&&Array.isArray(actor.mouthCues)&&actor.mouthCues.length>0));if(unaligned)throw new Error("Scene "+item.sceneNumber+" speaker "+String(unaligned.characterId)+" has no lip-sync cues. Call align_video_scene_lipsync for every speaker before revising.");}
-      if(patch.narrationText&&patch.narrationText!==track.narrationText&&track.audioArtifactRef)throw new Error("Narration changed but the scene still has an older voice track. Call synthesize_video_scene_voice with the revised text first, then call revise_video_scene again.");
-      if(patch.sceneSpec){
+      if(scenePatch.narrationText&&scenePatch.narrationText!==track.narrationText&&track.audioArtifactRef)throw new Error("Narration changed but the scene still has an older voice track. Call synthesize_video_scene_voice with the revised text first, then call revise_video_scene again.");
+      if(scenePatch.sceneSpec){
         const oldCast=Array.isArray((track.sceneSpec as Record<string,unknown>)?.characters)?(track.sceneSpec as {characters:Array<Record<string,unknown>>}).characters:[];
-        const newCast=Array.isArray((patch.sceneSpec as Record<string,unknown>).characters)?(patch.sceneSpec as {characters:Array<Record<string,unknown>>}).characters:oldCast;
+        const newCast=Array.isArray((scenePatch.sceneSpec as Record<string,unknown>).characters)?(scenePatch.sceneSpec as {characters:Array<Record<string,unknown>>}).characters:oldCast;
         const oldDialogue=new Map<string,string>(oldCast.map(actor=>[String(actor.id??""),String(actor.dialogue??"")] as const));
         const nextDialogue=new Map<string,string>(newCast.map(actor=>[String(actor.id??""),String(actor.dialogue??"")] as const));
         const changedIds=new Set([...oldDialogue.keys(),...nextDialogue.keys()].filter(id=>oldDialogue.get(id)!==nextDialogue.get(id)));
@@ -606,20 +619,20 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
           if(changedDialogue&&track.audioArtifactRef)throw new Error("Character dialogue changed while this scene has narration-only audio. Re-synthesize the revised scene narration or remove the old audio before applying the cast change.");
         }
       }
-      const {subtitleSrt,sceneSpec:sceneSpecPatch,programmaticAudioMode,...scenePatch}=patch;
-      Object.assign(track,scenePatch);
-      if(patch.characterSpec){manifest.renderMode="generic_character";manifest.enableAiMotion=false;manifest.requireAiMotionForAllScenes=false;}
+      const {subtitleSrt,sceneSpec:sceneSpecPatch,programmaticAudioMode,...trackPatch}=scenePatch;
+      Object.assign(track,trackPatch);
+      if(scenePatch.characterSpec){manifest.renderMode="generic_character";manifest.enableAiMotion=false;manifest.requireAiMotionForAllScenes=false;}
       if(sceneSpecPatch){manifest.renderMode="multi_character";manifest.enableAiMotion=false;manifest.requireAiMotionForAllScenes=false;}
       if(programmaticAudioMode)manifest.programmaticAudioMode=programmaticAudioMode;
       if(sceneSpecPatch){const existing=track.sceneSpec&&typeof track.sceneSpec==="object"?track.sceneSpec as Record<string,unknown>:{};const merged={...existing,...sceneSpecPatch};for(const key of ["cameraSpec","backgroundSpec"]){const incoming=sceneSpecPatch[key],prior=existing[key];if(incoming&&typeof incoming==="object"&&prior&&typeof prior==="object")merged[key]={...(prior as Record<string,unknown>),...(incoming as Record<string,unknown>)};}track.sceneSpec=merged;}
       const activeSceneSpec=track.sceneSpec&&typeof track.sceneSpec==="object"?track.sceneSpec as Record<string,unknown>:null;
       const activeCast=activeSceneSpec&&Array.isArray(activeSceneSpec.characters)?activeSceneSpec.characters as Array<Record<string,unknown>>:[];
-      if(patch.backgroundSpec&&activeSceneSpec)activeSceneSpec.backgroundSpec=patch.backgroundSpec;
-      if(patch.characterSpec&&activeCast[0])activeCast[0].character=patch.characterSpec;
-      if(patch.characterAction&&activeCast[0])activeCast[0].action=patch.characterAction;
-      if(patch.characterExpression&&activeCast[0])activeCast[0].expression=patch.characterExpression;
+      if(scenePatch.backgroundSpec&&activeSceneSpec)activeSceneSpec.backgroundSpec=scenePatch.backgroundSpec;
+      if(scenePatch.characterSpec&&activeCast[0])activeCast[0].character=scenePatch.characterSpec;
+      if(scenePatch.characterAction&&activeCast[0])activeCast[0].action=scenePatch.characterAction;
+      if(scenePatch.characterExpression&&activeCast[0])activeCast[0].expression=scenePatch.characterExpression;
       if(subtitleSrt)manifest.subtitles.content=subtitleSrt;
-      else if(subtitlesFollowNarration&&(patch.narrationText!==undefined||patch.durationSeconds!==undefined))manifest.subtitles.content=buildNarrationSrt(manifest.voiceoverTracks);
+      else if(subtitlesFollowNarration&&(scenePatch.narrationText!==undefined||scenePatch.durationSeconds!==undefined))manifest.subtitles.content=buildNarrationSrt(manifest.voiceoverTracks);
       let cursor=0;for(const item of [...manifest.voiceoverTracks].sort((a,b)=>a.sceneNumber-b.sceneNumber)){item.startSeconds=cursor;cursor+=item.durationSeconds;}
       const base=mediaBase(env),now=Date.now();
       const renderTracks=[];
@@ -644,7 +657,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       await env.OAUTH_KV.put(manifestKey(userId,jobId),JSON.stringify(persistedManifest),{expirationTtl:30*24*60*60});
       job.stage="render";job.revision=revision;job.updatedAt=new Date().toISOString();
       await env.OAUTH_KV.put(jobKey(userId,jobId),JSON.stringify(job),{expirationTtl:30*24*60*60});
-      return response({jobId,revision,sceneNumber,status:"rendering",rendererResult:queued,note:"Targeted scene revision queued. Poll get_video_render_status; previous project revision remains recorded. Private preview only."});
+      return response({jobId,revision,sceneNumber,status:"rendering",rendererResult:queued,...(instructions?{aiRevision:{tier:"free-only",model:"configured-free-provider",paidFallbackAllowed:false}}:{}),note:"Targeted scene revision queued. Poll get_video_render_status; previous project revision remains recorded. Private preview only."});
     }catch(e){return failure(e);}
   });
 
