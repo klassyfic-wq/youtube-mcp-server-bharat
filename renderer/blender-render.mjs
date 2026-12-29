@@ -56,6 +56,16 @@ export function validateBlenderScene(scene, options = {}) {
     if (fingerCurls !== undefined && (!Array.isArray(fingerCurls) || fingerCurls.length !== 5 || fingerCurls.some(value => !Number.isFinite(value) || value < 0 || value > 1))) throw new Error("Hand cue fingerCurls must contain five values between 0 and 1.");
     return { actorId: cue.actorId, hand: cue.hand, pose: cue.pose, startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, blendSeconds, ...(fingerCurls ? { fingerCurls } : {}) };
   }).sort((a,b) => a.startSeconds - b.startSeconds) : [];
+  const expressionCues = Array.isArray(scene.expressionCues) ? scene.expressionCues.slice(0, 64).map(cue => {
+    if (!cue || !["happy","sad","surprised","angry","thinking","neutral"].includes(cue.expression) ||
+        !Number.isFinite(cue.startSeconds) || !Number.isFinite(cue.endSeconds) ||
+        cue.startSeconds < 0 || cue.endSeconds <= cue.startSeconds || cue.endSeconds > durationSeconds) {
+      throw new Error("Blender expression cue is invalid or outside the scene duration.");
+    }
+    const blendSeconds = cue.blendSeconds === undefined ? 0.2 : cue.blendSeconds;
+    if (!Number.isFinite(blendSeconds) || blendSeconds < 0 || blendSeconds > 1 || blendSeconds * 2 > cue.endSeconds - cue.startSeconds) throw new Error("Blender expression cue blendSeconds must fit inside the cue.");
+    return { expression: cue.expression, startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, blendSeconds };
+  }).sort((a,b) => a.startSeconds - b.startSeconds) : [];
   const actorIds = new Set(["lead"]);
   const actors = Array.isArray(scene.actors) ? scene.actors.map((actor, index) => {
     if (!actor || typeof actor !== "object" || typeof actor.id !== "string" || !/^[a-z0-9_-]{1,64}$/i.test(actor.id) || actorIds.has(actor.id)) throw new Error("3D cast member IDs must be valid and unique.");
@@ -80,7 +90,13 @@ export function validateBlenderScene(scene, options = {}) {
       if (!cue || !Number.isFinite(cue.start) || !Number.isFinite(cue.end) || cue.start < 0 || cue.end <= cue.start || cue.end > durationSeconds + 0.25 || !["A","B","C","D","E","F","G","H","X"].includes(cue.shape)) throw new Error("3D cast mouth cue is invalid.");
       return { start: cue.start, end: cue.end, shape: cue.shape };
     }) : [];
-    return { id: actor.id, action, expression, positionX, scale, palette, dialogue, dialogueStartSeconds, dialogueDurationSeconds, actionCues, mouthCues };
+    const expressionCues = Array.isArray(actor.expressionCues) ? actor.expressionCues.slice(0, 64).map(cue => {
+      if (!cue || !["happy","sad","surprised","angry","thinking","neutral"].includes(cue.expression) || !Number.isFinite(cue.startSeconds) || !Number.isFinite(cue.endSeconds) || cue.startSeconds < 0 || cue.endSeconds <= cue.startSeconds || cue.endSeconds > durationSeconds) throw new Error("3D cast expression cue is invalid.");
+      const blendSeconds = cue.blendSeconds === undefined ? 0.2 : cue.blendSeconds;
+      if (!Number.isFinite(blendSeconds) || blendSeconds < 0 || blendSeconds > 1 || blendSeconds * 2 > cue.endSeconds - cue.startSeconds) throw new Error("3D cast expression cue blendSeconds must fit inside the cue.");
+      return { expression: cue.expression, startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, blendSeconds };
+    }).sort((a,b) => a.startSeconds - b.startSeconds) : [];
+    return { id: actor.id, action, expression, positionX, scale, palette, dialogue, dialogueStartSeconds, dialogueDurationSeconds, actionCues, mouthCues, expressionCues };
   }) : [];
   if (actors.length > 3) throw new Error("A Blender scene supports up to four characters including the lead character.");
   const validCameraTargets = new Set(["lead", ...actors.map(actor => actor.id)]);
@@ -95,7 +111,7 @@ export function validateBlenderScene(scene, options = {}) {
   const palette = scene.character.palette ?? {};
   const color = (value, fallback) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
   return {
-    name, action, expression, durationSeconds, width, height, fps, motionProfile, motionCues, propInteractions, handCues, cameraCues, rigProfile, actors,
+    name, action, expression, durationSeconds, width, height, fps, motionProfile, motionCues, propInteractions, handCues, expressionCues, cameraCues, rigProfile, actors,
     colors: {
       skin: color(palette.body, "#d9a06c"),
       hair: color(palette.hair, "#342b2a"),
