@@ -234,3 +234,9 @@ test("Blender scene validation rejects malformed or oversized cue collections in
   assert.throws(() => validateBlenderScene({ ...base, actors: {} }, { durationSeconds: 3 }), /array of up to three/);
   assert.throws(() => validateBlenderScene({ ...base, handCues: Array.from({ length: 65 }, () => ({ actorId: "lead", hand: "left", pose: "open", startSeconds: 0, endSeconds: 1 })) }, { durationSeconds: 3 }), /at most 64/);
 });
+
+
+test("Blender cast validation rejects malformed and oversized nested cue arrays", () => {
+  assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "friend", actionCues: {} }] }, { durationSeconds: 3 }), /action cues must be an array/);
+  assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "friend", expressionCues: Array.from({ length: 65 }, () => ({ expression: "happy", startSeconds: 0, endSeconds: 1 })) }] }, { durationSeconds: 3 }), /expression cues must be an array/);
+});
