@@ -304,6 +304,7 @@ if particle_effect != "none":
 
 # Reusable prop objects are animated on a deterministic contact timeline.
 prop_objects = {}
+prop_radii = {}
 for interaction in cfg.get("propInteractions", []):
     prop_id = interaction["propId"]
     if prop_id not in prop_objects:
@@ -327,6 +328,7 @@ for interaction in cfg.get("propInteractions", []):
         prop.name = "Prop " + prop_id
         prop.data.materials.append(accent)
         prop_objects[prop_id] = prop
+        prop_radii[prop_id] = {"ball": 0.22, "box": 0.24, "book": 0.20, "cup": 0.14, "flower": 0.18, "wand": 0.08, "generic": 0.18}.get(prop_type, 0.18)
     prop = prop_objects[prop_id]
     start_frame = max(0, min(frames - 1, int(interaction["startSeconds"] * fps)))
     end_frame = max(start_frame + 1, min(frames - 1, int(interaction["endSeconds"] * fps)))
@@ -736,6 +738,39 @@ for prop_id, prop in prop_objects.items():
                     constraint.keyframe_insert(data_path="influence", frame=start_frame)
                     constraint.influence = 0.0
                     constraint.keyframe_insert(data_path="influence", frame=end_frame)
+
+# Resolve deterministic prop-to-prop overlaps after hand constraints and drop physics.
+if len(prop_objects) > 1:
+    prop_items = list(prop_objects.items())
+    for collision_frame in range(frames):
+        scene.frame_set(collision_frame)
+        bpy.context.view_layer.update()
+        for first_index in range(len(prop_items)):
+            first_id, first_prop = prop_items[first_index]
+            first_held = any(constraint.type == "CHILD_OF" and constraint.influence > 0.5 for constraint in first_prop.constraints)
+            for second_index in range(first_index + 1, len(prop_items)):
+                second_id, second_prop = prop_items[second_index]
+                second_held = any(constraint.type == "CHILD_OF" and constraint.influence > 0.5 for constraint in second_prop.constraints)
+                first_position = first_prop.matrix_world.translation.copy()
+                second_position = second_prop.matrix_world.translation.copy()
+                delta = second_position - first_position
+                distance = delta.length
+                minimum_distance = prop_radii[first_id] + prop_radii[second_id]
+                if distance >= minimum_distance:
+                    continue
+                direction = delta.normalized() if distance > 0.0001 else Vector((1, 0, 0))
+                correction = direction * (minimum_distance - distance + 0.001)
+                if not first_held and not second_held:
+                    first_prop.location -= correction * 0.5
+                    second_prop.location += correction * 0.5
+                    key(first_prop, collision_frame, location=first_prop.location.copy())
+                    key(second_prop, collision_frame, location=second_prop.location.copy())
+                elif not first_held:
+                    first_prop.location -= correction
+                    key(first_prop, collision_frame, location=first_prop.location.copy())
+                elif not second_held:
+                    second_prop.location += correction
+                    key(second_prop, collision_frame, location=second_prop.location.copy())
 
 # Smooth interpolation and render.
 for obj in scene.objects:
