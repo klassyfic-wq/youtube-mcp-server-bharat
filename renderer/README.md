@@ -18,7 +18,7 @@ The runtime requires persistent storage mounted at `/data`. On Cloud Run, mount 
 
 All endpoints require `Authorization: Bearer <RENDERER_SHARED_SECRET>`.
 
-- `GET /health`
+- `GET /health` returns `capabilities.blender3d: true` only when the Blender executable and fixed scene script are configured in the renderer image. Studio refuses Blender requests until this capability is advertised.
 - `POST /render` with `{ "jobId": "...", "manifest": { ... } }` returns HTTP 202 immediately.
 - `GET /jobs/:jobId` polls queued/rendering/preview_ready/failed status.
 - `GET /preview/:jobId` returns the MP4 once ready.
