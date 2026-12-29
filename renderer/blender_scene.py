@@ -586,8 +586,9 @@ for frame in range(0, frames):
             shot_location = shot_target + Vector((4.8, -10.8, 4.2))
             shot_target.x += 0.24
         elif shot == "orbit":
-            cue_progress = (t - camera_cue["startSeconds"]) / max(0.001, camera_cue["endSeconds"] - camera_cue["startSeconds"])
-            angle = (cue_progress - 0.5) * 0.62
+            cue_progress = max(0.0, min(1.0, (t - camera_cue["startSeconds"]) / max(0.001, camera_cue["endSeconds"] - camera_cue["startSeconds"])))
+            orbit_progress = cue_progress * cue_progress * (3.0 - 2.0 * cue_progress)
+            angle = (orbit_progress - 0.5) * 0.62
             shot_location = shot_target + Vector((6.8 * math.cos(angle), -12.5 * math.cos(angle) + 12.5 * math.sin(angle), 5.2))
         elif shot == "tracking":
             shot_location.x += math.sin((t - camera_cue["startSeconds"]) * 1.6) * 0.32
