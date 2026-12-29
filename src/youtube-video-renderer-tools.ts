@@ -244,6 +244,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const mimeType=result.mimeType??"audio/wav";
       if(pending.characterId){
         const cast=getTrackCast(track);
+        for(const castActor of cast){castActor.mouthCues=[];if(castActor.isLeadRig||castActor.id==="lead"||castActor.id===(track.characterSpec as Record<string,unknown>|undefined)?.id)delete track.mouthCues;if(castActor.action==="talk")castActor.action="idle";}
         const actor=cast.find(item=>item.id===pending.characterId||item.character&&typeof item.character==="object"&&(item.character as Record<string,unknown>).id===pending.characterId);
         if(!actor)throw new Error("The speaker is no longer in this scene cast; the generated audio was not attached.");
         await env.OAUTH_KV.put(speakerAudioKey(userId,jobId,sceneNumber,pending.characterId),result.audioBase64,{expirationTtl:30*24*60*60});
@@ -295,7 +296,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const encodedAudio=btoa(binary),audioMimeType=upstream.headers.get("x-audio-mime-type")||upstream.headers.get("content-type")||"audio/mpeg";
       const latencyHeader=upstream.headers.get("x-tts-latency-ms"),latencyMs=latencyHeader&&/^\\d{1,9}$/.test(latencyHeader)?Number(latencyHeader):undefined,actualVoice=upstream.headers.get("x-tts-voice")||undefined;
       if(characterId){
-        const cast=getTrackCast(track);if(!cast.length)throw new Error("Speaker-specific TTS requires a multi-character or Blender cast.");const actor=cast.find(item=>item.id===characterId||item.character&&typeof item.character==="object"&&(item.character as Record<string,unknown>).id===characterId);if(!actor)throw new Error("The selected character is not in this scene cast.");
+        const cast=getTrackCast(track);if(!cast.length)throw new Error("Speaker-specific TTS requires a multi-character or Blender cast.");for(const castActor of cast){castActor.mouthCues=[];if(castActor.isLeadRig||castActor.id==="lead"||castActor.id===(track.characterSpec as Record<string,unknown>|undefined)?.id)delete track.mouthCues;if(castActor.action==="talk")castActor.action="idle";}const actor=cast.find(item=>item.id===characterId||item.character&&typeof item.character==="object"&&(item.character as Record<string,unknown>).id===characterId);if(!actor)throw new Error("The selected character is not in this scene cast.");
         await env.OAUTH_KV.put(speakerAudioKey(userId,jobId,sceneNumber,characterId),encodedAudio,{expirationTtl:30*24*60*60});
         if(cast.length===1&&startSeconds===0){await env.OAUTH_KV.put(audioKey(userId,jobId,sceneNumber),encodedAudio,{expirationTtl:30*24*60*60});track.audioArtifactRef="local-tts-speaker";track.audioMimeType=audioMimeType;track.narrationText=speechText;}else{track.audioArtifactRef="pending-dialogue-mix";delete track.audioMimeType;}
         const dialogueTracks=Array.isArray(track.dialogueAudioTracks)?track.dialogueAudioTracks as Array<Record<string,unknown>>:[];
