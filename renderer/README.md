@@ -111,3 +111,32 @@ A manifest may set `renderMode: "blender_3d"` and provide a validated `character
 - This is a procedural starter character, not yet an imported production rig or photorealistic model. Custom licensed Blender rigs, detailed skin/hair/cloth shaders, physics simulations, and advanced facial shape-key libraries remain follow-up work.
 - Blender mode never enables paid AI image, video, motion or TTS providers. Existing local audio generation and per-scene dialogue assets remain the audio path. Rhubarb A–H/X viseme cues attached to the single cast member are passed into Blender and animate the mouth shape over time.
 - The output is a private preview only. No public upload is performed.
+
+
+### Blender 3D multi-character cast
+
+Blender scenes accept a lead character plus up to three additional cast members through the `actors` array. Each cast member has a unique safe ID, independent root placement and scale, its own action/expression, optional timed action cues, a per-character skin/hair/clothing/accent palette, and a dialogue text window. The renderer duplicates the articulated lead rig into independent object/action data for each cast member, then animates each duplicate on its own timeline. Timed dialogue opens that speaker's mouth while the dialogue window is active. This is a procedural rig-cloning path, not yet an imported humanoid retargeting system or phoneme-level lip-sync for each speaker; those remain separate implementation tasks.
+
+Example cast entry:
+
+```json
+{
+  "id": "friend",
+  "action": "wave",
+  "expression": "happy",
+  "positionX": -2,
+  "scale": 0.78,
+  "dialogue": "Namaskar Mitra!",
+  "dialogueStartSeconds": 1.2,
+  "dialogueDurationSeconds": 1.4,
+  "palette": {
+    "body": "#d9a06c",
+    "hair": "#342b2a",
+    "clothing": "#4e79a7",
+    "accent": "#f0c45b"
+  },
+  "actionCues": [
+    { "action": "talk", "startSeconds": 1.2, "endSeconds": 2.6 }
+  ]
+}
+```
