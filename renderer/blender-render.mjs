@@ -32,6 +32,7 @@ export function validateBlenderScene(scene, options = {}) {
     if (targetActorId && !/^[a-z0-9_-]{1,64}$/i.test(targetActorId)) throw new Error("Blender camera cue target actor ID is invalid.");
     return { shot: cue.shot, startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, blendSeconds, targetActorId: targetActorId === leadActorId ? "lead" : targetActorId };
   }).sort((a,b) => a.startSeconds - b.startSeconds) : [];
+  const leadActorId = typeof scene.character.id === "string" ? scene.character.id : "lead";
   const durationSeconds = Number(options.durationSeconds ?? scene.durationSeconds);
   const width = Number(options.width ?? 1280);
   const height = Number(options.height ?? 720);
@@ -50,7 +51,6 @@ export function validateBlenderScene(scene, options = {}) {
   const lookPreset = scene.lookPreset ?? "cinematic";
   if (!["cinematic","warm","night","magic","studio","dramatic","softbox","golden-hour"].includes(lookPreset)) throw new Error("Unsupported Blender lighting preset.");
   const motionCues = validateMotionCues(scene.motionCues, durationSeconds);
-  const leadActorId = typeof scene.character.id === "string" ? scene.character.id : "lead";
   const propInteractions = validatePropInteractions(scene.propInteractions, durationSeconds).map(item => ({ ...item, actorId: item.actorId === leadActorId ? "lead" : item.actorId }));
   const handCues = Array.isArray(scene.handCues) ? scene.handCues.slice(0, 64).map(cue => {
     if (!cue || typeof cue.actorId !== "string" || !/^[a-z0-9_-]{1,64}$/i.test(cue.actorId) ||
@@ -130,7 +130,7 @@ export function validateBlenderScene(scene, options = {}) {
       eyes: color(scene.character.appearance?.eyeColor, "#292525")
     },
     environment: ["meadow","forest","city","space","beach","room","mountain"].includes(scene.background?.environment) ? scene.background.environment : "meadow",
-    lookPreset: ["cinematic","warm","night","magic","studio"].includes(scene.lookPreset) ? scene.lookPreset : "cinematic",
+    lookPreset: ["cinematic","warm","night","magic","studio","dramatic","softbox","golden-hour"].includes(scene.lookPreset) ? scene.lookPreset : "cinematic",
     particleEffect: ["none","magic","sparkles","dust","rain"].includes(scene.particleEffect) ? scene.particleEffect : "none",
     cameraMovement: ["automatic","static","slow-pan","push-in","tracking"].includes(scene.cameraMovement) ? scene.cameraMovement : "automatic",
     cameraSpec: {
