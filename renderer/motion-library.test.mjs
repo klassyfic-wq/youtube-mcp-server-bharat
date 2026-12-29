@@ -1,0 +1,34 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { listMotionClips, resolveMotionClip, validateMotionCues, validatePropInteractions } from "./motion-library.mjs";
+
+test("reusable locomotion and action clips expose stable profiles", () => {
+  const clips = listMotionClips();
+  for (const name of ["walk","run","dance","jump","sit"]) {
+    const clip = clips.find(item => item.name === name);
+    assert.ok(clip, name + " clip is registered");
+    assert.ok(clip.duration > 0);
+  }
+  assert.equal(resolveMotionClip("run", { speed: 2 }).duration, 0.36);
+});
+
+test("motion cues are bounded, sorted and resolve clip parameters", () => {
+  const cues = validateMotionCues([
+    { action: "sit", startSeconds: 2, endSeconds: 3 },
+    { action: "walk", startSeconds: 0, endSeconds: 2, speed: 1.25 }
+  ], 3);
+  assert.equal(cues[0].name, "walk");
+  assert.equal(cues[0].speed, 1.25);
+  assert.throws(() => validateMotionCues([{ action: "fly", startSeconds: 0, endSeconds: 1 }], 3));
+  assert.throws(() => validateMotionCues([{ action: "run", startSeconds: 0, endSeconds: 4 }], 3));
+});
+
+test("prop interactions require safe IDs, supported states and in-scene timing", () => {
+  const items = validatePropInteractions([
+    { actorId: "hero", propId: "book1", propType: "book", state: "grip", startSeconds: 1, endSeconds: 2 }
+  ], 3);
+  assert.equal(items[0].hand, "right");
+  assert.throws(() => validatePropInteractions([
+    { actorId: "../hero", propId: "book1", propType: "book", state: "grip", startSeconds: 1, endSeconds: 2 }
+  ], 3));
+});
