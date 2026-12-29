@@ -152,7 +152,7 @@ const StudioPlanSchema = z.object({
       dialogueStartSeconds: z.number().min(0).max(30).optional(),
       gazeTarget: z.string().max(64).optional(),
       actionCues: z.array(z.object({startSeconds:z.number().min(0).max(30),endSeconds:z.number().min(0).max(30),action:z.enum(["idle","wave","talk","walk","run","jump","dance","point","turn","sit"])})).max(20).optional(),
-      expressionCues: z.array(z.object({startSeconds:z.number().min(0).max(30),endSeconds:z.number().min(0).max(30),expression:z.enum(["happy","sad","surprised","angry","thinking","neutral"])})).max(20).optional(),
+      expressionCues: z.array(z.object({startSeconds:z.number().min(0).max(30),endSeconds:z.number().min(0).max(30),expression:z.enum(["happy","sad","surprised","angry","thinking","neutral"]),blendSeconds:z.number().min(0).max(1).optional()})).max(20).optional(),
     })).max(4).optional(),
     interactions: z.array(z.object({
       actorId: z.string().max(64), targetId: z.string().max(64),
@@ -371,9 +371,11 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
             dialogueStartSeconds: actor.dialogueStartSeconds,
             actionCues: actor.actionCues?.map(cue => ({ action: cue.action, startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, blendSeconds: 0.22 })),
             mouthCues: actor.mouthCues,
+            expressionCues: actor.expressionCues?.map(cue => ({ ...cue, blendSeconds: cue.blendSeconds ?? 0.2 })),
           };
         }) : undefined;
         const leadMotionCues = input.characterEngine === "blender_3d" ? (lead?.actionCues ?? []).map(cue => ({ action: cue.action, startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, speed: 1, intensity: 1, blendSeconds: 0.22 })) : undefined;
+        const leadExpressionCues = input.characterEngine === "blender_3d" ? (lead?.expressionCues ?? []).map(cue => ({ ...cue, blendSeconds: cue.blendSeconds ?? 0.2 })) : undefined;
         return {
           sceneNumber: scene.sceneNumber, startSeconds: start, durationSeconds: scene.durationSeconds,
           narrationText: scene.narration, onScreenText: scene.onScreenText,
@@ -381,7 +383,7 @@ export function registerTopicVideoOrchestrator(server: McpServer, authProps: Pro
           characterAction: lead?.action ?? scene.characterAction,
           characterExpression: lead?.expression ?? scene.characterExpression,
           backgroundSpec: scene.backgroundSpec,
-          ...(input.characterEngine === "blender_3d" ? { actors: blenderActors ?? [], motionCues: leadMotionCues ?? [], rigProfile: savedCharacterMetadata?.rigProfile ?? "stylized" } : {}),
+          ...(input.characterEngine === "blender_3d" ? { actors: blenderActors ?? [], motionCues: leadMotionCues ?? [], expressionCues: leadExpressionCues ?? [], rigProfile: savedCharacterMetadata?.rigProfile ?? "stylized" } : {}),
           ...(scene.sceneCast.length >= 1 ? { sceneSpec: { title: scene.onScreenText, characters: scene.sceneCast, interactions: scene.interactions ?? [], cameraSpec: scene.cameraSpec, backgroundSpec: scene.backgroundSpec } } : {}),
           transition: scene.transition
         };
