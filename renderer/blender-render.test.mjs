@@ -60,6 +60,13 @@ test("Blender cast validation rejects duplicate IDs, invalid timing and more tha
   assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }] }, { durationSeconds: 3 }), /up to three additional cast members/);
 });
 
+test("Blender eyelid animation uses smooth staggered blink envelopes", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /def blink_envelope\(frame, fps, offset=0\)/);
+  assert.match(source, /return 1\.0 - 0\.92 \* smooth\(phase \/ 2\.0\)/);
+  assert.match(source, /blink_envelope\(frame, fps, offset=\(actor_index \+ 1\)/);
+});
+
 test("Blender lead and cast rigs receive subtle head acting keyframes", async () => {
   const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
   assert.match(source, /head_pivot\.keyframe_insert\(data_path="rotation_euler", frame=frame\)/);
