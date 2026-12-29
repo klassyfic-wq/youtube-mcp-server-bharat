@@ -503,6 +503,7 @@ async function render(jobId, manifest, edits = {}) {
             cameraMovement: manifest.cameraMovement || "automatic",
             cameraCues: track.cameraCues,
             rigProfile: track.rigProfile,
+            assetProvenance: track.assetProvenance,
             motionCues: track.motionCues,
             handCues: track.handCues,
             expressionCues: track.expressionCues,
