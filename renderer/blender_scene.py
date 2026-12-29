@@ -419,114 +419,6 @@ for interaction in sorted(cfg.get("propInteractions", []), key=lambda item: (ite
         prop.location = hand_position
         prop.keyframe_insert(data_path="location", frame=start_frame)
 
-# Child Of constraints attach props to the real wrist pivots. Transfers cross-fade
-# ownership; release holds the final hand pose until the last frame before detaching.
-for prop_id, prop in prop_objects.items():
-    interactions = prop_interactions[prop_id]
-    for interaction in interactions:
-        actor_id = interaction.get("actorId", "lead")
-        if actor_id not in hand_targets:
-            raise RuntimeError("Prop interaction references an unknown actor: " + str(actor_id))
-        hand_name = "left" if interaction.get("hand") == "left" else "right"
-        hand_target = hand_targets[actor_id][hand_name]
-        start_frame = max(0, min(frames - 1, int(round(interaction["startSeconds"] * fps))))
-        end_frame = max(start_frame + 1, min(frames - 1, int(round(interaction["endSeconds"] * fps))))
-        if interaction["state"] in ("grip", "transfer"):
-            previous_constraints = [item for item in prop.constraints if item.type == "CHILD_OF"]
-            for previous in previous_constraints:
-                previous.influence = 1.0
-                previous.keyframe_insert(data_path="influence", frame=start_frame)
-                previous.influence = 0.0
-                previous.keyframe_insert(data_path="influence", frame=end_frame)
-            scene.frame_set(start_frame)
-            bpy.context.view_layer.update()
-            prop_world_at_grip = prop.matrix_world.copy()
-            hand_world_at_grip = hand_target.matrix_world.copy()
-            scene.frame_set(0)
-            bpy.context.view_layer.update()
-            constraint = prop.constraints.new(type="CHILD_OF")
-            constraint.name = "Grip " + prop_id + " " + actor_id + " " + hand_name
-            constraint.target = hand_target
-            constraint.inverse_matrix = hand_world_at_grip.inverted() @ prop_world_at_grip
-            constraint.influence = 0.0
-            constraint.keyframe_insert(data_path="influence", frame=start_frame)
-            constraint.influence = 1.0
-            constraint.keyframe_insert(data_path="influence", frame=end_frame)
-        elif interaction["state"] == "release":
-            for constraint in prop.constraints:
-                if constraint.type == "CHILD_OF":
-                    constraint.influence = 1.0
-                    constraint.keyframe_insert(data_path="influence", frame=start_frame)
-                    constraint.keyframe_insert(data_path="influence", frame=max(start_frame, end_frame - 1))
-                    constraint.influence = 0.0
-                    constraint.keyframe_insert(data_path="influence", frame=end_frame)
-
-# After release, integrate gravity and a damped ground bounce until the next grip.
-for prop_id, prop in prop_objects.items():
-    interactions = prop_interactions[prop_id]
-    for interaction_index, interaction in enumerate(interactions):
-        if interaction["state"] != "release":
-            continue
-        end_frame = max(0, min(frames - 1, int(round(interaction["endSeconds"] * fps))))
-        next_grip_frame = next((
-            max(0, min(frames - 1, int(round(next_item["startSeconds"] * fps))))
-            for next_item in interactions[interaction_index + 1:]
-            if next_item["state"] in ("grip", "transfer")
-        ), frames - 1)
-        scene.frame_set(max(0, end_frame - 1))
-        bpy.context.view_layer.update()
-        position = prop.matrix_world.translation.copy()
-        prop.location = position
-        prop.keyframe_insert(data_path="location", frame=end_frame)
-        velocity = Vector((0.10 if interaction.get("hand") == "right" else -0.10, 0.0, -0.35))
-        collision_radius = prop_radii[prop_id]
-        for physics_frame in range(end_frame + 1, max(end_frame + 1, next_grip_frame)):
-            velocity.z -= 9.81 / fps
-            position += velocity / fps
-            if position.z < collision_radius:
-                position.z = collision_radius
-                if abs(velocity.z) > 0.55:
-                    velocity.z = -velocity.z * 0.34
-                    velocity.x *= 0.78
-                else:
-                    velocity.z = 0.0
-                    velocity.x *= 0.88
-            prop.location = position
-            prop.keyframe_insert(data_path="location", frame=physics_frame)
-
-# Resolve deterministic prop-to-prop overlaps after hand constraints and drop physics.
-if len(prop_objects) > 1:
-    prop_items = list(prop_objects.items())
-    for collision_frame in range(frames):
-        scene.frame_set(collision_frame)
-        bpy.context.view_layer.update()
-        for first_index in range(len(prop_items)):
-            first_id, first_prop = prop_items[first_index]
-            first_held = any(constraint.type == "CHILD_OF" and constraint.influence > 0.5 for constraint in first_prop.constraints)
-            for second_index in range(first_index + 1, len(prop_items)):
-                second_id, second_prop = prop_items[second_index]
-                second_held = any(constraint.type == "CHILD_OF" and constraint.influence > 0.5 for constraint in second_prop.constraints)
-                first_position = first_prop.matrix_world.translation.copy()
-                second_position = second_prop.matrix_world.translation.copy()
-                delta = second_position - first_position
-                distance = delta.length
-                minimum_distance = prop_radii[first_id] + prop_radii[second_id]
-                if distance >= minimum_distance:
-                    continue
-                direction = delta.normalized() if distance > 0.0001 else Vector((1, 0, 0))
-                correction = direction * (minimum_distance - distance + 0.001)
-                if not first_held and not second_held:
-                    first_prop.location -= correction * 0.5
-                    second_prop.location += correction * 0.5
-                    key(first_prop, collision_frame, location=first_prop.location.copy())
-                    key(second_prop, collision_frame, location=second_prop.location.copy())
-                elif not first_held:
-                    first_prop.location -= correction
-                    key(first_prop, collision_frame, location=first_prop.location.copy())
-                elif not second_held:
-                    second_prop.location += correction
-                    key(second_prop, collision_frame, location=second_prop.location.copy())
-
 # Animate character root, arms, hands and legs. Frames are deterministic.
 base_action = cfg["action"]
 motion_cues = cfg.get("motionCues", [])
@@ -888,14 +780,10 @@ if cast:
                 actor_mouth.scale = (0.16, 0.045, 0.055)
             actor_mouth.keyframe_insert(data_path="scale", frame=frame)
 
-# Attach held props to the requested character hand with animated Child Of
-# constraints. Grip begins the attachment; transfer changes the owning hand;
-# release detaches so the prop can follow its authored drop trajectory.
+# Child Of constraints attach props to the real wrist pivots. Transfers cross-fade
+# ownership; release holds the final hand pose until the last frame before detaching.
 for prop_id, prop in prop_objects.items():
-    interactions = sorted(
-        [item for item in cfg.get("propInteractions", []) if item["propId"] == prop_id],
-        key=lambda item: (item["startSeconds"], item["endSeconds"])
-    )
+    interactions = prop_interactions[prop_id]
     for interaction in interactions:
         actor_id = interaction.get("actorId", "lead")
         if actor_id not in hand_targets:
@@ -903,15 +791,14 @@ for prop_id, prop in prop_objects.items():
         hand_name = "left" if interaction.get("hand") == "left" else "right"
         hand_target = hand_targets[actor_id][hand_name]
         start_frame = max(0, min(frames - 1, int(round(interaction["startSeconds"] * fps))))
-        end_frame = max(start_frame, min(frames - 1, int(round(interaction["endSeconds"] * fps))))
+        end_frame = max(start_frame + 1, min(frames - 1, int(round(interaction["endSeconds"] * fps))))
         if interaction["state"] in ("grip", "transfer"):
-            # Fade out the previous owner before fading in the new hand.
-            for previous in prop.constraints:
-                if previous.type == "CHILD_OF":
-                    previous.influence = 1.0
-                    previous.keyframe_insert(data_path="influence", frame=max(0, start_frame - 1))
-                    previous.influence = 0.0
-                    previous.keyframe_insert(data_path="influence", frame=start_frame)
+            previous_constraints = [item for item in prop.constraints if item.type == "CHILD_OF"]
+            for previous in previous_constraints:
+                previous.influence = 1.0
+                previous.keyframe_insert(data_path="influence", frame=start_frame)
+                previous.influence = 0.0
+                previous.keyframe_insert(data_path="influence", frame=end_frame)
             scene.frame_set(start_frame)
             bpy.context.view_layer.update()
             prop_world_at_grip = prop.matrix_world.copy()
@@ -931,8 +818,42 @@ for prop_id, prop in prop_objects.items():
                 if constraint.type == "CHILD_OF":
                     constraint.influence = 1.0
                     constraint.keyframe_insert(data_path="influence", frame=start_frame)
+                    constraint.keyframe_insert(data_path="influence", frame=max(start_frame, end_frame - 1))
                     constraint.influence = 0.0
                     constraint.keyframe_insert(data_path="influence", frame=end_frame)
+
+# After release, integrate gravity and a damped ground bounce until the next grip.
+for prop_id, prop in prop_objects.items():
+    interactions = prop_interactions[prop_id]
+    for interaction_index, interaction in enumerate(interactions):
+        if interaction["state"] != "release":
+            continue
+        end_frame = max(0, min(frames - 1, int(round(interaction["endSeconds"] * fps))))
+        next_grip_frame = next((
+            max(0, min(frames - 1, int(round(next_item["startSeconds"] * fps))))
+            for next_item in interactions[interaction_index + 1:]
+            if next_item["state"] in ("grip", "transfer")
+        ), frames - 1)
+        scene.frame_set(max(0, end_frame - 1))
+        bpy.context.view_layer.update()
+        position = prop.matrix_world.translation.copy()
+        prop.location = position
+        prop.keyframe_insert(data_path="location", frame=end_frame)
+        velocity = Vector((0.10 if interaction.get("hand") == "right" else -0.10, 0.0, -0.35))
+        collision_radius = prop_radii[prop_id]
+        for physics_frame in range(end_frame + 1, max(end_frame + 1, next_grip_frame)):
+            velocity.z -= 9.81 / fps
+            position += velocity / fps
+            if position.z < collision_radius:
+                position.z = collision_radius
+                if abs(velocity.z) > 0.55:
+                    velocity.z = -velocity.z * 0.34
+                    velocity.x *= 0.78
+                else:
+                    velocity.z = 0.0
+                    velocity.x *= 0.88
+            prop.location = position
+            prop.keyframe_insert(data_path="location", frame=physics_frame)
 
 # Resolve deterministic prop-to-prop overlaps after hand constraints and drop physics.
 if len(prop_objects) > 1:
