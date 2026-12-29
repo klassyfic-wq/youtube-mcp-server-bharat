@@ -39,7 +39,8 @@ export function validateBlenderScene(scene, options = {}) {
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 320 || height < 180 || width > 1920 || height > 1920) throw new Error("Blender render dimensions must be within 320x180 and 1920x1920.");
   if (![24,30].includes(fps)) throw new Error("Blender frame rate must be 24 or 30.");
   const motionProfile = resolveMotionClip(action, scene.motionProfile ?? {});
-  const rigProfile = resolveRigProfile(scene.rigProfile ?? scene.character.rigProfile ?? "stylized");
+  const rigInput = scene.rigProfile ?? scene.character.rigProfile ?? "stylized";
+  const rigProfile = typeof rigInput === "string" ? resolveRigProfile(rigInput) : resolveRigProfile(rigInput?.name ?? "stylized", rigInput);
   const motionCues = validateMotionCues(scene.motionCues, durationSeconds);
   const propInteractions = validatePropInteractions(scene.propInteractions, durationSeconds);
   const actorIds = new Set();
