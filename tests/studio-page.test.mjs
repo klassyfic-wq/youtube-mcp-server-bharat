@@ -23,6 +23,8 @@ test("Studio page serves a no-store HTML brief preview on GET", async () => {
   assert.match(html, /scene-editor/);
   assert.match(html, /renderSceneEditor/);
   assert.match(html, /Save scene revision/);
+  assert.match(html, /Natural-language revision/);
+  assert.match(html, /instructions:instructions.value.trim/);
   assert.match(html, /characterAction/);
   assert.match(html, /characterExpression/);
   assert.match(html, /creative-instructions/);
