@@ -43,3 +43,27 @@ test("media QA rejects an all-silent audio stream", async () => {
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("media QA rejects audio that exceeds the clipping ceiling", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "klassyfic-media-qa-clipping-"));
+  try {
+    const commands = await createQaCommands(directory, "-12.0", "-0.02");
+    const result = await inspectMediaFile({ file: path.join(directory, "clipped.mp4"), ffprobeBin: commands.ffprobe, ffmpegBin: commands.ffmpeg });
+    assert.equal(result.status, "fail");
+    assert.equal(result.checks.find(item => item.name === "audio_clipping").status, "fail");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("media QA rejects an audio stream with inaudible average level", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "klassyfic-media-qa-quiet-"));
+  try {
+    const commands = await createQaCommands(directory, "-70.0", "-20.0");
+    const result = await inspectMediaFile({ file: path.join(directory, "quiet.mp4"), ffprobeBin: commands.ffprobe, ffmpegBin: commands.ffmpeg });
+    assert.equal(result.status, "fail");
+    assert.equal(result.checks.find(item => item.name === "audio_level").status, "fail");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
