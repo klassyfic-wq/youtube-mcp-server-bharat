@@ -24,6 +24,10 @@ test("Studio page serves a no-store HTML brief preview on GET", async () => {
   assert.match(html, /renderSceneEditor/);
   assert.match(html, /Save scene revision/);
   assert.match(html, /Natural-language revision/);
+  assert.match(html, /Soundscape · music \/ ambience \/ SFX/);
+  assert.match(html, /mix_video_scene_soundscape/);
+  assert.match(html, /audioFileToBase64/);
+  assert.match(html, /Restore dialogue-only audio/);
   assert.match(html, /instructions:instructions.value.trim/);
   assert.match(html, /characterAction/);
   assert.match(html, /characterExpression/);
