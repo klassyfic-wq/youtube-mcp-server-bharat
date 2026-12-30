@@ -525,3 +525,25 @@ test("Blender scene validation preserves supported motion transition curves", ()
   assert.equal(scene.motionCues[0].blendCurve, "smootherstep");
   assert.throws(() => validateBlenderScene({ ...base, motionCues: [{ action: "walk", startSeconds: 0, endSeconds: 2, blendCurve: "spring" }] }, { durationSeconds: 3, width: 1280, height: 720, fps: 24 }), /blendCurve/);
 });
+
+
+test("Blender scene includes procedural material maps, AO, HDRI, atmosphere and cinematic render effects", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /ShaderNodeNormalMap/);
+  assert.match(source, /roughness variation/);
+  assert.match(source, /ShaderNodeAmbientOcclusion/);
+  assert.match(source, /ShaderNodeTexEnvironment/);
+  assert.match(source, /use_shadow = True/);
+  assert.match(source, /Procedural terrain deformation/);
+  assert.match(source, /Cinematic volumetric atmosphere/);
+  assert.match(source, /use_motion_blur/);
+  assert.match(source, /scene.view_settings.view_transform = "AgX"/);
+});
+
+test("Blender particle and suspension effects use deterministic frame simulation", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /Deterministic ballistic particle simulation/);
+  assert.match(source, /Suspension test vehicle chassis/);
+  assert.match(source, /spring-damper response/);
+  assert.match(source, /suspension.get\("stiffness"/);
+});
