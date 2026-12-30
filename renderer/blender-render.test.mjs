@@ -863,3 +863,8 @@ test("Blender scene script requires a compatible AgX-capable runtime", async () 
   assert.match(source, /bpy\.app\.version < \(3, 0, 0\)/);
   assert.match(source, /Blender 3\.0 or newer is required/);
 });
+
+test("Blender renderer image build rejects runtimes older than 3.0", async () => {
+  const dockerfile = await readFile(new URL("./Dockerfile", import.meta.url), "utf8");
+  assert.match(dockerfile, /assert bpy\.app\.version >= \(3, 0, 0\)/);
+});
