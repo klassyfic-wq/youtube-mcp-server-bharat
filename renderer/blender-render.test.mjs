@@ -868,3 +868,11 @@ test("Blender renderer image build rejects runtimes older than 3.0", async () =>
   const dockerfile = await readFile(new URL("./Dockerfile", import.meta.url), "utf8");
   assert.match(dockerfile, /assert bpy\.app\.version >= \(3, 0, 0\)/);
 });
+
+test("Blender color management selects AgX when available and falls back to Filmic", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /if "AgX" in valid_transforms:/);
+  assert.match(source, /elif "Filmic" in valid_transforms:/);
+  assert.match(source, /scene\.view_settings\.view_transform = "Standard"/);
+  assert.match(source, /elif "Medium High Contrast" in valid_looks:/);
+});
