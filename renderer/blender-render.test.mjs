@@ -613,3 +613,12 @@ test('Blender procedural material graph applies configurable normal and roughnes
   assert.match(source, /ShaderNodeNormalMap/);
   assert.match(source, /ShaderNodeTexNoise/);
 });
+
+
+test('Blender particle integration applies exponential drag and ground bounce', async () => {
+  const source = await readFile(new URL('./blender_scene.py', import.meta.url), 'utf8');
+  assert.match(source, /particle_drag =/);
+  assert.match(source, /particle_restitution =/);
+  assert.match(source, /math\.exp\(-particle_drag \* dt\)/);
+  assert.match(source, /velocity_z = -velocity_z \* particle_restitution/);
+});
