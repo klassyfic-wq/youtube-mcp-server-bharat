@@ -697,7 +697,7 @@ const app = http.createServer(async (req,res) => {
     if (req.method === "POST" && url.pathname === "/v1/audio/mix") {
       const payload = await body(req, 24 * 1024 * 1024);
       const mixed = Array.isArray(payload.soundscapeTracks)
-        ? await mixSoundscapeTracks({ tracks: payload.soundscapeTracks, ducking: payload.ducking !== false })
+        ? await mixSoundscapeTracks({ tracks: payload.soundscapeTracks, ducking: payload.ducking !== false, duckingSettings: payload.duckingSettings ?? {} })
         : await mixDialogueTracks({ tracks: payload.tracks });
       res.writeHead(200, { "content-type": mixed.mimeType, "content-length": mixed.bytes.length, "cache-control": "private, no-store", "x-content-type-options": "nosniff", "x-audio-provider": mixed.provider, "x-audio-mime-type": mixed.mimeType });
       return res.end(mixed.bytes);
