@@ -270,3 +270,11 @@ test('Studio exposes particle drag and ground restitution controls', async () =>
   assert.match(source, /Particle ground restitution/);
   assert.match(source, /restitution:Number\(renderFxFields\.particleBounce\.value\)/);
 });
+
+
+test('Studio exposes volumetric scattering and glow controls', async () => {
+  const source = await readFile(new URL('../src/studio-page.ts', import.meta.url), 'utf8');
+  assert.match(source, /Volumetric light scattering/);
+  assert.match(source, /Volumetric glow/);
+  assert.match(source, /volumetricAnisotropy:Number/);
+});
