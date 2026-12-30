@@ -1239,7 +1239,7 @@ if cast:
             elif object_name.startswith(("Elbow pivot ", "Wrist pivot ")):
                 clone.location *= profile_ratio("armLength")
             elif object_name.startswith("Hip pivot "):
-                scale_axis(clone, 0, profile_ratio("shoulderWidth"))
+                scale_axis(clone, 0, profile_ratio("hipWidth"))
             elif object_name.startswith(("Knee pivot ", "Ankle pivot ")):
                 scale_axis(clone, 2, profile_ratio("legLength"))
             elif object_name.startswith(("Upper arm ", "Forearm ")):

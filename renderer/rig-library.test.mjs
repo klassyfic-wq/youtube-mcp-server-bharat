@@ -23,3 +23,15 @@ test("expanded rig profiles expose distinct athletic, long-limbed and miniature 
   assert.ok(longLimbed.armLength > 1.2 && longLimbed.legLength > 1.2);
   assert.ok(miniature.headScale > 1.2 && miniature.handScale > 1.1);
 });
+
+
+test("reusable rig profiles expose independent hip width proportions", () => {
+  const stylized = resolveRigProfile("stylized");
+  const chibi = resolveRigProfile("chibi");
+  const athletic = resolveRigProfile("athletic");
+  assert.equal(stylized.hipWidth, 1);
+  assert.ok(chibi.hipWidth < chibi.shoulderWidth);
+  assert.ok(athletic.hipWidth < athletic.shoulderWidth);
+  assert.equal(resolveRigProfile("heroic", { hipWidth: 1.24 }).hipWidth, 1.24);
+  assert.throws(() => resolveRigProfile("heroic", { hipWidth: 1.8 }), /between 0.65 and 1.4/);
+});

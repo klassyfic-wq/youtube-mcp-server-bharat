@@ -978,3 +978,9 @@ test('Blender terrain supports bounded multi-octave ridged relief', async () => 
   assert.match(schemaSource, /detail:z\.number\(\)\.int\(\)\.min\(0\)\.max\(6\)/);
   assert.match(schemaSource, /ridged:z\.boolean\(\)\.optional\(\)/);
 });
+
+
+test("cast rig hip pivots use the dedicated hip-width profile instead of shoulder width", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /object_name\.startswith\("Hip pivot "\):\s*scale_axis\(clone, 0, profile_ratio\("hipWidth"\)\)/);
+});

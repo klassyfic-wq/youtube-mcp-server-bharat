@@ -250,3 +250,6 @@ The QA pass reports integrated LUFS, loudness range and EBU true peak. Optional 
 
 
 The optional EBU parser treats integrated loudness, loudness range and true peak as independent measurements. A missing integrated-LUFS summary no longer suppresses an otherwise available true-peak measurement. Empty environment values are treated as unset rather than accidentally becoming numeric zero.
+
+
+Reusable rig proportions now separate shoulder width from hip width. Cast hip pivots scale from the dedicated hipWidth profile value, avoiding the previous assumption that shoulder breadth and pelvis breadth are identical. All six built-in profiles provide bounded hip-width proportions; custom rig overrides use the same 0.65–1.4 validation as the other dimensions.
