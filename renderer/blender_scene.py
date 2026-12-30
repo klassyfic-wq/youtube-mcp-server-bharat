@@ -70,8 +70,9 @@ if hasattr(scene.cycles, "use_light_tree"):
 scene.render.threads_mode = "FIXED"
 scene.render.threads = max(1, min(4, os.cpu_count() or 2))
 # Keep animation frames reproducible and avoid rebuilding static scene data
-# for every frame. Animated seed stays disabled to prevent temporal noise flicker.
-scene.cycles.seed = 0
+# for every frame. Preserve the bounded scene seed configured above; forcing
+# zero here silently discarded per-render seeds and made distinct renders share
+# the same Cycles sampling pattern. Animated seed stays disabled to avoid flicker.
 if hasattr(scene.cycles, "use_animated_seed"):
     scene.cycles.use_animated_seed = False
 scene.render.use_persistent_data = True
