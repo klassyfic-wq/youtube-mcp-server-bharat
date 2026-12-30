@@ -110,6 +110,13 @@ def configure_world_and_render():
                     raise ValueError("HDRI image dimensions are too small for environment lighting")
                 environment = world_nodes.new("ShaderNodeTexEnvironment")
                 environment.image = environment_image
+                texture_coordinates = world_nodes.new("ShaderNodeTexCoord")
+                hdri_mapping = world_nodes.new("ShaderNodeMapping")
+                hdri_mapping.inputs["Rotation"].default_value[2] = math.radians(
+                    max(-360.0, min(360.0, float(render_fx.get("hdriRotation", 0.0))))
+                )
+                world.node_tree.links.new(texture_coordinates.outputs["Generated"], hdri_mapping.inputs["Vector"])
+                world.node_tree.links.new(hdri_mapping.outputs["Vector"], environment.inputs["Vector"])
                 background.inputs["Strength"].default_value = hdri_strength
                 world.node_tree.links.new(environment.outputs["Color"], background.inputs["Color"])
             except (RuntimeError, OSError, ValueError) as error:
