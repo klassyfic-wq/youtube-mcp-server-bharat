@@ -222,7 +222,7 @@ For assets mounted into the renderer container, Studio accepts an optional tange
 
 ### Blender local texture and HDRI assets
 
-Optional tangent-space normal maps, roughness maps, and HDRI images are read only from paths under `BLENDER_ASSET_ROOTS`. The container defaults this allowlist to `/data`; mount/copy approved assets there and pass their absolute paths in the render settings. Multiple roots may be supplied as a platform path-separated environment value. Paths outside the allowlist, missing files, and unreadable images fall back to procedural materials or the procedural world background with a warning. The renderer never downloads texture or HDRI files.
+Optional tangent-space normal maps, roughness maps, and HDRI images are read only from paths under `BLENDER_ASSET_ROOTS`. The container defaults this allowlist to `/data`; mount/copy approved assets there and pass their absolute paths in the render settings. Multiple roots may be supplied as a platform path-separated environment value. Paths outside the allowlist, missing files, and unreadable images fall back to procedural materials or the procedural world background with a warning. HDRI orientation can be adjusted with the bounded Studio rotation control. The renderer never downloads texture or HDRI files.
 
 
 ### Blender Cycles render quality
