@@ -798,3 +798,8 @@ test("Blender adapter prefers a scene HDRI path and falls back to the mounted en
   const schema = await readFile(new URL("../src/youtube-video-renderer-tools.ts", import.meta.url), "utf8");
   assert.match(schema, /hdriPath:z\.string\(\)\.max\(1024\)\.optional\(\)/);
 });
+
+test("Blender scene config preserves the selected mounted HDRI image path", async () => {
+  const value = validateBlenderScene({ ...base, renderFx: { useHdri: true, hdriPath: "/data/assets/studio-sky.exr" } }, { durationSeconds: 3 });
+  assert.equal(value.renderFx.hdriPath, "/data/assets/studio-sky.exr");
+});
