@@ -250,7 +250,11 @@ function renderSceneEditor(scenePlan,editable=false){
   const cameraPathPanel=document.createElement('details');cameraPathPanel.style.cssText='margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:8px';
   const cameraPathSummary=document.createElement('summary');cameraPathSummary.textContent='Advanced 3D camera path · start/end framing';cameraPathPanel.append(cameraPathSummary);
   const priorCameraPaths=Array.isArray(scene.cameraPathCues)?scene.cameraPathCues:[];
-  const priorPath=priorCameraPaths[0]||null;
+  let selectedPathIndex=priorCameraPaths.length?0:-1;
+  const pathSelect=document.createElement('select');pathSelect.style.cssText='display:block;width:100%;margin:6px 0';
+  const refreshPathOptions=()=>{pathSelect.replaceChildren();priorCameraPaths.forEach((cue,index)=>pathSelect.add(new Option('Camera path '+(index+1)+' · '+Number(cue.startSeconds||0).toFixed(1)+'–'+Number(cue.endSeconds||0).toFixed(1)+' sec',String(index)));pathSelect.add(new Option('New camera path','new'));pathSelect.value=selectedPathIndex>=0?String(selectedPathIndex):'new';};
+  refreshPathOptions();cameraPathPanel.append(pathSelect);
+  const priorPath=selectedPathIndex>=0?priorCameraPaths[selectedPathIndex]:null;
   const priorPoints=Array.isArray(priorPath?.waypoints)?priorPath.waypoints:[];
   const pathStart=priorPoints[0]||{x:6,y:-11,z:5};
   const pathEnd=priorPoints[priorPoints.length-1]||{x:4.5,y:-9.5,z:4.5};
@@ -275,6 +279,14 @@ function renderSceneEditor(scenePlan,editable=false){
   const pathAddButton=document.createElement('button');pathAddButton.type='button';pathAddButton.className='secondary';pathAddButton.textContent='Add camera waypoint';cameraPathPanel.append(pathAddButton);
   for(const point of (priorPoints.length>=2?priorPoints:[pathStart,pathEnd]))addPathWaypoint(point);
   pathAddButton.addEventListener('click',()=>addPathWaypoint(pathWaypointRows[pathWaypointRows.length-1]?.inputs?Object.fromEntries(Object.entries(pathWaypointRows[pathWaypointRows.length-1].inputs).map(([key,input])=>[key,Number(input.value)])):undefined));
+  const pathActions=document.createElement('div');pathActions.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin:8px 0';
+  const newPathButton=document.createElement('button');newPathButton.type='button';newPathButton.className='secondary';newPathButton.textContent='New camera path';
+  const deletePathButton=document.createElement('button');deletePathButton.type='button';deletePathButton.className='secondary';deletePathButton.textContent='Delete selected path';
+  const loadPath=(index)=>{selectedPathIndex=index;const cue=index>=0?priorCameraPaths[index]:null;pathEnabled.checked=!!cue;pathStartTime.value=String(cue?.startSeconds??0);pathEndTime.value=String(cue?.endSeconds??scene.durationSeconds??10);for(const item of pathWaypointRows)item.row.remove();pathWaypointRows.splice(0);const points=Array.isArray(cue?.waypoints)&&cue.waypoints.length>=2?cue.waypoints:[{x:6,y:-11,z:5,targetX:0,targetY:0,targetZ:2.2,zoom:1},{x:4.5,y:-9.5,z:4.5,targetX:0,targetY:0,targetZ:2.2,zoom:1}];for(const point of points.slice(0,12))addPathWaypoint(point);refreshPathOptions();deletePathButton.disabled=index<0;};
+  pathSelect.addEventListener('change',()=>loadPath(pathSelect.value==='new'?-1:Number(pathSelect.value)));
+  newPathButton.addEventListener('click',()=>loadPath(-1));
+  deletePathButton.addEventListener('click',()=>{if(selectedPathIndex<0)return;priorCameraPaths.splice(selectedPathIndex,1);loadPath(priorCameraPaths.length?Math.min(selectedPathIndex,priorCameraPaths.length-1):-1);});
+  pathActions.append(newPathButton,deletePathButton);cameraPathPanel.append(pathActions);deletePathButton.disabled=selectedPathIndex<0;
   const pathHint=document.createElement('p');pathHint.className='hint';pathHint.textContent='Author 2–12 camera waypoints with position, focus target and zoom. The renderer interpolates a smooth Catmull–Rom path between them.';cameraPathPanel.append(pathHint);card.append(cameraPathPanel);
   const rig=document.createElement('select');for(const value of ['stylized','chibi','heroic','athletic','long-limbed','miniature'])rig.add(new Option(value,value));rig.value=scene.rigProfile||'stylized';field('Reusable 3D character rig',rig);
   const lighting=document.createElement('select');for(const value of ['cinematic','warm','night','magic','studio','dramatic','softbox','golden-hour'])lighting.add(new Option(value,value));lighting.value=scene.lookPreset||'cinematic';field('3D lighting preset',lighting);
@@ -406,7 +418,8 @@ function renderSceneEditor(scenePlan,editable=false){
    if(legIkEnabled.checked&&(!Number.isFinite(Number(legIkY.value))||Number(legIkY.value)<-3||Number(legIkY.value)>3||!Number.isFinite(Number(legIkZ.value))||Number(legIkZ.value)<0.08||Number(legIkZ.value)>3.5||!Number.isFinite(Number(legPoleY.value))||Number(legPoleY.value)<-5||Number(legPoleY.value)>5||!Number.isFinite(Number(legPoleZ.value))||Number(legPoleZ.value)<0||Number(legPoleZ.value)>6)){jobStatus.textContent="Leg IK foot target or knee pole coordinates are outside supported bounds.";save.disabled=false;return;}
    const pathStartSeconds=Number(pathStartTime.value),pathEndSeconds=Number(pathEndTime.value);
    if(pathEnabled.checked&&(!Number.isFinite(pathStartSeconds)||!Number.isFinite(pathEndSeconds)||pathStartSeconds<0||pathEndSeconds<=pathStartSeconds||pathEndSeconds>seconds)){jobStatus.textContent="Camera path start/end times must fit inside the scene duration.";save.disabled=false;return;}
-   const cameraPathCues=(pathEnabled.checked?[{startSeconds:pathStartSeconds,endSeconds:pathEndSeconds,blendSeconds:Math.min(0.3,(pathEndSeconds-pathStartSeconds)/4),waypoints:pathWaypointRows.map(({inputs})=>Object.fromEntries(Object.entries(inputs).map(([key,input])=>[key,Number(input.value)])))}]:[]).concat(priorCameraPaths.slice(1,12));
+   const cameraPathCues=priorCameraPaths.slice();
+   if(pathEnabled.checked){const editedPath={startSeconds:pathStartSeconds,endSeconds:pathEndSeconds,blendSeconds:Math.min(0.3,(pathEndSeconds-pathStartSeconds)/4),waypoints:pathWaypointRows.map(({inputs})=>Object.fromEntries(Object.entries(inputs).map(([key,input])=>[key,Number(input.value)])))};if(selectedPathIndex>=0)cameraPathCues[selectedPathIndex]=editedPath;else if(cameraPathCues.length<12)cameraPathCues.push(editedPath);else{jobStatus.textContent='A maximum of 12 camera paths is supported.';save.disabled=false;return;}}else if(selectedPathIndex>=0)cameraPathCues.splice(selectedPathIndex,1);
    if(cameraPathCues.some(cue=>cue.waypoints.some(point=>![point.x,point.y,point.targetX,point.targetY,point.targetZ,point.z,point.zoom].every(Number.isFinite)||point.x < -20||point.x > 20||point.y < -20||point.y > 20||point.z < 0.2||point.z > 20||point.targetX < -20||point.targetX > 20||point.targetY < -20||point.targetY > 20||point.targetZ < -20||point.targetZ > 20||point.zoom < 0.65||point.zoom > 1.6))){jobStatus.textContent="Camera path position, focus or zoom coordinates are outside supported bounds.";save.disabled=false;return;}
    const propGripValid=Object.values(gripFields).every(input=>Number.isFinite(Number(input.value))&&Number(input.value)>=Number(input.min)&&Number(input.value)<=Number(input.max));
    const propPhysicsValid=Object.values(physicsFields).every(input=>Number.isFinite(Number(input.value))&&Number(input.value)>=Number(input.min)&&Number(input.value)<=Number(input.max));
