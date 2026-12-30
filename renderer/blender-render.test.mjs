@@ -546,6 +546,8 @@ test("Blender particle and suspension effects use deterministic frame simulation
   assert.match(source, /Suspension test vehicle chassis/);
   assert.match(source, /spring-damper response/);
   assert.match(source, /suspension.get\("stiffness"/);
+  assert.match(source, /suspension_substeps = 4/);
+  assert.match(source, /Hard-stop contacts remove only outward velocity/);
 });
 
 
