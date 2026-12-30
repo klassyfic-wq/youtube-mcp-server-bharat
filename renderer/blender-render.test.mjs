@@ -876,3 +876,9 @@ test("Blender color management selects AgX when available and falls back to Film
   assert.match(source, /scene\.view_settings\.view_transform = "Standard"/);
   assert.match(source, /elif "Medium High Contrast" in valid_looks:/);
 });
+
+test("Blender renderer image build verifies that the Cycles engine is installed", async () => {
+  const dockerfile = await readFile(new URL("./Dockerfile", import.meta.url), "utf8");
+  assert.match(dockerfile, /Cycles render engine required/);
+  assert.match(dockerfile, /RenderSettings\.bl_rna\.properties\['engine'\]\.enum_items/);
+});
