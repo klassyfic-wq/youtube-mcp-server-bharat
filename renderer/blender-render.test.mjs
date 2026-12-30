@@ -363,12 +363,14 @@ test("Blender hand cues validate actor, hand, pose, timing and five finger curls
     ...base,
     actors: [{ id: "friend" }],
     handCues: [
-      { actorId: "lead", hand: "right", pose: "pinch", startSeconds: 0.5, endSeconds: 2, fingerCurls: [0.6, 0.1, 0.1, 0.1, 0.5] },
+      { actorId: "lead", hand: "right", pose: "pinch", startSeconds: 0.5, endSeconds: 2, fingerCurls: [0.6, 0.1, 0.1, 0.1, 0.5], fingerSpread: 0.35 },
       { actorId: "friend", hand: "left", pose: "fist", startSeconds: 1, endSeconds: 2 }
     ]
   }, { durationSeconds: 3 });
   assert.equal(value.handCues.length, 2);
   assert.equal(value.handCues[0].fingerCurls[0], 0.6);
+  assert.equal(value.handCues[0].fingerSpread, 0.35);
+  assert.equal(value.handCues[1].fingerSpread, 1);
   assert.throws(() => validateBlenderScene({
     ...base,
     handCues: [{ actorId: "missing", hand: "right", pose: "fist", startSeconds: 0, endSeconds: 1 }]
@@ -377,6 +379,10 @@ test("Blender hand cues validate actor, hand, pose, timing and five finger curls
     ...base,
     handCues: [{ actorId: "lead", hand: "right", pose: "fist", startSeconds: 0, endSeconds: 1, fingerCurls: [0, 0, 0, 0] }]
   }, { durationSeconds: 3 }), /five values/);
+  assert.throws(() => validateBlenderScene({
+    ...base,
+    handCues: [{ actorId: "lead", hand: "right", pose: "fist", startSeconds: 0, endSeconds: 1, fingerSpread: 1.1 }]
+  }, { durationSeconds: 3 }), /fingerSpread must be between 0 and 1/);
 });
 
 test("Blender lead and cast rigs validate timed facial expression transitions", () => {
