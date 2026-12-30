@@ -892,3 +892,9 @@ test("Blender UV unwrap falls back when older operator builds omit area_weight",
   const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
   assert.match(source, /except TypeError:\s+# Older supported Blender builds omit the area_weight option\.\s+bpy\.ops\.uv\.smart_project\(island_margin=0\.025, correct_aspect=True\)/);
 });
+
+test("Blender UV preparation activates an existing UV layer when none is active", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /obj\.data\.uv_layers\.active is None/);
+  assert.match(source, /obj\.data\.uv_layers\.active = obj\.data\.uv_layers\[0\]/);
+});
