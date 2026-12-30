@@ -685,3 +685,10 @@ test("Blender adapter expects at least two frames like the scene script", async 
   const source = await readFile(new URL("./blender-render.mjs", import.meta.url), "utf8");
   assert.match(source, /Math\.max\(2, Math\.ceil\(config\.durationSeconds \* config\.fps\)\)/);
 });
+
+test("Blender adapter validates every output frame and rejects empty frames", async () => {
+  const source = await readFile(new URL("./blender-render.mjs", import.meta.url), "utf8");
+  assert.match(source, /for \(let frameIndex = 0; frameIndex < expectedFrames; frameIndex \+= 1\)/);
+  assert.match(source, /Blender did not produce expected frame/);
+  assert.match(source, /frameStat\.size < 128/);
+});
