@@ -35,9 +35,12 @@ export async function mixDialogueTracks({tracks,outputDir=tmpdir(),ffmpegBin=pro
 }
 
 const SOUND_ROLES = new Set(["dialogue","music","ambience","sfx"]);
-export async function mixSoundscapeTracks({tracks,outputDir=tmpdir(),ffmpegBin=process.env.FFMPEG_BIN||"ffmpeg",ducking=true}={}) {
+export async function mixSoundscapeTracks({tracks,outputDir=tmpdir(),ffmpegBin=process.env.FFMPEG_BIN||"ffmpeg",ducking=true,duckingSettings={}}={}) {
  if(!Array.isArray(tracks)||tracks.length<1||tracks.length>12)throw new Error("Soundscape mixing requires 1 to 12 tracks.");
  if(!tracks.some(track=>track?.role==="dialogue"))throw new Error("Soundscape mixing requires at least one dialogue track.");
+ const ratio=duckingSettings.ratio??8,attackMs=duckingSettings.attackMs??18,releaseMs=duckingSettings.releaseMs??420,thresholdDb=duckingSettings.thresholdDb??-29;
+ if(!Number.isFinite(ratio)||ratio<1||ratio>20||!Number.isFinite(attackMs)||attackMs<1||attackMs>1000||!Number.isFinite(releaseMs)||releaseMs<20||releaseMs>3000||!Number.isFinite(thresholdDb)||thresholdDb < -60||thresholdDb > -6)throw new Error("Dialogue ducking settings are outside supported limits.");
+ const threshold=Math.pow(10,thresholdDb/20);
  const dir=await mkdtemp(path.join(outputDir,"klassyfic-soundscape-"));
  try{
   const inputs=[],filters=[],dialogue=[],beds=[],effects=[];
@@ -78,7 +81,7 @@ export async function mixSoundscapeTracks({tracks,outputDir=tmpdir(),ffmpegBin=p
   if(effects.length)combine(effects,"effects");
   const mixInputs=["[dialogue]"];
   if(beds.length){
-   if(ducking){parts.push("[bed][dialogue]sidechaincompress=threshold=0.035:ratio=8:attack=18:release=420[duckedbed]");mixInputs.push("[duckedbed]");}
+   if(ducking){parts.push("[bed][dialogue]sidechaincompress=threshold="+threshold.toFixed(6)+":ratio="+ratio+":attack="+attackMs+":release="+releaseMs+"[duckedbed]");mixInputs.push("[duckedbed]");}
    else mixInputs.push("[bed]");
   }
   if(effects.length)mixInputs.push("[effects]");
@@ -88,6 +91,6 @@ export async function mixSoundscapeTracks({tracks,outputDir=tmpdir(),ffmpegBin=p
   args.push("-filter_complex",filters.concat(parts).join(";"),"-map","[out]","-codec:a","libmp3lame","-q:a","2",output);
   await run(ffmpegBin,args,240000);
   const bytes=await readFile(output);if(!bytes.length)throw new Error("FFmpeg produced an empty soundscape mix.");
-  return {bytes,mimeType:"audio/mpeg",provider:"ffmpeg-soundscape-mix",trackCount:tracks.length,ducking:ducking&&beds.length>0,fadeTrackCount:tracks.filter(track=>(track.fadeInSeconds??0)>0||(track.fadeOutSeconds??0)>0).length};
+  return {bytes,mimeType:"audio/mpeg",provider:"ffmpeg-soundscape-mix",trackCount:tracks.length,ducking:ducking&&beds.length>0,duckingSettings:{ratio,attackMs,releaseMs,thresholdDb},fadeTrackCount:tracks.filter(track=>(track.fadeInSeconds??0)>0||(track.fadeOutSeconds??0)>0).length};
  }finally{await rm(dir,{recursive:true,force:true});}
 }
