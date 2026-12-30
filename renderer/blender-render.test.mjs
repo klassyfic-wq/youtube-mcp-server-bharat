@@ -857,3 +857,9 @@ test("Blender adapter rejects a scene script path that is not a regular file", a
   assert.match(source, /const scriptStat = await stat\(scriptPath\)\.catch\(\(\) => null\)/);
   assert.match(source, /!scriptStat\.isFile\(\)/);
 });
+
+test("Blender scene script requires a compatible AgX-capable runtime", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /bpy\.app\.version < \(3, 0, 0\)/);
+  assert.match(source, /Blender 3\.0 or newer is required/);
+});
