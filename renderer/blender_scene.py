@@ -1565,6 +1565,29 @@ if len(prop_objects) > 1:
                 break
             bpy.context.view_layer.update()
 
+# Ensure generated meshes have usable UVs for optional mounted bitmap maps.
+def ensure_generated_mesh_uvs():
+    mesh_objects = [obj for obj in scene.objects if obj.type == "MESH" and obj.data is not None and len(obj.data.polygons) > 0 and len(obj.data.uv_layers) == 0]
+    if not mesh_objects:
+        return
+    try:
+        bpy.ops.object.select_all(action="DESELECT")
+        for obj in mesh_objects:
+            obj.select_set(True)
+        bpy.context.view_layer.objects.active = mesh_objects[0]
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.smart_project(island_margin=0.025, area_weight=0.0, correct_aspect=True)
+        bpy.ops.object.mode_set(mode="OBJECT")
+    except (RuntimeError, TypeError, AttributeError) as error:
+        if bpy.context.object and bpy.context.object.mode != "OBJECT":
+            bpy.ops.object.mode_set(mode="OBJECT")
+        print("Blender UV warning: automatic smart unwrap could not process all generated meshes: " + str(error), file=sys.stderr)
+    finally:
+        bpy.ops.object.select_all(action="DESELECT")
+
+ensure_generated_mesh_uvs()
+
 # Smooth interpolation and render.
 for obj in scene.objects:
     animation = obj.animation_data
