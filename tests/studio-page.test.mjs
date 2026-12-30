@@ -204,3 +204,16 @@ test("Studio supports selecting, creating and deleting multiple camera paths", a
   assert.match(html, /cameraPathCues\.splice\(selectedPathIndex,1\)/);
   assert.match(html, /maximum of 12 camera paths is supported/);
 });
+
+
+test("Studio exposes bounded cinematic render, terrain, atmosphere and suspension controls", async () => {
+ const source=await readFile(new URL("../src/studio-page.ts",import.meta.url),"utf8");
+ assert.match(source,/Cinematic rendering · terrain · atmosphere · suspension/);
+ assert.match(source,/Enable cinematic motion blur/);
+ assert.match(source,/Enable procedural terrain deformation/);
+ assert.match(source,/Volumetric fog density/);
+ assert.match(source,/Enable spring-damper vehicle suspension simulation/);
+ assert.match(source,/const renderFx=\{\.\.\.priorRenderFx/);
+ assert.match(source,/Cinematic render FX values are outside supported bounds/);
+ assert.match(source,/renderFx:patch\.renderFx/);
+});
