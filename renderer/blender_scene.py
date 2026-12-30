@@ -26,6 +26,11 @@ scene.render.resolution_y = int(cfg["height"])
 scene.render.resolution_percentage = 100
 scene.render.engine = "CYCLES"
 scene.cycles.device = "CPU"
+# Stable Cycles sampling prevents frame-to-frame noise flicker and makes
+# rerenders reproducible for a given scene seed.
+scene.cycles.seed = max(0, min(2147483647, int(cfg.get("seed", 17))))
+if hasattr(scene.cycles, "use_animated_seed"):
+    scene.cycles.use_animated_seed = False
 render_quality = cfg.get("renderFx", {}).get("renderQuality", {}) if isinstance(cfg.get("renderFx", {}).get("renderQuality", {}), dict) else {}
 scene.cycles.samples = max(12, min(128, int(render_quality.get("samples", 32))))
 scene.cycles.use_denoising = bool(render_quality.get("denoise", True))
