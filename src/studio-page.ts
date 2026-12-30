@@ -321,7 +321,10 @@ function renderSceneEditor(scenePlan,editable=false){
    const file=document.createElement('input');file.type='file';file.accept='.wav,.mp3,audio/wav,audio/mpeg';file.style.cssText='display:block;width:100%;margin-top:5px';wrap.append(file);
    const gain=document.createElement('input');gain.type='range';gain.min='-36';gain.max='12';gain.step='1';gain.value=role==='music'?'-14':role==='ambience'?'-20':'-10';gain.style.cssText='display:block;width:100%;margin-top:5px';wrap.append(gain);
    const gainLabel=document.createElement('span');gainLabel.textContent='Gain: '+gain.value+' dB';gain.addEventListener('input',()=>gainLabel.textContent='Gain: '+gain.value+' dB');wrap.append(gainLabel);
-   soundInputs[role]={file,gain};soundscape.append(wrap);
+   const fadeIn=document.createElement('input');fadeIn.type='number';fadeIn.min='0';fadeIn.max='30';fadeIn.step='0.1';fadeIn.value='0';fadeIn.placeholder='Fade-in seconds';fadeIn.setAttribute('aria-label',role+' fade-in seconds');fadeIn.style.cssText='display:block;width:100%;margin-top:5px';wrap.append(fadeIn);
+   const fadeOut=document.createElement('input');fadeOut.type='number';fadeOut.min='0';fadeOut.max='30';fadeOut.step='0.1';fadeOut.value='0';fadeOut.placeholder='Fade-out seconds';fadeOut.setAttribute('aria-label',role+' fade-out seconds');fadeOut.style.cssText='display:block;width:100%;margin-top:5px';wrap.append(fadeOut);
+   const duration=document.createElement('input');duration.type='number';duration.min='0.1';duration.max='3600';duration.step='0.1';duration.placeholder='Track duration (required for fade-out)';duration.setAttribute('aria-label',role+' duration seconds');duration.style.cssText='display:block;width:100%;margin-top:5px';wrap.append(duration);
+   soundInputs[role]={file,gain,fadeIn,fadeOut,duration};soundscape.append(wrap);
   }
   const mixButton=document.createElement('button');mixButton.type='button';mixButton.className='primary';mixButton.textContent='Mix soundscape + queue private render';
   mixButton.addEventListener('click',async()=>{
@@ -333,7 +336,10 @@ function renderSceneEditor(scenePlan,editable=false){
      const extension=file.name.toLowerCase().split('.').pop();
      const mimeType=file.type==='audio/wav'||file.type==='audio/x-wav'||extension==='wav'?'audio/wav':file.type==='audio/mpeg'||extension==='mp3'?'audio/mpeg':'';
      if(!mimeType)throw new Error(role+' must be a WAV or MP3 file.');
-     tracks.push({role,audioBase64:await audioFileToBase64(file),mimeType,startSeconds:0,gainDb:Number(soundInputs[role].gain.value)});
+     const fadeInSeconds=Number(soundInputs[role].fadeIn.value),fadeOutSeconds=Number(soundInputs[role].fadeOut.value),durationText=soundInputs[role].duration.value.trim(),durationSeconds=durationText?Number(durationText):undefined;
+     if(!Number.isFinite(fadeInSeconds)||fadeInSeconds<0||fadeInSeconds>30||!Number.isFinite(fadeOutSeconds)||fadeOutSeconds<0||fadeOutSeconds>30)throw new Error(role+' fade durations must be between 0 and 30 seconds.');
+     if(fadeOutSeconds>0&&(!Number.isFinite(durationSeconds)||durationSeconds<=0||fadeOutSeconds>durationSeconds))throw new Error(role+' fade-out requires a valid track duration at least as long as the fade.');
+     tracks.push({role,audioBase64:await audioFileToBase64(file),mimeType,startSeconds:0,gainDb:Number(soundInputs[role].gain.value),fadeInSeconds,fadeOutSeconds,...(durationSeconds?{durationSeconds}:{})});
     }
     if(!tracks.length)throw new Error('Choose at least one music, ambience or SFX file.');
     mixButton.disabled=true;jobStatus.textContent='Mixing dialogue, music, ambience and SFX locally…';
