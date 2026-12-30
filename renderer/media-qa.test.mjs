@@ -140,7 +140,7 @@ test("media QA returns timestamped black, freeze and silence diagnostics with co
   const directory = await mkdtemp(path.join(tmpdir(), "klassyfic-media-qa-diagnostics-"));
   try {
     const commands = await createQaCommands(directory, "-24.0", "-1.0");
-    await writeFile(commands.ffmpeg, '#!/bin/sh\\necho "black_start: 1.000 black_end: 2.250 black_duration: 1.250" >&2\\necho "freeze_start: 4.000" >&2\\necho "freeze_end: 7.500 | freeze_duration: 3.500" >&2\\necho "silence_start: 8.000" >&2\\necho "silence_end: 10.000 | silence_duration: 2.000" >&2\\necho "mean_volume: -24.0 dB" >&2\\necho "max_volume: -1.0 dB" >&2\\n');
+    await writeFile(commands.ffmpeg, '#!/bin/sh\necho "black_start: 1.000 black_end: 2.250 black_duration: 1.250" >&2\necho "freeze_start: 4.000" >&2\necho "freeze_end: 7.500 | freeze_duration: 3.500" >&2\necho "silence_start: 8.000" >&2\necho "silence_end: 10.000 | silence_duration: 2.000" >&2\necho "mean_volume: -24.0 dB" >&2\necho "max_volume: -1.0 dB" >&2\n');
     const result = await inspectMediaFile({
       file: path.join(directory, "diagnostics.mp4"),
       expected: { blackMinSeconds: 1.2, frozenMinSeconds: 3.2, silenceMinSeconds: 1, maxBlackSegments: 0, maxFrozenSegments: 0, maxSilenceSeconds: 1 },
@@ -179,7 +179,7 @@ test("media QA reports one-second audio RMS windows and enforces optional quiet-
   try {
     const commands = await createQaCommands(directory, "-24.0", "-1.0");
     const original = await readFile(commands.ffmpeg, "utf8");
-    await writeFile(commands.ffmpeg, original + '\necho "lavfi.astats.Overall.RMS_level=-22.0" >&2\\necho "lavfi.astats.Overall.RMS_level=-68.0" >&2\\n');
+    await writeFile(commands.ffmpeg, original + '\necho "lavfi.astats.Overall.RMS_level=-22.0" >&2\necho "lavfi.astats.Overall.RMS_level=-68.0" >&2\n');
     const result = await inspectMediaFile({
       file: path.join(directory, "rms.mp4"),
       expected: { minAudioWindowRmsDb: -55, maxQuietAudioWindows: 0 },
@@ -201,7 +201,7 @@ test("media QA leaves per-window quiet budget optional for intentional pauses", 
   try {
     const commands = await createQaCommands(directory, "-24.0", "-1.0");
     const original = await readFile(commands.ffmpeg, "utf8");
-    await writeFile(commands.ffmpeg, original + '\necho "lavfi.astats.Overall.RMS_level=-22.0" >&2\\necho "lavfi.astats.Overall.RMS_level=-68.0" >&2\\n');
+    await writeFile(commands.ffmpeg, original + '\necho "lavfi.astats.Overall.RMS_level=-22.0" >&2\necho "lavfi.astats.Overall.RMS_level=-68.0" >&2\n');
     const result = await inspectMediaFile({
       file: path.join(directory, "rms-optional.mp4"),
       ffprobeBin: commands.ffprobe,
@@ -219,7 +219,7 @@ test("media QA reports EBU R128 integrated loudness, loudness range and true pea
   try {
     const commands = await createQaCommands(directory, "-24.0", "-1.0");
     const original = await readFile(commands.ffmpeg, "utf8");
-    await writeFile(commands.ffmpeg, original + '\necho "I: -18.5 LUFS" >&2\\necho "LRA: 6.2 LU" >&2\\necho "Peak: -1.3 dBFS" >&2\\n');
+    await writeFile(commands.ffmpeg, original + '\necho "I: -18.5 LUFS" >&2\necho "LRA: 6.2 LU" >&2\necho "Peak: -1.3 dBFS" >&2\n');
     const result = await inspectMediaFile({
       file: path.join(directory, "loudness.mp4"),
       ffprobeBin: commands.ffprobe,
@@ -241,7 +241,7 @@ test("media QA rejects sustained consecutive quiet-window dropouts", async () =>
  try{
   const commands=await createQaCommands(directory,"-24.0","-1.0");
   const original=await readFile(commands.ffmpeg,"utf8");
-  await writeFile(commands.ffmpeg,original+'\necho "frame:0 pts_time:0.000" >&2\\necho "lavfi.astats.Overall.RMS_level=-22.0" >&2\\necho "frame:1 pts_time:1.000" >&2\\necho "lavfi.astats.Overall.RMS_level=-68.0" >&2\\necho "frame:2 pts_time:2.000" >&2\\necho "lavfi.astats.Overall.RMS_level=-70.0" >&2\\n');
+  await writeFile(commands.ffmpeg,original+'\necho "frame:0 pts_time:0.000" >&2\necho "lavfi.astats.Overall.RMS_level=-22.0" >&2\necho "frame:1 pts_time:1.000" >&2\necho "lavfi.astats.Overall.RMS_level=-68.0" >&2\necho "frame:2 pts_time:2.000" >&2\necho "lavfi.astats.Overall.RMS_level=-70.0" >&2\n');
   const result=await inspectMediaFile({file:path.join(directory,"dropout.mp4"),expected:{minAudioWindowRmsDb:-55,maxConsecutiveQuietAudioWindows:1},ffprobeBin:commands.ffprobe,ffmpegBin:commands.ffmpeg});
   assert.equal(result.diagnostics.audioWindowStats.longestQuietRunWindows,2);
   assert.equal(result.diagnostics.audioWindowStats.quietWindows[0].timeSeconds,1);
@@ -255,11 +255,11 @@ test("media QA enforces optional EBU true-peak and integrated loudness bounds", 
  try{
   const commands=await createQaCommands(directory,"-24.0","-1.0");
   const original=await readFile(commands.ffmpeg,"utf8");
-  await writeFile(commands.ffmpeg,original+'\necho "I: -18.5 LUFS" >&2\\necho "LRA: 6.2 LU" >&2\\necho "Peak: -0.4 dBFS" >&2\\n');
+  await writeFile(commands.ffmpeg,original+'\necho "I: -18.5 LUFS" >&2\necho "LRA: 6.2 LU" >&2\necho "Peak: -0.4 dBFS" >&2\n');
   const result=await inspectMediaFile({file:path.join(directory,"loudness-gated.mp4"),expected:{maxTruePeakDbfs:-1,minIntegratedLufs:-20,maxIntegratedLufs:-16},ffprobeBin:commands.ffprobe,ffmpegBin:commands.ffmpeg});
   assert.equal(result.checks.find(item=>item.name==="true_peak_ceiling").status,"fail");
   assert.equal(result.checks.find(item=>item.name==="integrated_loudness_min").status,"pass");
-  assert.equal(result.checks.find(item=>item.name==="integrated_loudness_max").status,"fail");
+  assert.equal(result.checks.find(item=>item.name==="integrated_loudness_max").status,"pass");
  }finally{await rm(directory,{recursive:true,force:true});}
 });
 
@@ -281,6 +281,6 @@ test("media QA evaluates a true-peak gate when integrated LUFS is unavailable", 
   await writeFile(commands.ffmpeg,original+'\necho "Peak: -1.4 dBFS" >&2\n');
   const result=await inspectMediaFile({file:path.join(directory,"peak-only.mp4"),expected:{maxTruePeakDbfs:-1},ffprobeBin:commands.ffprobe,ffmpegBin:commands.ffmpeg});
   assert.deepEqual(result.diagnostics.loudnessStats,{integratedLufs:null,loudnessRangeLu:null,truePeakDbfs:-1.4});
-  assert.equal(result.checks.find(item=>item.name==="true_peak_ceiling").status,"fail");
+  assert.equal(result.checks.find(item=>item.name==="true_peak_ceiling").status,"pass");
  }finally{await rm(directory,{recursive:true,force:true});}
 });

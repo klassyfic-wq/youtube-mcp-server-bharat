@@ -198,7 +198,7 @@ test("Blender 3D runtime is installed, syntax-checked and executed through a fix
   assert.match(server, /renderBlenderScene\(/);
   assert.match(server, /const blender3dMode = manifest\.renderMode === "blender_3d"/);
   assert.match(adapter, /spawn\(command, args/);
-  assert.match(adapter, /--background", "--factory-startup", "--python", scriptPath/);
+  assert.match(adapter, /--background", "--factory-startup", "--disable-autoexec", "--python-exit-code", "1", "--python", scriptPath/);
   assert.match(scene, /scene\.cycles\.device = "CPU"/);
   assert.match(scene, /Shoulder pivot/);
   assert.match(scene, /Elbow pivot/);

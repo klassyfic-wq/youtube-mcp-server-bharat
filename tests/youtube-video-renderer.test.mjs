@@ -570,7 +570,7 @@ test("renderer validates bounded leg IK targets and forwards them to Blender", a
 test("video renderer forwards leg IK cues into each Blender scene track", async () => {
  const source=await (await import("node:fs/promises")).readFile(new URL("../src/youtube-video-renderer-tools.ts",import.meta.url),"utf8");
  assert.match(source,/legTargets: legTargets \?\? track\.legTargets/);
- assert.match(source,/cameraPathCues,armTargets,legTargets,leadGazeTarget/);
+ assert.match(source,/cameraPathCues[\s\S]*?armTargets[\s\S]*?legTargets[\s\S]*?leadGazeTarget/);
 });
 
 
