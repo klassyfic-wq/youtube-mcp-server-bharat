@@ -182,13 +182,23 @@ export function validateBlenderScene(scene, options = {}) {
   }
   for (const cue of handCues) if (!validPropActors.has(cue.actorId)) throw new Error("Hand cue references an actor that is not present in this scene.");
   for (const cue of armTargets) if (!validPropActors.has(cue.actorId)) throw new Error("Arm IK target references an actor that is not present in this scene.");
+  const propGripCurls = {
+    ball: [0.88, 0.84, 0.80, 0.76, 0.68],
+    box: [0.78, 0.72, 0.68, 0.64, 0.62],
+    book: [0.54, 0.24, 0.24, 0.24, 0.46],
+    cup: [0.66, 0.56, 0.52, 0.48, 0.70],
+    flower: [0.46, 0.20, 0.18, 0.18, 0.44],
+    wand: [0.24, 0.08, 0.08, 0.08, 0.58],
+    generic: [0.76, 0.74, 0.72, 0.70, 0.58]
+  };
   const propHandCues = propInteractions.filter(item => ["grip","transfer","release"].includes(item.state)).map(item => ({
     actorId: item.actorId,
     hand: item.hand,
     pose: item.state === "release" ? "open" : "grip",
     startSeconds: item.startSeconds,
     endSeconds: item.endSeconds,
-    blendSeconds: Math.min(0.12, (item.endSeconds - item.startSeconds) / 2)
+    blendSeconds: Math.min(0.12, (item.endSeconds - item.startSeconds) / 2),
+    ...(item.state === "release" ? {} : { fingerCurls: propGripCurls[item.propType] ?? propGripCurls.generic })
   })).filter(autoCue => !handCues.some(cue =>
     cue.actorId === autoCue.actorId && cue.hand === autoCue.hand &&
     cue.startSeconds < autoCue.endSeconds && cue.endSeconds > autoCue.startSeconds
