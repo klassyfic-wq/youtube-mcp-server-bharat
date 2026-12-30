@@ -43,7 +43,7 @@ export async function inspectMediaFile({file,expected={},ffprobeBin=process.env.
  const silenceNoiseDb=Number.isFinite(expected.silenceNoiseDb)?Math.max(-90,Math.min(-10,expected.silenceNoiseDb)):-55;
  const blackThreshold=Number.isFinite(expected.blackPixelThreshold)?Math.max(0.01,Math.min(0.5,expected.blackPixelThreshold)):0.10;
  const freezeNoiseDb=Number.isFinite(expected.freezeNoiseDb)?Math.max(-80,Math.min(-10,expected.freezeNoiseDb)):-50;
- const diagnostics=await execute(ffmpegBin,["-hide_banner","-i",file,"-vf",`blackdetect=d=${blackMinSeconds}:pix_th=${blackThreshold},freezedetect=n=${freezeNoiseDb}dB:d=${frozenMinSeconds}`,"-af",`volumedetect,silencedetect=noise=${silenceNoiseDb}dB:d=${silenceMinSeconds}`,"-f","null","-"],180000);
+ const diagnostics=await execute(ffmpegBin,["-hide_banner","-i",file,"-vf",`blackdetect=d=${blackMinSeconds}:pix_th=${blackThreshold},freezedetect=n=${freezeNoiseDb}dB:d=${frozenMinSeconds},fps=1,signalstats,metadata=print:key=lavfi.signalstats.YAVG`,"-af",`volumedetect,silencedetect=noise=${silenceNoiseDb}dB:d=${silenceMinSeconds}`,"-f","null","-"],180000);
  const parseSegments=(startPattern,endPattern)=>{
   const starts=[...diagnostics.stderr.matchAll(startPattern)].map(match=>Number(match[1])).filter(Number.isFinite);
   const ends=[...diagnostics.stderr.matchAll(endPattern)].map(match=>({time:Number(match[1]),duration:Number(match[2])})).filter(item=>Number.isFinite(item.time)&&Number.isFinite(item.duration));
@@ -58,6 +58,13 @@ export async function inspectMediaFile({file,expected={},ffprobeBin=process.env.
  const meanMatch=diagnostics.stderr.match(/mean_volume:\s*(-?Infinity|-?[0-9.]+) dB/);
  const silenceDurations=silenceSegments.map(item=>item.durationSeconds).filter(Number.isFinite);
  const maxSilenceSeconds=silenceDurations.length?Math.max(...silenceDurations):0;
+ const luminanceSamples=[...diagnostics.stderr.matchAll(/lavfi\\.signalstats\\.YAVG=([0-9.]+)/g)].map(match=>Number(match[1])).filter(Number.isFinite);
+ const visualLuminance=luminanceSamples.length?{sampleCount:luminanceSamples.length,min:Number(Math.min(...luminanceSamples).toFixed(2)),mean:Number((luminanceSamples.reduce((sum,value)=>sum+value,0)/luminanceSamples.length).toFixed(2)),max:Number(Math.max(...luminanceSamples).toFixed(2))}:null;
+ if(visualLuminance){
+  const minLuma=Number.isFinite(expected.minAverageLuma)?Math.max(0,Math.min(255,expected.minAverageLuma)):2;
+  const maxLuma=Number.isFinite(expected.maxAverageLuma)?Math.max(0,Math.min(255,expected.maxAverageLuma)):250;
+  check("visual_luminance",visualLuminance.min>=minLuma&&visualLuminance.max<=maxLuma,"Sampled frame luma range "+visualLuminance.min.toFixed(1)+"–"+visualLuminance.max.toFixed(1)+"; expected "+minLuma+"–"+maxLuma+".");
+ }
  const peakDb=peakMatch?Number(peakMatch[1]):-Infinity;
  const meanDb=meanMatch?Number(meanMatch[1]):-Infinity;
  const maxBlackSegments=Number.isInteger(expected.maxBlackSegments)?Math.max(0,Math.min(100,expected.maxBlackSegments)):0;
@@ -67,5 +74,5 @@ export async function inspectMediaFile({file,expected={},ffprobeBin=process.env.
  check("audio_level",Boolean(audio)&&Number.isFinite(meanDb)&&meanDb>-65,`Measured mean audio level ${Number.isFinite(meanDb)?meanDb.toFixed(2):"silent or unknown"} dBFS; expected above -65 dBFS.`);
  check("audio_clipping",Boolean(audio)&&Number.isFinite(peakDb)&&peakDb<=-0.1,`Measured audio peak ${Number.isFinite(peakDb)?peakDb.toFixed(2):"silent or unknown"} dBFS; expected at or below -0.1 dBFS.`);
  if(Number.isFinite(expected.maxSilenceSeconds)) check("long_audio_silence",Boolean(audio)&&maxSilenceSeconds<=Math.max(0,expected.maxSilenceSeconds),`Longest detected audio silence is ${maxSilenceSeconds.toFixed(2)}s; maximum is ${Math.max(0,expected.maxSilenceSeconds)}s.`);
- return {status:checks.every(item=>item.status==="pass")?"pass":"fail",durationSeconds:duration,diagnostics:{blackSegments,frozenSegments:frozenSegmentsDetail,silenceSegments},video:video?{codec:video.codec_name,width:video.width,height:video.height,fps:numericFps(video.avg_frame_rate||video.r_frame_rate)}:null,audio:audio?{codec:audio.codec_name,sampleRate:audio.sample_rate,channels:audio.channels,meanVolumeDb:Number.isFinite(meanDb)?meanDb:null,peakDb:Number.isFinite(peakDb)?peakDb:null,maxSilenceSeconds}:null,checks};
+ return {status:checks.every(item=>item.status==="pass")?"pass":"fail",durationSeconds:duration,diagnostics:{blackSegments,frozenSegments:frozenSegmentsDetail,silenceSegments,visualLuminance},video:video?{codec:video.codec_name,width:video.width,height:video.height,fps:numericFps(video.avg_frame_rate||video.r_frame_rate)}:null,audio:audio?{codec:audio.codec_name,sampleRate:audio.sample_rate,channels:audio.channels,meanVolumeDb:Number.isFinite(meanDb)?meanDb:null,peakDb:Number.isFinite(peakDb)?peakDb:null,maxSilenceSeconds}:null,checks};
 }
