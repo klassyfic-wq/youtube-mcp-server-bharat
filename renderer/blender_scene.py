@@ -515,15 +515,63 @@ if particle_effect != "none":
         end = min(frames - 1, start + random.randint(max(2, fps // 2), max(3, fps * 2)))
         particle.location = (x, y, z)
         particle.keyframe_insert(data_path="location", frame=start)
-        drift = -0.55 if particle_effect in ("dust", "rain") else 0.45
-        particle.location = (x + random.uniform(-0.35, 0.35), y, max(0.15, z + drift))
-        particle.keyframe_insert(data_path="location", frame=end)
+        # Deterministic ballistic particle simulation with gravity and wind.
+        vx = random.uniform(-0.35, 0.35)
+        vz = random.uniform(-0.55, -0.2) if particle_effect == "rain" else random.uniform(-0.08, 0.28)
+        gravity = -1.6 if particle_effect == "rain" else -0.12
+        wind = 0.08 if particle_effect in ("dust", "rain") else 0.0
+        for frame in range(start + 1, end + 1):
+            elapsed = (frame - start) / float(fps)
+            particle.location = (x + vx * elapsed + 0.5 * wind * elapsed * elapsed,
+                                y, max(0.08, z + vz * elapsed + 0.5 * gravity * elapsed * elapsed))
+            particle.keyframe_insert(data_path="location", frame=frame)
         particle.scale = (0.0, 0.0, 0.0)
         particle.keyframe_insert(data_path="scale", frame=max(0, start - 1))
         particle.scale = (1.0, 1.0, 1.0)
         particle.keyframe_insert(data_path="scale", frame=start)
         particle.scale = (0.0, 0.0, 0.0)
         particle.keyframe_insert(data_path="scale", frame=end)
+
+# Optional four-wheel spring-damper suspension demonstration rig.
+suspension = render_fx.get("suspension", {}) if isinstance(render_fx.get("suspension", {}), dict) else {}
+if suspension.get("enabled"):
+    stiffness = max(4.0, min(80.0, float(suspension.get("stiffness", 28.0))))
+    damping = max(0.2, min(18.0, float(suspension.get("damping", 6.5))))
+    wheel_base = max(1.2, min(4.0, float(suspension.get("wheelBase", 2.2))))
+    track_width = max(0.8, min(2.5, float(suspension.get("trackWidth", 1.35))))
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(3.8, 0.2, 0.78))
+    chassis = bpy.context.object
+    chassis.name = "Suspension test vehicle chassis"
+    chassis.scale = (wheel_base * 0.72, track_width * 0.48, 0.22)
+    chassis.data.materials.append(clothes)
+    wheel_objects = []
+    for axle in (-1, 1):
+        for side in (-1, 1):
+            bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.34, depth=0.18,
+                location=(3.8 + axle * wheel_base * 0.5, 0.2 + side * track_width * 0.5, 0.38))
+            wheel = bpy.context.object
+            wheel.name = "Suspension wheel " + str(axle) + " " + str(side)
+            wheel.rotation_euler[0] = math.pi / 2
+            wheel.data.materials.append(dark)
+            wheel_objects.append((wheel, axle, side))
+    # Integrate a bounded quarter-car spring-damper response against a repeatable road input.
+    dt = 1.0 / float(fps)
+    displacement = 0.0
+    velocity = 0.0
+    wheel_travel = max(0.04, min(0.35, float(suspension.get("travel", 0.18))))
+    for frame in range(frames):
+        time_value = frame * dt
+        road = 0.045 * math.sin(time_value * 5.2) + 0.025 * math.sin(time_value * 9.1 + 0.7)
+        acceleration = stiffness * (road - displacement) - damping * velocity
+        velocity += acceleration * dt
+        displacement += velocity * dt
+        displacement = max(-wheel_travel, min(wheel_travel, displacement))
+        chassis.location.z = 0.78 + displacement
+        chassis.keyframe_insert(data_path="location", frame=frame)
+        for wheel, axle, side in wheel_objects:
+            phase = time_value * 3.5 + axle * 0.4 + side * 0.2
+            wheel.location.z = 0.38 + displacement * 0.28 + 0.025 * math.sin(phase)
+            wheel.keyframe_insert(data_path="location", frame=frame)
 
 # Reusable prop objects are animated on a deterministic contact timeline.
 prop_objects = {}
