@@ -182,3 +182,12 @@ test("Studio exposes bounded advanced dialogue ducking controls", async () => {
   assert.match(source, /duckingSettings/);
   assert.match(source, /Dialogue ducking controls are outside supported bounds/);
 });
+
+
+test("Studio exposes bounded prop restitution and ground-friction controls", async () => {
+  const source = await readFile(new URL("../src/studio-page.ts", import.meta.url), "utf8");
+  assert.match(source, /Ground bounce/);
+  assert.match(source, /Ground friction/);
+  assert.match(source, /propPhysicsValid/);
+  assert.match(source, /restitution:Number\(physicsFields\.restitution\.value\)/);
+});
