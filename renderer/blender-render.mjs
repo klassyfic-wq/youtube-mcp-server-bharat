@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdir, writeFile, stat, open } from "node:fs/promises";
+import { mkdir, writeFile, stat, open, readdir, unlink } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveMotionClip, validateMotionCues, validatePropInteractions } from "./motion-library.mjs";
@@ -301,6 +301,11 @@ export async function renderBlenderScene({ scene, durationSeconds, width, height
   if (typeof workDir !== "string" || !path.isAbsolute(workDir)) throw new Error("Blender work directory must be an absolute path.");
   const outputDir = path.join(workDir, "blender-frames");
   await mkdir(outputDir, { recursive: true });
+  // Retries must not reuse trailing frames from an earlier longer render.
+  const existingFrames = await readdir(outputDir);
+  await Promise.all(existingFrames
+    .filter(name => /^frame-\d{4}\.png$/.test(name))
+    .map(name => unlink(path.join(outputDir, name))));
   const configPath = path.join(workDir, "blender-scene.json");
   await writeFile(configPath, JSON.stringify({ ...config, outputDir }), { mode: 0o600 });
   const scriptPath = process.env.BLENDER_SCENE_SCRIPT || path.join(ROOT, "blender_scene.py");
