@@ -86,7 +86,8 @@ export function validateBlenderScene(scene, options = {}) {
     }
     const blendSeconds = cue.blendSeconds === undefined ? 0.2 : cue.blendSeconds;
     if (!Number.isFinite(blendSeconds) || blendSeconds < 0 || blendSeconds > 1 || blendSeconds * 2 > cue.endSeconds - cue.startSeconds) throw new Error("Blender arm IK blendSeconds must fit inside the cue.");
-    return { actorId: cue.actorId === leadActorId ? "lead" : cue.actorId, hand: cue.hand, startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, blendSeconds, targetX: cue.targetX, targetZ: cue.targetZ };
+    if ((cue.poleX !== undefined && (!Number.isFinite(cue.poleX) || cue.poleX < -5 || cue.poleX > 5)) || (cue.poleZ !== undefined && (!Number.isFinite(cue.poleZ) || cue.poleZ < 0 || cue.poleZ > 6)) || ((cue.poleX === undefined) !== (cue.poleZ === undefined))) throw new Error("Blender arm IK pole vector must include bounded poleX and poleZ together.");
+    return { actorId: cue.actorId === leadActorId ? "lead" : cue.actorId, hand: cue.hand, startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, blendSeconds, targetX: cue.targetX, targetZ: cue.targetZ, ...(cue.poleX === undefined ? {} : { poleX: cue.poleX, poleZ: cue.poleZ }) };
   }).sort((a,b) => a.startSeconds - b.startSeconds) : [];
   for (let index = 1; index < armTargets.length; index += 1) {
     if (armTargets[index - 1].actorId === armTargets[index].actorId && armTargets[index - 1].hand === armTargets[index].hand && armTargets[index - 1].endSeconds > armTargets[index].startSeconds) throw new Error("Blender arm IK targets for the same hand must not overlap.");
