@@ -108,6 +108,12 @@ def rgb(hex_color):
     return tuple(int(value[i:i+2], 16) / 255.0 for i in (0, 2, 4))
 
 def material(name, color, roughness=0.72, metallic=0.0, texture_scale=32.0, bump_strength=0.10):
+    detail = cfg.get("renderFx", {}).get("materialDetail", {})
+    if not isinstance(detail, dict):
+        detail = {}
+    texture_scale *= max(0.25, min(3.0, float(detail.get("scale", 1.0))))
+    bump_strength *= max(0.0, min(2.0, float(detail.get("normalStrength", 1.0))))
+    roughness_variation = max(0.0, min(0.5, float(detail.get("roughnessVariation", 0.18))))
     mat = bpy.data.materials.new(name)
     mat.diffuse_color = (*rgb(color), 1.0)
     mat.use_nodes = True
@@ -146,8 +152,8 @@ def material(name, color, roughness=0.72, metallic=0.0, texture_scale=32.0, bump
     rough_ramp = nodes.new("ShaderNodeMapRange")
     rough_ramp.inputs["From Min"].default_value = 0.0
     rough_ramp.inputs["From Max"].default_value = 1.0
-    rough_ramp.inputs["To Min"].default_value = max(0.08, roughness * 0.68)
-    rough_ramp.inputs["To Max"].default_value = min(1.0, roughness * 1.25)
+    rough_ramp.inputs["To Min"].default_value = max(0.08, roughness * (1.0 - roughness_variation))
+    rough_ramp.inputs["To Max"].default_value = min(1.0, roughness * (1.0 + roughness_variation))
     links.new(rough_noise.outputs["Fac"], rough_ramp.inputs["Value"])
     links.new(rough_ramp.outputs["Result"], bsdf.inputs["Roughness"])
     # Cycles AO contributes a restrained contact-darkening mask to base color.
