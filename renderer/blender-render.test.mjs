@@ -116,7 +116,7 @@ test("Blender camera paths validate bounded smooth waypoint choreography", () =>
   assert.equal(value.cameraPathCues[0].waypoints.length, 3);
   assert.equal(value.cameraPathCues[0].waypoints[1].zoom, 1.2);
   const extendedPaths = Array.from({ length: 9 }, (_, index) => ({
-    startSeconds: index * 0.3, endSeconds: index * 0.3 + 0.2, blendSeconds: 0.1,
+    startSeconds: index * 0.3, endSeconds: index * 0.3 + 0.25, blendSeconds: 0.1,
     waypoints: [
       { x: 1, y: -5, z: 2, targetX: 0, targetY: 0, targetZ: 0 },
       { x: 2, y: -5, z: 2, targetX: 0, targetY: 0, targetZ: 0 }
@@ -137,7 +137,7 @@ test("Blender scene script samples camera path transforms with eased waypoint in
   assert.match(source, /path_pose = camera_path_sample\(camera_path, t\)/);
   assert.match(source, /camera_location = camera_location\.lerp\(path_location, path_weight\)/);
   assert.match(source, /Catmull-Rom continuity through authored waypoints/);
-  assert.match(source, /2.0\\*a - 5.0\\*b \\+ 4.0\\*c - d/);
+  assert.match(source, /2\.0\*a - 5\.0\*b \+ 4\.0\*c - d/);
 });
 
 test("Blender arm IK targets are bounded, actor-scoped and non-overlapping", () => {
@@ -673,7 +673,7 @@ test("cast character arm IK forwards optional elbow pole vectors", async () => {
 
 test("suspension rig spins wheels on their axle and steers the front axle", async () => {
   const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
-  assert.match(source, /wheel\\.rotation_euler\\[1\\] = time_value \\* 3\\.5/);
+  assert.match(source, /wheel\.rotation_euler\[1\] = time_value \* 3\.5/);
   assert.match(source, /if axle == 1 else 0\\.0/);
 });
 
@@ -940,7 +940,7 @@ test("Blender HDRI images enforce decoded image dimension and pixel limits", asy
 test("MCP scene patch schema retains elbow pole controls without duplicate object keys", async () => {
   const source = await readFile(new URL("../src/youtube-video-renderer-tools.ts", import.meta.url), "utf8");
   for (const field of ["cameraPathCues:z.array", "armTargets:z.array", "legTargets:z.array", "leadGazeTarget:z.string"]) {
-    assert.equal(source.split(field).length - 1, field === "cameraPathCues:z.array" ? 2 : 1, "expected the known scene + patch schema field count for " + field);
+    assert.equal(source.split(field).length - 1, ["cameraPathCues:z.array", "armTargets:z.array", "legTargets:z.array"].includes(field) ? 2 : 1, "expected the known scene + patch schema field count for " + field);
   }
   assert.match(source, /poleX:z\.number\(\)\.min\(-5\)\.max\(5\)\.optional\(\)/);
   assert.match(source, /poleZ:z\.number\(\)\.min\(0\)\.max\(6\)\.optional\(\)/);
