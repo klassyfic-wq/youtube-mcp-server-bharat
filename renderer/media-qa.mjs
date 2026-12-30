@@ -49,9 +49,9 @@ export async function inspectMediaFile({file,expected={},ffprobeBin=process.env.
   const ends=[...diagnostics.stderr.matchAll(endPattern)].map(match=>({time:Number(match[1]),duration:Number(match[2])})).filter(item=>Number.isFinite(item.time)&&Number.isFinite(item.duration));
   return starts.map((start,index)=>({startSeconds:start,endSeconds:ends[index]?.time??null,durationSeconds:ends[index]?.duration??null}));
  };
- const blackSegments=parseSegments(/black_start:\\s*([0-9.]+)/g,/black_end:\\s*([0-9.]+)\\s+black_duration:\\s*([0-9.]+)/g);
- const frozenSegmentsDetail=parseSegments(/freeze_start:\\s*([0-9.]+)/g,/freeze_end:\\s*([0-9.]+)\\s+freeze_duration:\\s*([0-9.]+)/g);
- const silenceSegments=parseSegments(/silence_start:\\s*([0-9.]+)/g,/silence_end:\\s*([0-9.]+)\\s*\\|\\s*silence_duration:\\s*([0-9.]+)/g);
+ const blackSegments=parseSegments(/black_start:\s*([0-9.]+)/g,/black_end:\s*([0-9.]+)\s+black_duration:\s*([0-9.]+)/g);
+ const frozenSegmentsDetail=parseSegments(/freeze_start:\s*([0-9.]+)/g,/freeze_end:\s*([0-9.]+)\s+freeze_duration:\s*([0-9.]+)/g);
+ const silenceSegments=parseSegments(/silence_start:\s*([0-9.]+)/g,/silence_end:\s*([0-9.]+)\s*\|\s*silence_duration:\s*([0-9.]+)/g);
  const blackFrames=blackSegments.length;
  const frozenSegments=frozenSegmentsDetail.length;
  const peakMatch=diagnostics.stderr.match(/max_volume:\\s*(-?Infinity|-?[0-9.]+) dB/);
