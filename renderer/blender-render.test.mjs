@@ -631,3 +631,12 @@ test('Blender volume shader applies bounded anisotropy and emission', async () =
   assert.match(source, /volumetricEmission/);
   assert.match(source, /Emission Strength/);
 });
+
+
+test("Blender volume shader applies bounded anisotropy and emission", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /volumetricAnisotropy/);
+  assert.match(source, /principled\.inputs\["Anisotropy"\]/);
+  assert.match(source, /volumetricEmission/);
+  assert.match(source, /Emission Strength/);
+});
