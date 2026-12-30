@@ -162,3 +162,6 @@ Facial acting combines per-speaker viseme mouth shapes, brow pose changes, deter
 ### Motion transition easing
 
 Timed lead and cast motion cues accept `blendSeconds` and an optional `blendCurve`. `smoothstep` remains the default for compatibility; `smootherstep` provides a quintic ease envelope with zero first and second derivatives at both ends, reducing visible acceleration changes as a cue enters or exits. Cue windows remain non-overlapping so actor pose selection stays deterministic. This is pose-envelope easing, not skeletal animation-clip retargeting or a true two-clip bone-space crossfade.
+
+
+Soundscape dialogue ducking can be tuned with optional `ratio` (1–20), `attackMs` (1–1000), `releaseMs` (20–3000), and `thresholdDb` (-60 to -6 dB). Defaults preserve the existing 8:1, 18 ms attack, 420 ms release and -29 dB threshold response. These controls affect the music/ambience bed sidechain; SFX are not ducked by this setting.
