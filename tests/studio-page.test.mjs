@@ -130,3 +130,9 @@ test("Studio prop grip editor exposes bounded palm-local offset and rotation con
   assert.match(source, /gripRotation:\[Number\(gripFields\.rx\.value\)/);
   assert.match(source, /value\*Math\.PI\/180/);
 });
+
+
+test("Studio soundscape editor validates fade-in against an explicitly configured track duration", async () => {
+  const source = await (await import("node:fs/promises")).readFile(new URL("../src/studio-page.ts", import.meta.url), "utf8");
+  assert.match(source, /fade-in cannot exceed the configured track duration/);
+});
