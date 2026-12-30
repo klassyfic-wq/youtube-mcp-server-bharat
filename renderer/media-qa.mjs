@@ -58,7 +58,7 @@ export async function inspectMediaFile({file,expected={},ffprobeBin=process.env.
  const meanMatch=diagnostics.stderr.match(/mean_volume:\s*(-?Infinity|-?[0-9.]+) dB/);
  const silenceDurations=silenceSegments.map(item=>item.durationSeconds).filter(Number.isFinite);
  const maxSilenceSeconds=silenceDurations.length?Math.max(...silenceDurations):0;
- const luminanceSamples=[...diagnostics.stderr.matchAll(/lavfi\\.signalstats\\.YAVG=([0-9.]+)/g)].map(match=>Number(match[1])).filter(Number.isFinite);
+ const luminanceSamples=[...diagnostics.stderr.matchAll(/lavfi\.signalstats\.YAVG=([0-9.]+)/g)].map(match=>Number(match[1])).filter(Number.isFinite);
  const visualLuminance=luminanceSamples.length?{sampleCount:luminanceSamples.length,min:Number(Math.min(...luminanceSamples).toFixed(2)),mean:Number((luminanceSamples.reduce((sum,value)=>sum+value,0)/luminanceSamples.length).toFixed(2)),max:Number(Math.max(...luminanceSamples).toFixed(2))}:null;
  if(visualLuminance){
   const minLuma=Number.isFinite(expected.minAverageLuma)?Math.max(0,Math.min(255,expected.minAverageLuma)):2;
