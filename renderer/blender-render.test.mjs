@@ -108,6 +108,15 @@ test("Blender arm IK targets are bounded, actor-scoped and non-overlapping", () 
   ] }, { durationSeconds: 3 }), /must not overlap/);
 });
 
+test("Studio scene editor exposes camera path and arm IK authoring", async () => {
+  const source = await readFile(new URL("../src/studio-page.ts", import.meta.url), "utf8");
+  assert.match(source, /Advanced 3D camera path/);
+  assert.match(source, /cameraPathCues/);
+  assert.match(source, /Advanced arm IK/);
+  assert.match(source, /armTargets:/);
+  assert.match(source, /Use custom smooth camera path/);
+});
+
 test("Blender scene script solves two-bone arm targets for lead and cast rigs", async () => {
   const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
   assert.match(source, /def solve_two_bone_arm\(side, target_x, target_z/);
