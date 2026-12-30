@@ -957,7 +957,7 @@ test("Blender scene validation bounds arm and leg IK cue collections", () => {
 
 test("Blender leg IK targets must reference an actor in the scene", () => {
   const target = { actorId: "missing-actor", leg: "left", startSeconds: 0, endSeconds: 1, targetY: 0, targetZ: 0.5 };
-  assert.throws(() => validateBlenderScene({ ...base, legTargets: [target] }, { durationSeconds: 3 }), /Leg IK target references an actor/);
+  assert.throws(() => validateBlenderScene({ ...base, legTargets: [target] }, { durationSeconds: 3 }), /Leg IK target references a character/);
 });
 
 test("Blender render blocks external assets with stale rights verification", () => {
@@ -982,7 +982,7 @@ test("rejected bitmap texture datablocks are cleaned up when unreferenced", asyn
 });
 
 test("Blender IK overlap validation catches nested intervals separated by other actors", () => {
-  const arm = (actorId, startSeconds, endSeconds) => ({ actorId, hand: "left", startSeconds, endSeconds, targetX: -1, targetZ: 2 });
+  const arm = (actorId, startSeconds, endSeconds) => ({ actorId, hand: "left", startSeconds, endSeconds, blendSeconds: 0.1, targetX: -1, targetZ: 2 });
   const leg = (actorId, startSeconds, endSeconds) => ({ actorId, leg: "left", startSeconds, endSeconds, targetY: 0, targetZ: 0.5 });
   assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "other", name: "Other" }], armTargets: [arm("lead", 0, 2.5), arm("other", 0.5, 0.8), arm("lead", 1, 1.5)] }, { durationSeconds: 3 }), /arm IK targets for the same hand must not overlap/);
   assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "other", name: "Other" }], legTargets: [leg("lead", 0, 2.5), leg("other", 0.5, 0.8), leg("lead", 1, 1.5)] }, { durationSeconds: 3 }), /leg IK targets for the same leg must not overlap/);
