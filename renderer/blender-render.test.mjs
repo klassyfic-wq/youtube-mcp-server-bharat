@@ -1,3 +1,11 @@
+test("prop grip anchors are palm-centred for lead and cloned cast rigs", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /grip_anchor = make_pivot\("Palm grip anchor " \+ label, \(0, -0\.01, -0\.12\), wrist_pivot\)/);
+  assert.match(source, /"left": shoulders\["L"\]\["gripAnchor"\]/);
+  assert.match(source, /object_map\[shoulders\["L"\]\["gripAnchor"\]\]/);
+  assert.match(source, /prop\.keyframe_insert\(data_path="rotation_euler", frame=end_frame\)/);
+});
+
 test("prop release physics inherits bounded animated wrist velocity", async () => {
   const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
   assert.match(source, /previous_hand_position = hand_target\.matrix_world\.translation\.copy\(\)/);
