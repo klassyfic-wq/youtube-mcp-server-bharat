@@ -504,6 +504,7 @@ async function render(jobId, manifest, edits = {}) {
             cameraCues: track.cameraCues,
             cameraPathCues: track.cameraPathCues,
             armTargets: track.armTargets,
+            legTargets: track.legTargets,
             leadGazeTarget: track.leadGazeTarget,
             rigProfile: track.rigProfile,
             assetProvenance: track.assetProvenance,
