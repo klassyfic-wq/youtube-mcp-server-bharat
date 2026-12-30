@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdir, writeFile, stat } from "node:fs/promises";
+import { mkdir, writeFile, stat, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveMotionClip, validateMotionCues, validatePropInteractions } from "./motion-library.mjs";
@@ -321,6 +321,18 @@ export async function renderBlenderScene({ scene, durationSeconds, width, height
     }
     if (!frameStat.isFile() || frameStat.size < 128) {
       throw new Error("Blender produced an empty or invalid PNG frame at index " + frameIndex + ".");
+    }
+    const header = await readFile(framePath);
+    const pngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
+    if (header.length < 24 || !pngSignature.every((byte, offset) => header[offset] === byte) ||
+        header.toString("ascii", 12, 16) !== "IHDR") {
+      throw new Error("Blender frame " + frameIndex + " is not a valid PNG image.");
+    }
+    const frameWidth = header.readUInt32BE(16);
+    const frameHeight = header.readUInt32BE(20);
+    if (frameWidth !== config.width || frameHeight !== config.height) {
+      throw new Error("Blender frame " + frameIndex + " has unexpected dimensions " +
+        frameWidth + "x" + frameHeight + "; expected " + config.width + "x" + config.height + ".");
     }
   }
   return { framePattern: path.join(outputDir, "frame-%04d.png"), frameCount: expectedFrames, outputDir };
