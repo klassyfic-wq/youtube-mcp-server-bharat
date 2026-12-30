@@ -497,3 +497,11 @@ test("Blender scene implements analytic two-bone leg IK for lead and cast", asyn
  assert.match(source,/cfg\.get\("legTargets", \[\]\)/);
  assert.match(source,/actor_cfg\["id"\].*legTargets/);
 });
+
+
+test("Blender facial acting layers expression eyelid tension over blink envelopes", async () => {
+ const source=await readFile(new URL("./blender_scene.py",import.meta.url),"utf8");
+ assert.match(source,/eye_tension = \{"happy": 0\.91/);
+ assert.match(source,/actor_eye_tension = \{"happy": 0\.91/);
+ assert.match(source,/blink \* eye_tension/);
+});
