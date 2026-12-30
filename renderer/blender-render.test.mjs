@@ -791,3 +791,10 @@ test("Blender scene config preserves bounded Studio material, quality, lighting 
   assert.equal(value.renderFx.volumetricAnisotropy, 0.4);
   assert.equal(value.renderFx.colorGrade.gamma, 1.05);
 });
+
+test("Blender adapter prefers a scene HDRI path and falls back to the mounted environment path", async () => {
+  const source = await readFile(new URL("./blender-render.mjs", import.meta.url), "utf8");
+  assert.match(source, /hdriPath: fx\.useHdri === false \? undefined : \(localPath\(fx\.hdriPath\) \?\? localPath\(process\.env\.BLENDER_HDRI_PATH\)\)/);
+  const schema = await readFile(new URL("../src/youtube-video-renderer-tools.ts", import.meta.url), "utf8");
+  assert.match(schema, /hdriPath:z\.string\(\)\.max\(1024\)\.optional\(\)/);
+});

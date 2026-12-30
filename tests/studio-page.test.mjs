@@ -301,3 +301,10 @@ test('Studio bitmap map path hint points into the configured mounted asset root'
   const source = await readFile(new URL('../src/studio-page.ts', import.meta.url), 'utf8');
   assert.match(source, /input\.placeholder='\/data\/assets\/texture\.png'/);
 });
+
+
+test('Studio exposes a mounted HDRI asset path and persists it into render FX', async () => {
+  const source = await (await import('node:fs/promises')).readFile(new URL('../src/studio-page.ts', import.meta.url), 'utf8');
+  assert.match(source, /Mounted HDRI image path/);
+  assert.match(source, /hdriPath:renderFxFields\.hdriPath\.value\.trim\(\)/);
+});
