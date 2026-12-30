@@ -36,6 +36,12 @@ const ScenePatchSchema = z.object({
   sceneSpec:z.record(z.string(),z.unknown()).optional(),
   backgroundSpec:z.record(z.string(),z.unknown()).optional(),
   cameraCues:z.array(z.object({shot:z.enum(["wide","medium","close-up","over-shoulder","orbit","tracking"]),startSeconds:z.number().min(0).max(30),endSeconds:z.number().min(0.01).max(30),blendSeconds:z.number().min(0).max(1).optional(),targetActorId:z.string().regex(/^[a-z0-9_-]{1,64}$/i).optional()})).max(32).optional(),
+  cameraPathCues:z.array(z.object({
+    startSeconds:z.number().min(0).max(30),endSeconds:z.number().min(0.01).max(30),blendSeconds:z.number().min(0).max(1).optional(),
+    waypoints:z.array(z.object({x:z.number().min(-20).max(20),y:z.number().min(-20).max(20),z:z.number().min(0.2).max(20),targetX:z.number().min(-20).max(20),targetY:z.number().min(-20).max(20),targetZ:z.number().min(-20).max(20),zoom:z.number().min(0.65).max(1.6).optional()})).min(2).max(12)
+  })).max(8).optional(),
+  armTargets:z.array(z.object({actorId:z.string().regex(/^[a-z0-9_-]{1,64}$/i),hand:z.enum(["left","right"]),startSeconds:z.number().min(0).max(30),endSeconds:z.number().min(0.01).max(30),blendSeconds:z.number().min(0).max(1).optional(),targetX:z.number().min(-4).max(4),targetZ:z.number().min(0.25).max(4.8)})).max(64).optional(),
+  leadGazeTarget:z.string().regex(/^(speaker|camera|[a-z0-9_-]{1,64})$/i).optional(),
   handCues:z.array(z.object({actorId:z.string().regex(/^[a-z0-9_-]{1,64}$/i),hand:z.enum(["left","right"]),pose:z.enum(["open","fist","point","grip","pinch","wave"]),startSeconds:z.number().min(0).max(30),endSeconds:z.number().min(0.01).max(30),blendSeconds:z.number().min(0).max(1).optional(),fingerCurls:z.array(z.number().min(0).max(1)).length(5).optional()})).max(64).optional(),
   expressionCues:z.array(z.object({expression:z.enum(["happy","sad","surprised","angry","thinking","neutral"]),startSeconds:z.number().min(0).max(30),endSeconds:z.number().min(0.01).max(30),blendSeconds:z.number().min(0).max(1).optional()})).max(64).optional(),
   subtitleSrt:z.string().min(1).max(200000).optional(),
@@ -691,6 +697,9 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       const activeCast=activeSceneSpec&&Array.isArray(activeSceneSpec.characters)?activeSceneSpec.characters as Array<Record<string,unknown>>:[];
       if(scenePatch.backgroundSpec&&activeSceneSpec)activeSceneSpec.backgroundSpec=scenePatch.backgroundSpec;
       if(scenePatch.cameraCues)track.cameraCues=scenePatch.cameraCues;
+      if(scenePatch.cameraPathCues)track.cameraPathCues=scenePatch.cameraPathCues;
+      if(scenePatch.armTargets)track.armTargets=scenePatch.armTargets;
+      if(scenePatch.leadGazeTarget)track.leadGazeTarget=scenePatch.leadGazeTarget;
       if(scenePatch.handCues)track.handCues=scenePatch.handCues;
       if(scenePatch.expressionCues)track.expressionCues=scenePatch.expressionCues;
       if(scenePatch.rigProfile)track.rigProfile=scenePatch.rigProfile;
