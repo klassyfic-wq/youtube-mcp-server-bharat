@@ -255,3 +255,6 @@ The optional EBU parser treats integrated loudness, loudness range and true peak
 
 
 Reusable rig proportions now separate shoulder width from hip width. Cast hip pivots scale from the dedicated hipWidth profile value, avoiding the previous assumption that shoulder breadth and pelvis breadth are identical. All six built-in profiles provide bounded hip-width proportions; custom rig overrides use the same 0.65–1.4 validation as the other dimensions.
+
+
+Prop-to-prop overlap relaxation runs up to eight deterministic Gauss-Seidel passes per frame and exits early when a pass makes no corrections. Held props remain fixed while unheld props are moved away from overlaps; this is a bounded overlap-relaxation approximation, not a general rigid-body solver.
