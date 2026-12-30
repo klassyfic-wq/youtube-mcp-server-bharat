@@ -1158,7 +1158,7 @@ if cast:
                 arm_target = next((item for item in cfg.get("armTargets", []) if item["actorId"] == actor_cfg["id"] and item["hand"] == ("left" if label == "L" else "right") and item["startSeconds"] <= time_seconds < item["endSeconds"]), None)
                 if arm_target:
                     actor_rig = actor_cfg.get("rigProfile", {})
-                    ik_shoulder, ik_elbow = solve_two_bone_arm(sign, arm_target["targetX"], arm_target["targetZ"], float(actor_rig.get("shoulderWidth", 1.0)), float(actor_rig.get("armLength", 1.0)))
+                    ik_shoulder, ik_elbow = solve_two_bone_arm(sign, arm_target["targetX"], arm_target["targetZ"], float(actor_rig.get("shoulderWidth", 1.0)), float(actor_rig.get("armLength", 1.0)), arm_target.get("poleX"), arm_target.get("poleZ"))
                     ik_weight = hand_cue_weight(arm_target, time_seconds)
                     arm_rotation[1] = arm_rotation[1] * (1.0 - ik_weight) + ik_shoulder * ik_weight
                     elbow_rotation[1] = elbow_rotation[1] * (1.0 - ik_weight) + ik_elbow * ik_weight
