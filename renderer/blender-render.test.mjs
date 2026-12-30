@@ -646,3 +646,10 @@ test("cast character arm IK forwards optional elbow pole vectors", async () => {
   const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
   assert.match(source, /actor_rig\.get\("armLength", 1\.0\)\), arm_target\.get\("poleX"\), arm_target\.get\("poleZ"\)/);
 });
+
+
+test("suspension rig spins wheels on their axle and steers the front axle", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /wheel\\.rotation_euler\\[1\\] = time_value \\* 3\\.5/);
+  assert.match(source, /if axle == 1 else 0\\.0/);
+});
