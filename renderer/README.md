@@ -210,3 +210,6 @@ Studio can tune the procedural noise scale, tangent-space normal strength and ro
 ### Volumetric lighting controls
 
 The volumetric atmosphere supports bounded density, forward/backward scattering anisotropy (-0.8 to 0.8) and emission strength (0–2). These settings are applied to Blender Principled Volume when the fog domain is enabled; emission defaults to zero to avoid washing out the scene.
+
+
+The four-corner suspension demonstration now animates wheel rotation around each mounted axle and adds a subtle front-axle steering oscillation alongside independently integrated spring travel, chassis heave, pitch and roll. It remains a deterministic visual rig, not a vehicle tire-force/contact solver.
