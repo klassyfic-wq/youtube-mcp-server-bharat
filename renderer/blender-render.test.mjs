@@ -726,3 +726,10 @@ test("Blender image assets are restricted to configured mounted roots", async ()
   assert.match(source, /is_allowed_asset_path\(resolved_hdri_path\)/);
   assert.match(source, /is_allowed_asset_path\(resolved_path\)/);
 });
+
+test("Blender render retries clear stale numbered PNG frames before starting", async () => {
+  const source = await readFile(new URL("./blender-render.mjs", import.meta.url), "utf8");
+  assert.match(source, /const existingFrames = await readdir\(outputDir\)/);
+  assert.match(source, /\^frame-\\d\{4\}\\.png\$/);
+  assert.match(source, /await unlink\(path\.join\(outputDir, name\)\)/);
+});
