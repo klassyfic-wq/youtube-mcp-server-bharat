@@ -936,3 +936,18 @@ test("Blender leg IK targets must reference an actor in the scene", () => {
   const target = { actorId: "missing-actor", leg: "left", startSeconds: 0, endSeconds: 1, targetY: 0, targetZ: 0.5 };
   assert.throws(() => validateBlenderScene({ ...base, legTargets: [target] }, { durationSeconds: 3 }), /Leg IK target references an actor/);
 });
+
+test("Blender render blocks external assets with stale rights verification", () => {
+  const asset = {
+    assetId: "old-texture",
+    assetType: "texture",
+    license: "CC0-1.0",
+    licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+    sourceUrl: "https://assets.example.org/texture.png",
+    sha256: "a".repeat(64),
+    commercialUse: true,
+    derivativeWorks: true,
+    verifiedAt: "2020-01-01T00:00:00.000Z"
+  };
+  assert.throws(() => validateBlenderScene({ ...base, assetProvenance: [asset] }, { durationSeconds: 3 }), /current, verified commercial and derivative-use rights/);
+});

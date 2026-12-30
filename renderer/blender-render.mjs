@@ -71,7 +71,7 @@ export function validateBlenderScene(scene, options = {}) {
   const rigProfile = typeof rigInput === "string" ? resolveRigProfile(rigInput) : resolveRigProfile(rigInput?.name ?? "stylized", rigInput);
   const assetProvenance = normalizeAssetProvenance(scene.assetProvenance ?? scene.character.assetProvenance ?? []);
   const assetRights = summarizeAssetRights(assetProvenance);
-  if (assetRights.unknownLicenseCount > 0 || assetRights.commercialUseBlocked || assetRights.derivativesBlocked) throw new Error("3D render blocked: every external asset must have verified commercial and derivative-use rights.");
+  if (assetRights.unknownLicenseCount > 0 || assetRights.commercialUseBlocked || assetRights.derivativesBlocked || assetRights.staleVerificationCount > 0) throw new Error("3D render blocked: every external asset must have current, verified commercial and derivative-use rights.");
   const particleEffect = scene.particleEffect ?? "none";
   if (!["none","magic","sparkles","dust","rain"].includes(particleEffect)) throw new Error("Unsupported Blender particle effect.");
   const lookPreset = scene.lookPreset ?? "cinematic";
