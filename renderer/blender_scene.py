@@ -310,8 +310,11 @@ for side, label in [(-1, "L"), (1, "R")]:
     palm.scale = tuple(value * hand_scale for value in palm.scale)
     for digit_pivot in fingers + [thumb_pivot]:
         digit_pivot.scale = (hand_scale, hand_scale, hand_scale)
+    # A dedicated palm-centre anchor keeps prop origins out of the wrist joint.
+    # It inherits wrist rotation while giving all grip offsets a stable hand-space origin.
+    grip_anchor = make_pivot("Palm grip anchor " + label, (0, -0.01, -0.12), wrist_pivot)
     shoulders[label] = {
-        "shoulder": shoulder_pivot, "elbow": elbow_pivot, "wrist": wrist_pivot,
+        "shoulder": shoulder_pivot, "elbow": elbow_pivot, "wrist": wrist_pivot, "gripAnchor": grip_anchor,
         "upper": upper, "lower": lower, "palm": palm, "fingers": fingers,
         "fingerTips": finger_tips, "fingerSegments": finger_bases, "thumb": thumb, "thumbPivot": thumb_pivot
     }
@@ -731,7 +734,7 @@ for frame in range(0, frames):
     mouth.keyframe_insert(data_path="scale", frame=frame)
 
 # Resolve stable hand targets for the lead and each independently animated cast member.
-hand_targets = {"lead": {"left": shoulders["L"]["wrist"], "right": shoulders["R"]["wrist"]}}
+hand_targets = {"lead": {"left": shoulders["L"]["gripAnchor"], "right": shoulders["R"]["gripAnchor"]}}
 
 # Duplicate the complete articulated lead rig for up to three additional cast members.
 # Each duplicate owns independent animation actions and its own root transform.
@@ -824,8 +827,8 @@ if cast:
                 scale_object(clone, profile_ratio("handScale"))
         actor_root = object_map[root]
         hand_targets[actor_cfg["id"]] = {
-            "left": object_map[shoulders["L"]["wrist"]],
-            "right": object_map[shoulders["R"]["wrist"]]
+            "left": object_map[shoulders["L"]["gripAnchor"]],
+            "right": object_map[shoulders["R"]["gripAnchor"]]
         }
         actor_shoulders = {label: object_map[shoulders[label]["shoulder"]] for label in ("L", "R")}
         actor_elbows = {label: object_map[shoulders[label]["elbow"]] for label in ("L", "R")}
