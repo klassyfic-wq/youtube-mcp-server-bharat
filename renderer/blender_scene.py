@@ -29,6 +29,15 @@ scene.cycles.device = "CPU"
 render_quality = cfg.get("renderFx", {}).get("renderQuality", {}) if isinstance(cfg.get("renderFx", {}).get("renderQuality", {}), dict) else {}
 scene.cycles.samples = max(12, min(128, int(render_quality.get("samples", 32))))
 scene.cycles.use_denoising = bool(render_quality.get("denoise", True))
+# Feed albedo and normal guides to OpenImageDenoise when the installed Blender
+# version supports the pass selector.
+if hasattr(scene.cycles, "denoising_input_passes"):
+    try:
+        denoising_passes = {item.identifier for item in scene.cycles.bl_rna.properties["denoising_input_passes"].enum_items}
+        if "RGB_ALBEDO_NORMAL" in denoising_passes:
+            scene.cycles.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+    except (AttributeError, KeyError, TypeError):
+        pass
 # Prefer OpenImageDenoise where available; retain Blender's version default
 # rather than failing on builds whose Cycles RNA exposes a different enum.
 if hasattr(scene.cycles, "denoiser"):
