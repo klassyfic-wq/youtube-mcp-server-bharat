@@ -642,8 +642,12 @@ for frame in range(0, frames):
             ik_weight = hand_cue_weight(leg_target, t)
             base_hip = leg["hip"].rotation_euler.x
             base_knee = leg["knee"].rotation_euler.x
-            key(leg["hip"], frame, rotation=[base_hip * (1.0 - ik_weight) + ik_hip * ik_weight, 0, 0])
-            key(leg["knee"], frame, rotation=[base_knee * (1.0 - ik_weight) + ik_knee * ik_weight, 0, 0])
+            solved_hip = base_hip * (1.0 - ik_weight) + ik_hip * ik_weight
+            solved_knee = base_knee * (1.0 - ik_weight) + ik_knee * ik_weight
+            key(leg["hip"], frame, rotation=[solved_hip, 0, 0])
+            key(leg["knee"], frame, rotation=[solved_knee, 0, 0])
+            base_ankle = leg["ankle"].rotation_euler.x
+            key(leg["ankle"], frame, rotation=[base_ankle * (1.0 - ik_weight) - (ik_hip + ik_knee * 0.45) * ik_weight, 0, 0])
     # Camera choreography remains subtle and deterministic, never obscuring the acting.
     movement = cfg.get("cameraMovement", "automatic")
     progress = frame / max(1, frames - 1)
@@ -981,8 +985,12 @@ if cast:
                     ik_weight = hand_cue_weight(leg_target, time_seconds)
                     current_hip = actor_legs[label].rotation_euler.x
                     current_knee = actor_knees[label].rotation_euler.x
-                    key(actor_legs[label], frame, rotation=[current_hip * (1.0 - ik_weight) + ik_hip * ik_weight, 0, 0])
-                    key(actor_knees[label], frame, rotation=[current_knee * (1.0 - ik_weight) + ik_knee * ik_weight, 0, 0])
+                    solved_hip = current_hip * (1.0 - ik_weight) + ik_hip * ik_weight
+                    solved_knee = current_knee * (1.0 - ik_weight) + ik_knee * ik_weight
+                    key(actor_legs[label], frame, rotation=[solved_hip, 0, 0])
+                    key(actor_knees[label], frame, rotation=[solved_knee, 0, 0])
+                    current_ankle = actor_ankles[label].rotation_euler.x
+                    key(actor_ankles[label], frame, rotation=[current_ankle * (1.0 - ik_weight) - (ik_hip + ik_knee * 0.45) * ik_weight, 0, 0])
             blink_actor = blink_envelope(frame, fps, offset=(actor_index + 1) * max(2, fps // 3))
             for eye in actor_eyes:
                 eye.scale.z = (0.18 if eye.name.startswith("Eye white") else 0.095) * blink_actor
