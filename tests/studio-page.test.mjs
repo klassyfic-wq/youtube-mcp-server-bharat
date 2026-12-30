@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
+import { readFile } from "node:fs/promises";
 import { renderStudioPage } from "../src/studio-page.ts";
 
 test("Studio page serves a no-store HTML brief preview on GET", async () => {
