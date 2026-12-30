@@ -1,7 +1,10 @@
 const PROFILES = Object.freeze({
   stylized: Object.freeze({ headScale: 1.0, torsoScale: 1.0, shoulderWidth: 1.0, armLength: 1.0, legLength: 1.0, handScale: 1.0 }),
   chibi: Object.freeze({ headScale: 1.24, torsoScale: 0.92, shoulderWidth: 0.92, armLength: 0.88, legLength: 0.84, handScale: 1.12 }),
-  heroic: Object.freeze({ headScale: 0.90, torsoScale: 1.12, shoulderWidth: 1.18, armLength: 1.08, legLength: 1.10, handScale: 1.04 })
+  heroic: Object.freeze({ headScale: 0.90, torsoScale: 1.12, shoulderWidth: 1.18, armLength: 1.08, legLength: 1.10, handScale: 1.04 }),
+  athletic: Object.freeze({ headScale: 0.94, torsoScale: 1.08, shoulderWidth: 1.22, armLength: 1.06, legLength: 1.08, handScale: 1.02 }),
+  "long-limbed": Object.freeze({ headScale: 0.88, torsoScale: 0.96, shoulderWidth: 0.98, armLength: 1.28, legLength: 1.30, handScale: 0.98 }),
+  miniature: Object.freeze({ headScale: 1.32, torsoScale: 0.82, shoulderWidth: 0.82, armLength: 0.78, legLength: 0.76, handScale: 1.18 })
 });
 
 export function listRigProfiles() {
