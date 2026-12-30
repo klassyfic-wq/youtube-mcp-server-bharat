@@ -172,6 +172,16 @@ test("Blender orbit camera uses eased angular progression", async () => {
   assert.match(source, /angle = \(orbit_progress - 0\.5\) \* 0\.62/);
 });
 
+test("Blender lead gaze target can follow the active speaker, camera or a named cast member", () => {
+  const defaultValue = validateBlenderScene({ ...base, actors: [{ id: "friend", positionX: 2 }] }, { durationSeconds: 3 });
+  assert.equal(defaultValue.leadGazeTarget, "speaker");
+  const named = validateBlenderScene({ ...base, actors: [{ id: "friend" }], leadGazeTarget: "friend" }, { durationSeconds: 3 });
+  assert.equal(named.leadGazeTarget, "friend");
+  assert.equal(validateBlenderScene({ ...base, leadGazeTarget: "camera" }, { durationSeconds: 3 }).leadGazeTarget, "camera");
+  assert.throws(() => validateBlenderScene({ ...base, leadGazeTarget: "missing" }, { durationSeconds: 3 }), /character present/);
+  assert.throws(() => validateBlenderScene({ ...base, leadGazeTarget: "lead" }, { durationSeconds: 3 }), /Lead gaze target/);
+});
+
 test("Blender cast gaze targets resolve only to present characters", () => {
   const value = validateBlenderScene({
     ...base,
