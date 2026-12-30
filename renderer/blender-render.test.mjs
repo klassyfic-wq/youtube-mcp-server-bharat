@@ -841,3 +841,8 @@ test("Blender image asset loader enforces supported formats and bounded file siz
   assert.match(source, /max_bytes=128 \* 1024 \* 1024/);
   assert.match(source, /os\.path\.getsize\(resolved\) > max_bytes/);
 });
+
+test("Blender Python exceptions cause a non-zero renderer process exit", async () => {
+  const source = await readFile(new URL("./blender-render.mjs", import.meta.url), "utf8");
+  assert.match(source, /"--python-exit-code", "1", "--python", scriptPath/);
+});
