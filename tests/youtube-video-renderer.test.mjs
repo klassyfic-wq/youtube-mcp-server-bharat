@@ -572,3 +572,13 @@ test("video renderer forwards leg IK cues into each Blender scene track", async 
  assert.match(source,/legTargets: legTargets \?\? track\.legTargets/);
  assert.match(source,/cameraPathCues,armTargets,legTargets,leadGazeTarget/);
 });
+
+
+test("initial Blender render tool accepts full bounded cinematic render FX options", async () => {
+  const source = await (await import("node:fs/promises")).readFile(new URL("../src/youtube-video-renderer-tools.ts", import.meta.url), "utf8");
+  const renderSchema = source.slice(source.indexOf("renderFx:z.object", 6000));
+  for (const field of ["hdriPath:", "hdriRotation:", "softShadowScale:", "materialDetail:", "renderQuality:", "ambientOcclusion:", "particles:", "volumetricAnisotropy:", "volumetricEmission:"]) {
+    assert.ok(renderSchema.includes(field), "initial render schema is missing " + field);
+  }
+  assert.match(renderSchema, /look:z\.enum\(\["AgX - Medium High Contrast"/);
+});
