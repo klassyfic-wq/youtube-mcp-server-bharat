@@ -839,7 +839,7 @@ test("Blender image asset loader enforces supported formats and bounded file siz
   assert.match(source, /\.png.*\.jpg.*\.jpeg.*\.webp.*\.tif.*\.tiff.*\.exr.*\.hdr.*\.bmp/);
   assert.match(source, /max_bytes=64 \* 1024 \* 1024/);
   assert.match(source, /max_bytes=128 \* 1024 \* 1024/);
-  assert.match(source, /os\.path\.getsize\(resolved\) > max_bytes/);
+  assert.match(source, /0 < file_size <= max_bytes/);
 });
 
 test("Blender Python exceptions cause a non-zero renderer process exit", async () => {
