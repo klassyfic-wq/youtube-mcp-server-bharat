@@ -898,3 +898,18 @@ test("Blender UV preparation activates an existing UV layer when none is active"
   assert.match(source, /obj\.data\.uv_layers\.active is None/);
   assert.match(source, /obj\.data\.uv_layers\.active = obj\.data\.uv_layers\[0\]/);
 });
+
+
+test("Blender local texture maps enforce decoded image dimension and pixel limits", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /width > 16384/);
+  assert.match(source, /width \* height > 67108864/);
+  assert.match(source, /decoded texture dimensions exceed the 16K \/ 64-megapixel safety limit/);
+});
+
+test("Blender HDRI images enforce decoded image dimension and pixel limits", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /hdri_width > 32768/);
+  assert.match(source, /hdri_width \* hdri_height > 134217728/);
+  assert.match(source, /HDRI decoded dimensions exceed the 32K \/ 128-megapixel safety limit/);
+});
