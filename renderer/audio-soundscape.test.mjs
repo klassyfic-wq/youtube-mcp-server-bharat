@@ -15,6 +15,9 @@ test("soundscape fades require bounded values and an explicit duration for fade-
   await assert.rejects(() => mixSoundscapeTracks({ tracks: [
     { role: "dialogue", audioBase64: wav, mimeType: "audio/wav", fadeInSeconds: 31 }
   ] }), /fade durations/);
+  await assert.rejects(() => mixSoundscapeTracks({ tracks: [
+    { role: "dialogue", audioBase64: wav, mimeType: "audio/wav", durationSeconds: 2, fadeInSeconds: 3 }
+  ] }), /fade-in cannot exceed/);
 });
 
 test("soundscape mixer builds FFmpeg fade-in and fade-out filters before track delay", async () => {
