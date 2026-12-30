@@ -89,3 +89,10 @@ test("prop handoff timeline enforces grip, transfer and release ownership", () =
     { actorId: "friend", propId: "ball", propType: "ball", state: "transfer", startSeconds: 0.8, endSeconds: 1.5 }
   ], 3), /cannot overlap/);
 });
+
+
+test("motion cues support a bounded smootherstep transition curve", () => {
+  const [cue] = validateMotionCues([{ action: "walk", startSeconds: 0, endSeconds: 2, blendSeconds: 0.3, blendCurve: "smootherstep" }], 3);
+  assert.equal(cue.blendCurve, "smootherstep");
+  assert.throws(() => validateMotionCues([{ action: "walk", startSeconds: 0, endSeconds: 2, blendCurve: "overshoot" }], 3), /blendCurve/);
+});
