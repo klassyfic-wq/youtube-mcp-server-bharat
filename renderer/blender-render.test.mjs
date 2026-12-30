@@ -505,3 +505,9 @@ test("Blender facial acting layers expression eyelid tension over blink envelope
  assert.match(source,/actor_eye_tension = \{"happy": 0\.91/);
  assert.match(source,/blink \* eye_tension/);
 });
+
+
+test("Blender renderer server forwards leg IK cues from scene manifests", async () => {
+ const source=await readFile(new URL("./server.mjs",import.meta.url),"utf8");
+ assert.match(source,/legTargets: track\.legTargets/);
+});
