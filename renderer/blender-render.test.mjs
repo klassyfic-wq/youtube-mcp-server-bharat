@@ -708,3 +708,12 @@ test("Cycles renderer uses bounded CPU path-tracing quality and compatible denoi
   assert.match(source, /\("glossy_bounces", 4\)/);
   assert.match(source, /scene\.cycles\.use_light_tree = True/);
 });
+
+test("Blender adapter validates PNG headers and exact output dimensions", async () => {
+  const source = await readFile(new URL("./blender-render.mjs", import.meta.url), "utf8");
+  assert.match(source, /pngSignature = \[137, 80, 78, 71, 13, 10, 26, 10\]/);
+  assert.match(source, /header\.toString\("ascii", 12, 16\) !== "IHDR"/);
+  assert.match(source, /header\.readUInt32BE\(16\)/);
+  assert.match(source, /frameWidth !== config\.width \|\| frameHeight !== config\.height/);
+  assert.match(source, /await frameHandle\.close\(\)/);
+});
