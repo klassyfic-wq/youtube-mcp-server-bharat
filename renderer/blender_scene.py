@@ -4,7 +4,7 @@ import math
 import os
 import random
 import sys
-from mathutils import Vector, Matrix, Euler
+from mathutils import Vector, Matrix, Euler, Quaternion
 
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 if len(args) != 1:
@@ -1085,11 +1085,21 @@ for prop_id, prop in prop_objects.items():
         scene.frame_set(previous_sample_frame)
         bpy.context.view_layer.update()
         previous_hand_position = hand_target.matrix_world.translation.copy()
+        previous_hand_matrix = hand_target.matrix_world.copy()
         scene.frame_set(release_sample_frame)
         bpy.context.view_layer.update()
         release_hand_position = hand_target.matrix_world.translation.copy()
+        release_hand_rotation = hand_target.matrix_world.to_quaternion()
         release_world_transform = prop.matrix_world.copy()
         position = release_world_transform.translation.copy()
+        release_orientation = release_world_transform.to_quaternion()
+        previous_hand_rotation = previous_hand_matrix.to_quaternion()
+        hand_rotation_delta = release_hand_rotation @ previous_hand_rotation.inverted()
+        spin_axis, spin_angle = hand_rotation_delta.to_axis_angle()
+        angular_velocity = spin_axis * (spin_angle * fps)
+        maximum_spin_speed = 6.0
+        if angular_velocity.length > maximum_spin_speed:
+            angular_velocity = angular_velocity.normalized() * maximum_spin_speed
         # The Child Of influence reaches zero at end_frame. Re-apply the last
         # constrained world transform after detachment and key both location
         # and rotation so the object cannot snap back to its pre-grip transform.
@@ -1110,6 +1120,9 @@ for prop_id, prop in prop_objects.items():
         for physics_frame in range(end_frame + 1, max(end_frame + 1, next_grip_frame)):
             velocity.z -= 9.81 / fps
             position += velocity / fps
+            if angular_velocity.length > 1e-5:
+                spin_step = Quaternion(angular_velocity.normalized(), angular_velocity.length / fps)
+                release_orientation = spin_step @ release_orientation
             if position.z < collision_radius:
                 position.z = collision_radius
                 if abs(velocity.z) > 0.55:
@@ -1119,7 +1132,9 @@ for prop_id, prop in prop_objects.items():
                     velocity.z = 0.0
                     velocity.x *= 0.88
             prop.location = position
+            prop.rotation_euler = release_orientation.to_euler("XYZ")
             prop.keyframe_insert(data_path="location", frame=physics_frame)
+            prop.keyframe_insert(data_path="rotation_euler", frame=physics_frame)
 
 # Resolve deterministic prop-to-prop overlaps after hand constraints and drop physics.
 # A few bounded relaxation passes avoid residual overlaps in dense three-plus prop scenes.
