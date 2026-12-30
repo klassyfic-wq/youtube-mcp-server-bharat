@@ -58,8 +58,11 @@ export async function mixSoundscapeTracks({tracks,outputDir=tmpdir(),ffmpegBin=p
    if(!Number.isFinite(fadeIn)||fadeIn<0||fadeIn>30||!Number.isFinite(fadeOut)||fadeOut<0||fadeOut>30)throw new Error("Soundscape fade durations must be between 0 and 30 seconds.");
    if(fadeOut>0&&(!Number.isFinite(duration)||duration<=0||fadeOut>duration))throw new Error("A soundscape fade-out requires a duration at least as long as the fade.");
    if(Number.isFinite(duration)&&(duration<=0||duration>3600))throw new Error("Soundscape duration must be between 0 and 3600 seconds.");
+   if(Number.isFinite(duration)&&fadeIn>duration)throw new Error("A soundscape fade-in cannot exceed the configured track duration.");
    const file=path.join(dir,"track-"+i+(isWav?".wav":".mp3"));await writeFile(file,bytes);inputs.push(file);
-   const label="s"+i,delay=Math.round(start*1000),trackFilters=["aresample=48000","volume="+gain+"dB"];
+   const label="s"+i,delay=Math.round(start*1000),trackFilters=["aresample=48000"];
+   if(Number.isFinite(duration))trackFilters.push("atrim=duration="+Number(duration.toFixed(3)));
+   trackFilters.push("asetpts=PTS-STARTPTS","volume="+gain+"dB");
    if(fadeIn>0)trackFilters.push("afade=t=in:st=0:d="+fadeIn);
    if(fadeOut>0)trackFilters.push("afade=t=out:st="+Number((duration-fadeOut).toFixed(3))+":d="+fadeOut);
    trackFilters.push("adelay="+delay+":all=1");
