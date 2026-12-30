@@ -717,3 +717,12 @@ test("Blender adapter validates PNG headers and exact output dimensions", async 
   assert.match(source, /frameWidth !== config\.width \|\| frameHeight !== config\.height/);
   assert.match(source, /await frameHandle\.close\(\)/);
 });
+
+test("Blender image assets are restricted to configured mounted roots", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /def is_allowed_asset_path\(candidate_path\):/);
+  assert.match(source, /os\.path\.commonpath\(\(resolved, root_path\)\) == root_path/);
+  assert.match(source, /BLENDER_ASSET_ROOTS/);
+  assert.match(source, /is_allowed_asset_path\(resolved_hdri_path\)/);
+  assert.match(source, /is_allowed_asset_path\(resolved_path\)/);
+});

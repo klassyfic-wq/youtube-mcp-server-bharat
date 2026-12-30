@@ -218,3 +218,8 @@ The four-corner suspension demonstration now animates wheel rotation around each
 ### Optional bitmap material maps
 
 For assets mounted into the renderer container, Studio accepts an optional tangent-space normal image path, normal strength and bitmap roughness image path. Both images are loaded locally by Blender, interpreted as Non-Color data and applied to the Principled BSDF; absent or invalid local paths leave the procedural material graph active. The renderer does not download textures or fetch remote files.
+
+
+### Blender local texture and HDRI assets
+
+Optional tangent-space normal maps, roughness maps, and HDRI images are read only from paths under `BLENDER_ASSET_ROOTS`. The container defaults this allowlist to `/data`; mount/copy approved assets there and pass their absolute paths in the render settings. Multiple roots may be supplied as a platform path-separated environment value. Paths outside the allowlist, missing files, and unreadable images fall back to procedural materials or the procedural world background with a warning. The renderer never downloads texture or HDRI files.

@@ -48,7 +48,7 @@ COPY motion-library.mjs ./motion-library.mjs
 COPY rig-library.mjs ./rig-library.mjs
 COPY blender_scene.py ./blender_scene.py
 RUN python3 -m py_compile ./blender_scene.py
-ENV PORT=8787 RENDERER_DATA_DIR=/data PIPER_BIN=/usr/local/bin/piper EDGE_TTS_BIN=/opt/edge-tts/bin/edge-tts RHUBARB_BIN=/usr/local/bin/rhubarb BLENDER_BIN=/usr/bin/blender BLENDER_SCENE_SCRIPT=/app/blender_scene.py LIBGL_ALWAYS_SOFTWARE=1
+ENV PORT=8787 RENDERER_DATA_DIR=/data BLENDER_ASSET_ROOTS=/data PIPER_BIN=/usr/local/bin/piper EDGE_TTS_BIN=/opt/edge-tts/bin/edge-tts RHUBARB_BIN=/usr/local/bin/rhubarb BLENDER_BIN=/usr/bin/blender BLENDER_SCENE_SCRIPT=/app/blender_scene.py LIBGL_ALWAYS_SOFTWARE=1
 VOLUME ["/data"]
 EXPOSE 8787
 CMD ["node", "server.mjs"]
