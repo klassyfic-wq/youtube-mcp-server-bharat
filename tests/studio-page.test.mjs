@@ -295,3 +295,9 @@ test('Studio exposes bounded HDRI environment rotation', async () => {
   assert.match(source, /hdriRotation:Number\(renderFxFields\.hdriRotation\.value\)/);
   assert.match(source, /renderFx\.hdriRotation < -360/);
 });
+
+
+test('Studio bitmap map path hint points into the configured mounted asset root', async () => {
+  const source = await readFile(new URL('../src/studio-page.ts', import.meta.url), 'utf8');
+  assert.match(source, /input\.placeholder='\/data\/assets\/texture\.png'/);
+});
