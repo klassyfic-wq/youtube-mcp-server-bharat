@@ -846,3 +846,8 @@ test("Blender Python exceptions cause a non-zero renderer process exit", async (
   const source = await readFile(new URL("./blender-render.mjs", import.meta.url), "utf8");
   assert.match(source, /"--python-exit-code", "1", "--python", scriptPath/);
 });
+
+test("Blender render worker disables startup auto-execution", async () => {
+  const source = await readFile(new URL("./blender-render.mjs", import.meta.url), "utf8");
+  assert.match(source, /"--factory-startup", "--disable-autoexec"/);
+});
