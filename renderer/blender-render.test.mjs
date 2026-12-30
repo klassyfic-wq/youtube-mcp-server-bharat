@@ -85,6 +85,8 @@ test("Blender scene script samples camera path transforms with eased waypoint in
   assert.match(source, /def camera_path_sample\(cue, time_seconds\)/);
   assert.match(source, /path_pose = camera_path_sample\(camera_path, t\)/);
   assert.match(source, /camera_location = camera_location\.lerp\(path_location, path_weight\)/);
+  assert.match(source, /Catmull-Rom continuity through authored waypoints/);
+  assert.match(source, /2.0\\*a - 5.0\\*b \\+ 4.0\\*c - d/);
 });
 
 test("Blender arm IK targets are bounded, actor-scoped and non-overlapping", () => {
