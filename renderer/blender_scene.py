@@ -1085,9 +1085,16 @@ for prop_id, prop in prop_objects.items():
         scene.frame_set(release_sample_frame)
         bpy.context.view_layer.update()
         release_hand_position = hand_target.matrix_world.translation.copy()
-        position = prop.matrix_world.translation.copy()
-        prop.location = position
+        release_world_transform = prop.matrix_world.copy()
+        position = release_world_transform.translation.copy()
+        # The Child Of influence reaches zero at end_frame. Re-apply the last
+        # constrained world transform after detachment and key both location
+        # and rotation so the object cannot snap back to its pre-grip transform.
+        scene.frame_set(end_frame)
+        bpy.context.view_layer.update()
+        prop.matrix_world = release_world_transform
         prop.keyframe_insert(data_path="location", frame=end_frame)
+        prop.keyframe_insert(data_path="rotation_euler", frame=end_frame)
         sample_delta = release_hand_position - previous_hand_position
         velocity = sample_delta * fps
         # Keep authored arm motion from producing unstable launch speeds while
