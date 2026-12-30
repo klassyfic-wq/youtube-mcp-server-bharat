@@ -191,3 +191,15 @@ test("Studio exposes bounded prop restitution and ground-friction controls", asy
   assert.match(source, /propPhysicsValid/);
   assert.match(source, /restitution:Number\(physicsFields\.restitution\.value\)/);
 });
+
+
+test("Studio supports selecting, creating and deleting multiple camera paths", async () => {
+  const response = renderStudioPage(new Request("https://example.test/studio"));
+  const html = await response.text();
+  assert.match(html, /New camera path/);
+  assert.match(html, /Delete selected path/);
+  assert.match(html, /Camera path \+\(index\+1\)/);
+  assert.match(html, /cameraPathCues\[selectedPathIndex\]=editedPath/);
+  assert.match(html, /cameraPathCues\.splice\(selectedPathIndex,1\)/);
+  assert.match(html, /maximum of 12 camera paths is supported/);
+});
