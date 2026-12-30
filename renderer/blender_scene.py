@@ -287,22 +287,25 @@ def is_allowed_asset_path(candidate_path, max_bytes=64 * 1024 * 1024):
     if not isinstance(candidate_path, str) or not candidate_path.strip():
         return False
     resolved = os.path.realpath(candidate_path)
-    if os.path.splitext(resolved)[1].lower() not in {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".exr", ".hdr", ".bmp"}:
-        return False
-    try:
-        if not os.path.isfile(resolved) or os.path.getsize(resolved) <= 0 or os.path.getsize(resolved) > max_bytes:
-            return False
-    except OSError:
-        return False
     configured_roots = os.environ.get("BLENDER_ASSET_ROOTS", "/data")
     roots = [os.path.realpath(item.strip()) for item in configured_roots.split(os.pathsep) if item.strip()]
+    inside_allowed_root = False
     for root_path in roots:
         try:
             if os.path.commonpath((resolved, root_path)) == root_path:
-                return True
+                inside_allowed_root = True
+                break
         except ValueError:
             continue
-    return False
+    if not inside_allowed_root:
+        return False
+    if os.path.splitext(resolved)[1].lower() not in {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".exr", ".hdr", ".bmp"}:
+        return False
+    try:
+        file_size = os.path.getsize(resolved)
+        return os.path.isfile(resolved) and 0 < file_size <= max_bytes
+    except OSError:
+        return False
 
 colors = cfg["colors"]
 skin = material("Skin", colors["skin"])
