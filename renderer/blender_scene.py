@@ -162,6 +162,32 @@ def material(name, color, roughness=0.72, metallic=0.0, texture_scale=32.0, bump
     rough_ramp.inputs["To Max"].default_value = min(1.0, roughness * (1.0 + roughness_variation))
     links.new(rough_noise.outputs["Fac"], rough_ramp.inputs["Value"])
     links.new(rough_ramp.outputs["Result"], bsdf.inputs["Roughness"])
+    # Optional user-supplied texture maps are loaded only from mounted/local paths.
+    # Blender treats tangent-space normal images and scalar roughness images as Non-Color data.
+    normal_path = detail.get("normalMapPath")
+    if isinstance(normal_path, str) and normal_path and os.path.isfile(normal_path):
+        normal_image = bpy.data.images.load(normal_path, check_existing=True)
+        normal_image.colorspace_settings.name = "Non-Color"
+        normal_tex = nodes.new("ShaderNodeTexImage")
+        normal_tex.name = name + " tangent-space normal texture"
+        normal_tex.image = normal_image
+        normal_tex.interpolation = "Linear"
+        tangent_normal = nodes.new("ShaderNodeNormalMap")
+        tangent_normal.name = name + " tangent-space normal decoder"
+        tangent_normal.inputs["Strength"].default_value = max(0.0, min(2.0, float(detail.get("normalMapStrength", 1.0))))
+        links.new(normal_tex.outputs["Color"], tangent_normal.inputs["Color"])
+        links.new(tangent_normal.outputs["Normal"], bsdf.inputs["Normal"])
+    roughness_path = detail.get("roughnessMapPath")
+    if isinstance(roughness_path, str) and roughness_path and os.path.isfile(roughness_path):
+        roughness_image = bpy.data.images.load(roughness_path, check_existing=True)
+        roughness_image.colorspace_settings.name = "Non-Color"
+        roughness_tex = nodes.new("ShaderNodeTexImage")
+        roughness_tex.name = name + " bitmap roughness texture"
+        roughness_tex.image = roughness_image
+        roughness_tex.interpolation = "Linear"
+        roughness_bw = nodes.new("ShaderNodeRGBToBW")
+        links.new(roughness_tex.outputs["Color"], roughness_bw.inputs["Color"])
+        links.new(roughness_bw.outputs["Val"], bsdf.inputs["Roughness"])
     # Cycles AO contributes a restrained contact-darkening mask to base color.
     if hasattr(bpy.app, "version") and bpy.app.version >= (3, 0, 0):
         ao_settings = cfg.get("renderFx", {}).get("ambientOcclusion", {})
