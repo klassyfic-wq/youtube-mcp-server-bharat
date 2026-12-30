@@ -567,3 +567,9 @@ test("Blender normalized scene preserves bounded render FX settings", () => {
   assert.equal(scene.renderFx.suspension.enabled, true);
   assert.equal(scene.renderFx.colorGrade.exposure, 0.4);
 });
+
+
+test("Blender render server forwards scene render FX settings", async () => {
+  const source = await readFile(new URL("./server.mjs", import.meta.url), "utf8");
+  assert.match(source, /renderFx: track\.renderFx/);
+});
