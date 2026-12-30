@@ -1597,7 +1597,9 @@ if len(prop_objects) > 1:
     for collision_frame in range(frames):
         scene.frame_set(collision_frame)
         bpy.context.view_layer.update()
-        for collision_pass in range(4):
+        # Eight bounded Gauss-Seidel passes improve dense prop separation while
+        # retaining deterministic work and early exit once no overlap remains.
+        for collision_pass in range(8):
             changed = False
             for first_index in range(len(prop_items)):
                 first_id, first_prop = prop_items[first_index]
