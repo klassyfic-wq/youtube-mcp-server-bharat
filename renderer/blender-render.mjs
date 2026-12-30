@@ -43,6 +43,20 @@ export function validateBlenderScene(scene, options = {}) {
       throw new Error("Blender camera cues must not overlap; use one shot cue per time range.");
     }
   }
+  if (scene.cameraPathCues !== undefined && (!Array.isArray(scene.cameraPathCues) || scene.cameraPathCues.length > 8)) throw new Error("Blender camera path cues must be an array of at most eight entries.");
+  const cameraPathCues = Array.isArray(scene.cameraPathCues) ? scene.cameraPathCues.map(cue => {
+    if (!cue || !Number.isFinite(cue.startSeconds) || !Number.isFinite(cue.endSeconds) || cue.startSeconds < 0 || cue.endSeconds <= cue.startSeconds || cue.endSeconds > Number(options.durationSeconds ?? scene.durationSeconds) || !Array.isArray(cue.waypoints) || cue.waypoints.length < 2 || cue.waypoints.length > 12) throw new Error("Blender camera path cue is invalid or outside the scene duration.");
+    const waypoints = cue.waypoints.map(point => {
+      if (!point || ![point.x, point.y, point.z, point.targetX, point.targetY, point.targetZ].every(Number.isFinite) || Math.abs(point.x) > 20 || Math.abs(point.y) > 20 || point.z < 0.2 || point.z > 20 || Math.abs(point.targetX) > 20 || Math.abs(point.targetY) > 20 || Math.abs(point.targetZ) > 20) throw new Error("Blender camera path waypoint is outside supported bounds.");
+      const zoom = point.zoom === undefined ? 1 : point.zoom;
+      if (!Number.isFinite(zoom) || zoom < 0.65 || zoom > 1.6) throw new Error("Blender camera path zoom must be between 0.65 and 1.6.");
+      return { x: point.x, y: point.y, z: point.z, targetX: point.targetX, targetY: point.targetY, targetZ: point.targetZ, zoom };
+    });
+    const blendSeconds = cue.blendSeconds === undefined ? 0.3 : cue.blendSeconds;
+    if (!Number.isFinite(blendSeconds) || blendSeconds < 0 || blendSeconds > 1 || blendSeconds * 2 > cue.endSeconds - cue.startSeconds) throw new Error("Blender camera path blendSeconds must fit inside the cue.");
+    return { startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, blendSeconds, waypoints };
+  }).sort((a,b) => a.startSeconds - b.startSeconds) : [];
+  for (let index = 1; index < cameraPathCues.length; index += 1) if (cameraPathCues[index].startSeconds < cameraPathCues[index - 1].endSeconds) throw new Error("Blender camera path cues must not overlap.");
   const durationSeconds = Number(options.durationSeconds ?? scene.durationSeconds);
   const width = Number(options.width ?? 1280);
   const height = Number(options.height ?? 720);
@@ -180,7 +194,7 @@ export function validateBlenderScene(scene, options = {}) {
   const palette = scene.character.palette ?? {};
   const color = (value, fallback) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
   return {
-    name, action, expression, durationSeconds, width, height, fps, motionProfile, motionCues, propInteractions, armTargets, handCues: resolvedHandCues, expressionCues, cameraCues, rigProfile, lookPreset, particleEffect, assetProvenance, assetRights, actors,
+    name, action, expression, durationSeconds, width, height, fps, motionProfile, motionCues, propInteractions, armTargets, handCues: resolvedHandCues, expressionCues, cameraCues, cameraPathCues, rigProfile, lookPreset, particleEffect, assetProvenance, assetRights, actors,
     colors: {
       skin: color(palette.body, "#d9a06c"),
       hair: color(palette.hair, "#342b2a"),
