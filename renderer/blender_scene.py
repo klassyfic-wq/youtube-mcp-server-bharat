@@ -1128,9 +1128,11 @@ for prop_id, prop in prop_objects.items():
                 if abs(velocity.z) > 0.55:
                     velocity.z = -velocity.z * 0.34
                     velocity.x *= 0.78
+                    angular_velocity *= 0.68
                 else:
                     velocity.z = 0.0
                     velocity.x *= 0.88
+                    angular_velocity *= 0.82
             prop.location = position
             prop.rotation_euler = release_orientation.to_euler("XYZ")
             prop.keyframe_insert(data_path="location", frame=physics_frame)
