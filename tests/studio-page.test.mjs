@@ -38,6 +38,9 @@ test("Studio page serves a no-store HTML brief preview on GET", async () => {
   assert.match(html, /leadGazeTarget:leadGazeTarget\\.value/);
   assert.match(html, /Additional camera shots · up to 8 total/);
   assert.match(html, /Add camera shot/);
+  assert.match(html, /Add camera waypoint/);
+  assert.match(html, /2–12 camera waypoints/);
+  assert.match(html, /pathWaypointRows\.map/);
   assert.match(html, /cameraShotRows/);
   assert.match(html, /cameraSegments/);
   assert.match(html, /cameraStarts/);
