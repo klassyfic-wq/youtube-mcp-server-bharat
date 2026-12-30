@@ -27,3 +27,14 @@ test("soundscape mixer builds FFmpeg fade-in and fade-out filters before track d
   assert.match(source, /afade=t=out:st=/);
   assert.match(source, /trackFilters\.push\("adelay=/);
 });
+
+
+test("soundscape ducking response controls are bounded and configurable", async () => {
+  await assert.rejects(() => mixSoundscapeTracks({ tracks: [{ role: "dialogue", audioBase64: "AAAA", mimeType: "audio/wav" }], duckingSettings: { ratio: 25 } }), /ducking settings/);
+  const source = await (await import("node:fs/promises")).readFile(new URL("./audio-mix.mjs", import.meta.url), "utf8");
+  assert.match(source, /duckingSettings\.ratio/);
+  assert.match(source, /duckingSettings\.attackMs/);
+  assert.match(source, /duckingSettings\.releaseMs/);
+  assert.match(source, /duckingSettings\.thresholdDb/);
+  assert.match(source, /sidechaincompress=threshold=/);
+});
