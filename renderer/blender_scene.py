@@ -105,7 +105,9 @@ def configure_world_and_render():
         resolved_hdri_path = os.path.realpath(hdri_path)
         if is_allowed_asset_path(resolved_hdri_path) and os.path.isfile(resolved_hdri_path):
             try:
-                environment_image = bpy.data.images.load(resolved_hdri_path, check_existing=True)
+                # Keep the HDRI's scene-linear color interpretation separate from
+                # Non-Color texture-map datablocks, even if paths are reused.
+                environment_image = bpy.data.images.load(resolved_hdri_path, check_existing=False)
                 if environment_image.size[0] < 16 or environment_image.size[1] < 8:
                     raise ValueError("HDRI image dimensions are too small for environment lighting")
                 environment = world_nodes.new("ShaderNodeTexEnvironment")
