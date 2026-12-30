@@ -248,3 +248,26 @@ test("media QA rejects sustained consecutive quiet-window dropouts", async () =>
   assert.equal(result.checks.find(item=>item.name==="consecutive_quiet_audio_windows").status,"fail");
  }finally{await rm(directory,{recursive:true,force:true});}
 });
+
+
+test("media QA enforces optional EBU true-peak and integrated loudness bounds", async () => {
+ const directory=await mkdtemp(path.join(tmpdir(),"klassyfic-media-qa-ebur128-gates-"));
+ try{
+  const commands=await createQaCommands(directory,"-24.0","-1.0");
+  const original=await readFile(commands.ffmpeg,"utf8");
+  await writeFile(commands.ffmpeg,original+'\\necho "I: -18.5 LUFS" >&2\\necho "LRA: 6.2 LU" >&2\\necho "Peak: -0.4 dBFS" >&2\\n');
+  const result=await inspectMediaFile({file:path.join(directory,"loudness-gated.mp4"),expected:{maxTruePeakDbfs:-1,minIntegratedLufs:-20,maxIntegratedLufs:-16},ffprobeBin:commands.ffprobe,ffmpegBin:commands.ffmpeg});
+  assert.equal(result.checks.find(item=>item.name==="true_peak_ceiling").status,"fail");
+  assert.equal(result.checks.find(item=>item.name==="integrated_loudness_min").status,"pass");
+  assert.equal(result.checks.find(item=>item.name==="integrated_loudness_max").status,"fail");
+ }finally{await rm(directory,{recursive:true,force:true});}
+});
+
+test("media QA leaves EBU loudness gates disabled unless configured", async () => {
+ const directory=await mkdtemp(path.join(tmpdir(),"klassyfic-media-qa-ebur128-optional-"));
+ try{
+  const commands=await createQaCommands(directory,"-24.0","-1.0");
+  const result=await inspectMediaFile({file:path.join(directory,"optional.mp4"),ffprobeBin:commands.ffprobe,ffmpegBin:commands.ffmpeg});
+  assert.equal(result.checks.some(item=>["true_peak_ceiling","integrated_loudness_min","integrated_loudness_max"].includes(item.name)),false);
+ }finally{await rm(directory,{recursive:true,force:true});}
+});

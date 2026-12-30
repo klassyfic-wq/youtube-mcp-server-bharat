@@ -242,3 +242,8 @@ The final media QA pass also runs a one-second-window RMS scan (asetnsamples + a
 
 
 Per-window RMS diagnostics retain quiet-window timestamps and report the longest consecutive quiet run. Set `MEDIA_QA_MAX_CONSECUTIVE_QUIET_AUDIO_WINDOWS` (0–3600) to enable a hard gate for sustained dropouts; the total quiet-window budget remains independently configurable. This distinguishes isolated pauses from sustained low-level sections, but does not identify speech or assess intelligibility.
+
+
+### Optional EBU R128 delivery gates
+
+The QA pass reports integrated LUFS, loudness range and EBU true peak. Optional hard gates can be enabled per renderer deployment with `MEDIA_QA_MAX_TRUE_PEAK_DBFS` (bounded -9 to 0 dBFS), `MEDIA_QA_MIN_INTEGRATED_LUFS` and `MEDIA_QA_MAX_INTEGRATED_LUFS` (each bounded -40 to -5 LUFS). The integrated-loudness bounds must be ordered. These gates are disabled when unset so existing mixes and intentional creative loudness are not silently re-mastered or rejected.
