@@ -482,7 +482,9 @@ def camera_path_sample(cue, time_seconds):
     scaled = progress * (len(points) - 1)
     index = min(len(points) - 2, int(scaled))
     local = scaled - index
-    local = local * local * (3.0 - 2.0 * local)
+    # Keep Catmull-Rom's native parameterization. Applying smoothstep to every
+    # segment forces velocity to zero at each waypoint and creates visible
+    # stop-start camera motion despite the spline's positional continuity.
     p0 = points[max(0, index - 1)]
     p1 = points[index]
     p2 = points[index + 1]
