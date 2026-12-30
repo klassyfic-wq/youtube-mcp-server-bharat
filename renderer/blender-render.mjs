@@ -62,6 +62,21 @@ export function validateBlenderScene(scene, options = {}) {
   if (!["cinematic","warm","night","magic","studio","dramatic","softbox","golden-hour"].includes(lookPreset)) throw new Error("Unsupported Blender lighting preset.");
   const motionCues = validateMotionCues(scene.motionCues, durationSeconds);
   const propInteractions = validatePropInteractions(scene.propInteractions, durationSeconds).map(item => ({ ...item, actorId: item.actorId === leadActorId ? "lead" : item.actorId }));
+  const armTargets = Array.isArray(scene.armTargets) ? scene.armTargets.map(cue => {
+    if (!cue || typeof cue.actorId !== "string" || !/^[a-z0-9_-]{1,64}$/i.test(cue.actorId) ||
+        !["left","right"].includes(cue.hand) || !Number.isFinite(cue.startSeconds) || !Number.isFinite(cue.endSeconds) ||
+        cue.startSeconds < 0 || cue.endSeconds <= cue.startSeconds || cue.endSeconds > durationSeconds ||
+        !Number.isFinite(cue.targetX) || cue.targetX < -4 || cue.targetX > 4 ||
+        !Number.isFinite(cue.targetZ) || cue.targetZ < 0.25 || cue.targetZ > 4.8) {
+      throw new Error("Blender arm IK target is invalid or outside the scene bounds.");
+    }
+    const blendSeconds = cue.blendSeconds === undefined ? 0.2 : cue.blendSeconds;
+    if (!Number.isFinite(blendSeconds) || blendSeconds < 0 || blendSeconds > 1 || blendSeconds * 2 > cue.endSeconds - cue.startSeconds) throw new Error("Blender arm IK blendSeconds must fit inside the cue.");
+    return { actorId: cue.actorId === leadActorId ? "lead" : cue.actorId, hand: cue.hand, startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, blendSeconds, targetX: cue.targetX, targetZ: cue.targetZ };
+  }).sort((a,b) => a.startSeconds - b.startSeconds) : [];
+  for (let index = 1; index < armTargets.length; index += 1) {
+    if (armTargets[index - 1].actorId === armTargets[index].actorId && armTargets[index - 1].hand === armTargets[index].hand && armTargets[index - 1].endSeconds > armTargets[index].startSeconds) throw new Error("Blender arm IK targets for the same hand must not overlap.");
+  }
   const handCues = Array.isArray(scene.handCues) ? scene.handCues.map(cue => {
     if (!cue || typeof cue.actorId !== "string" || !/^[a-z0-9_-]{1,64}$/i.test(cue.actorId) ||
         !["left","right"].includes(cue.hand) || !["open","fist","point","grip","pinch","wave"].includes(cue.pose) ||
@@ -149,6 +164,7 @@ export function validateBlenderScene(scene, options = {}) {
     if (!validPropActors.has(interaction.actorId)) throw new Error("Prop interaction references an actor that is not present in this scene.");
   }
   for (const cue of handCues) if (!validPropActors.has(cue.actorId)) throw new Error("Hand cue references an actor that is not present in this scene.");
+  for (const cue of armTargets) if (!validPropActors.has(cue.actorId)) throw new Error("Arm IK target references an actor that is not present in this scene.");
   const propHandCues = propInteractions.filter(item => ["grip","transfer","release"].includes(item.state)).map(item => ({
     actorId: item.actorId,
     hand: item.hand,
@@ -164,7 +180,7 @@ export function validateBlenderScene(scene, options = {}) {
   const palette = scene.character.palette ?? {};
   const color = (value, fallback) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
   return {
-    name, action, expression, durationSeconds, width, height, fps, motionProfile, motionCues, propInteractions, handCues: resolvedHandCues, expressionCues, cameraCues, rigProfile, lookPreset, particleEffect, assetProvenance, assetRights, actors,
+    name, action, expression, durationSeconds, width, height, fps, motionProfile, motionCues, propInteractions, armTargets, handCues: resolvedHandCues, expressionCues, cameraCues, rigProfile, lookPreset, particleEffect, assetProvenance, assetRights, actors,
     colors: {
       skin: color(palette.body, "#d9a06c"),
       hair: color(palette.hair, "#342b2a"),
