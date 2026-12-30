@@ -173,3 +173,12 @@ Released props support per-interaction ground restitution (0–0.9, default 0.34
 ### Multi-path camera choreography in Studio
 
 Studio scene editing supports selecting and editing any saved camera path, creating additional paths, deleting a selected path, and retaining the remaining paths when one is changed. Each path has its own time window and 2–12 position/focus/zoom waypoints; the scene supports up to 12 path cues. Existing shot-level camera cues remain available alongside path choreography. Path windows are validated against scene duration and renderer cue-overlap rules. This completes the Studio authoring surface for the supported camera choreography model; it does not add real-time viewport preview or imported camera-rig retargeting.
+
+
+### Procedural cinematic rendering and motion effects
+
+The Blender scene builds self-contained procedural surface detail: noise-driven tangent-space normal variation, layered bump relief, per-pixel roughness variation and a restrained Cycles ambient-occlusion contribution. Three-point area lights explicitly cast soft shadows. Color management uses AgX with bounded exposure and gamma controls. Motion blur is enabled with a bounded shutter interval. An optional mounted HDRI environment image is loaded from the renderer's `BLENDER_HDRI_PATH` setting; when no image is mounted the world uses the scene palette instead, so no external asset is downloaded.
+
+Studio render-FX controls expose terrain deformation strength/scale, volumetric fog density, motion blur, exposure/gamma, and a deterministic four-wheel spring-damper demonstration rig. The terrain uses a procedural Clouds displacement texture and smoothing. The suspension rig uses bounded stiffness, damping, wheelbase, track width and travel values and integrates a repeatable road-input response per frame. Particle accents use deterministic ballistic trajectories with gravity and wind rather than only interpolated endpoint drift.
+
+These effects are optional and bounded for CPU rendering. The suspension rig is a procedural demonstration vehicle, not a general vehicle dynamics, tire-contact, or multi-axle solver. Volumetrics can substantially increase Cycles render time. HDRI support requires an HDRI file to be mounted in the renderer and the environment variable to point to it; it is not downloaded automatically. The generated normal/roughness signals are procedural maps, not externally authored texture assets.
