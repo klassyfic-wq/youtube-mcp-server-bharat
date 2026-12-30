@@ -299,7 +299,7 @@ function renderSceneEditor(scenePlan,editable=false){
   const addRenderFxNumber=(key,label,min,max,step,value)=>{const input=document.createElement('input');input.type='number';input.min=String(min);input.max=String(max);input.step=String(step);input.value=String(value);field(label,input);renderFxPanel.append(input.parentElement);renderFxFields[key]=input;};
   addRenderFxToggle('motionBlur','Enable cinematic motion blur',priorRenderFx.motionBlur!==false);
   addRenderFxNumber('motionBlurShutter','Motion blur shutter angle',0,1,0.01,priorRenderFx.motionBlurShutter??0.35);
-  addRenderFxToggle('useHdri','Use mounted HDRI environment (BLENDER_HDRI_PATH)',priorRenderFx.useHdri!==false);
+  addRenderFxToggle('useHdri','Use mounted HDRI environment',priorRenderFx.useHdri!==false);
   addRenderFxNumber('hdriStrength','HDRI environment strength',0,5,0.05,priorRenderFx.hdriStrength??0.8);
   addRenderFxNumber('hdriRotation','HDRI environment rotation (degrees)',-360,360,1,priorRenderFx.hdriRotation??0);
   addRenderFxNumber('softShadowScale','Soft shadow size multiplier',0.25,3,0.05,priorRenderFx.softShadowScale??1);
