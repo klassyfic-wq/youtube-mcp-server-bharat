@@ -231,3 +231,15 @@ test('3D Studio exposes HDRI, soft-shadow and cinematic grade controls', async (
   assert.match(source, /Suspension travel/);
   assert.match(source, /useHdri:renderFxFields\.useHdri\.checked/);
 });
+
+
+test('Studio exposes bounded ambient-occlusion and particle simulation controls', async () => {
+  const source = await readFile(new URL('../src/studio-page.ts', import.meta.url), 'utf8');
+  assert.match(source, /Ambient occlusion strength/);
+  assert.match(source, /Ambient occlusion distance/);
+  assert.match(source, /Particle count/);
+  assert.match(source, /Particle speed/);
+  assert.match(source, /Particle wind/);
+  assert.match(source, /ambientOcclusion:\{/);
+  assert.match(source, /particles:\{/);
+});
