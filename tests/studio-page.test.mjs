@@ -253,3 +253,12 @@ test('Studio exposes configurable Cycles quality settings', async () => {
   assert.match(source, /Adaptive noise threshold/);
   assert.match(source, /renderQuality:\{/);
 });
+
+
+test('Studio exposes procedural normal and roughness texture controls', async () => {
+  const source = await readFile(new URL('../src/studio-page.ts', import.meta.url), 'utf8');
+  assert.match(source, /Procedural material texture scale/);
+  assert.match(source, /Procedural normal intensity/);
+  assert.match(source, /Roughness texture variation/);
+  assert.match(source, /materialDetail:\{/);
+});
