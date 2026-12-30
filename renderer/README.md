@@ -213,3 +213,8 @@ The volumetric atmosphere supports bounded density, forward/backward scattering 
 
 
 The four-corner suspension demonstration now animates wheel rotation around each mounted axle and adds a subtle front-axle steering oscillation alongside independently integrated spring travel, chassis heave, pitch and roll. It remains a deterministic visual rig, not a vehicle tire-force/contact solver.
+
+
+### Optional bitmap material maps
+
+For assets mounted into the renderer container, Studio accepts an optional tangent-space normal image path, normal strength and bitmap roughness image path. Both images are loaded locally by Blender, interpreted as Non-Color data and applied to the Principled BSDF; absent or invalid local paths leave the procedural material graph active. The renderer does not download textures or fetch remote files.
