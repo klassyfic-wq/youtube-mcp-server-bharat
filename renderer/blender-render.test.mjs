@@ -653,3 +653,14 @@ test("suspension rig spins wheels on their axle and steers the front axle", asyn
   assert.match(source, /wheel\\.rotation_euler\\[1\\] = time_value \\* 3\\.5/);
   assert.match(source, /if axle == 1 else 0\\.0/);
 });
+
+
+test('Blender materials load optional tangent-space normal and bitmap roughness maps as Non-Color data', async () => {
+  const source = await readFile(new URL('./blender_scene.py', import.meta.url), 'utf8');
+  assert.match(source, /normalMapPath/);
+  assert.match(source, /tangent-space normal texture/);
+  assert.match(source, /normal_image\.colorspace_settings\.name = "Non-Color"/);
+  assert.match(source, /roughnessMapPath/);
+  assert.match(source, /bitmap roughness texture/);
+  assert.match(source, /roughness_image\.colorspace_settings\.name = "Non-Color"/);
+});
