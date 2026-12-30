@@ -471,18 +471,21 @@ key_light.data.energy = 1150 * lighting["key"]
 key_light.data.color = lighting["key_color"]
 key_light.data.shape = "DISK"
 key_light.data.size = lighting["key_size"]
+key_light.data.use_shadow = True
 key_light.rotation_euler = (math.radians(25), 0, math.radians(28))
 bpy.ops.object.light_add(type="AREA", location=(-5, -2, 5))
 fill = bpy.context.object
 fill.data.energy = 650 * lighting["fill"]
 fill.data.color = (0.72, 0.82, 1.0) if look_preset in ("night", "magic") else (1.0, 0.92, 0.82)
 fill.data.size = 4.0 if look_preset != "softbox" else 6.5
+fill.data.use_shadow = True
 fill.rotation_euler = (math.radians(18), 0, math.radians(-48))
 bpy.ops.object.light_add(type="AREA", location=(0, 4, 6))
 rim = bpy.context.object
 rim.data.energy = 900 * lighting["rim"]
 rim.data.color = (1.0, 0.72, 0.42) if look_preset in ("warm", "golden-hour") else (0.72, 0.82, 1.0)
 rim.data.size = 3.0 if look_preset in ("dramatic", "magic") else 4.0
+rim.data.use_shadow = True
 rim.rotation_euler = (math.radians(35), 0, math.pi)
 bpy.ops.object.camera_add(location=(6.8, -12.5, 5.2))
 camera = bpy.context.object
