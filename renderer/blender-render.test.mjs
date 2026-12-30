@@ -23,9 +23,9 @@ test("prop release physics inherits bounded animated wrist velocity", async () =
   assert.match(source, /hand_rotation_delta = release_hand_rotation @ previous_hand_rotation\.inverted\(\)/);
   assert.match(source, /maximum_spin_speed = 6\.0/);
   assert.match(source, /release_orientation = spin_step @ release_orientation/);
-  assert.match(source, /angular_velocity \*= 0\.68/);
-  assert.match(source, /angular_velocity \*= 0\.82/);
-  assert.match(source, /velocity\.y \*= max\(0\.05, 1\.0 - surface_friction\)/);
+  assert.match(source, /angular_velocity \*= max\(0\.05, 1\.0 - surface_friction \* 1\.45\)/);
+  assert.match(source, /angular_velocity \*= max\(0\.05, 1\.0 - ground_friction \* 0\.82\)/);
+  assert.match(source, /velocity\.x \*= max\(0\.05, 1\.0 - surface_friction\)/);
   assert.match(source, /ground_friction = float\(interaction\.get\("friction", 0\.22\)\)/);
   assert.match(source, /velocity\.y \*= max\(0\.05, 1\.0 - ground_friction \* 0\.55\)/);
   assert.match(source, /prop\.keyframe_insert\(data_path="rotation_euler", frame=physics_frame\)/);
@@ -178,8 +178,8 @@ test("Blender scene script solves two-bone arm targets for lead and cast rigs", 
 test("Blender prop approach cues resolve against animated wrist transforms", async () => {
   const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
   assert.match(source, /Resolve approach\/reach\/touch positions against the animated wrist transforms/);
-  assert.match(source, /hand_target\.matrix_world\.translation \+ Vector\(\(side \* 0\.30, 0, -0\.18\)\)/);
-  assert.match(source, /hand_target\.matrix_world\.translation \+ Vector\(\(side \* 0\.08, 0, 0\)\)/);
+  assert.match(source, /approach = Matrix\.Translation\(Vector\(\(side \* 0\.30, 0\.0, -0\.18\)\)\) \* local_grip/);
+  assert.match(source, /prop\.matrix_world = hand_target\.matrix_world \* local_grip/);
 });
 
 test("Blender cast gait counter-rotates ankles for steadier foot contact", async () => {
@@ -514,14 +514,14 @@ test("Blender scene implements analytic two-bone leg IK for lead and cast", asyn
  const source=await readFile(new URL("./blender_scene.py",import.meta.url),"utf8");
  assert.match(source,/def solve_two_bone_leg\(/);
  assert.match(source,/cfg\.get\("legTargets", \[\]\)/);
- assert.match(source,/actor_cfg\["id"\].*legTargets/);
+ assert.match(source,/item\["actorId"\] == actor_cfg\["id"\].*cfg\.get\("legTargets"/);
 });
 
 
 test("Blender facial acting layers expression eyelid tension over blink envelopes", async () => {
  const source=await readFile(new URL("./blender_scene.py",import.meta.url),"utf8");
- assert.match(source,/eye_tension = \{"happy": 0\.91/);
- assert.match(source,/actor_eye_tension = \{"happy": 0\.91/);
+ assert.match(source,/eye_tension_profiles = \{"happy": 0\.91/);
+ assert.match(source,/actor_eye_tension_profiles = \{"happy": 0\.91/);
  assert.match(source,/blink \* eye_tension/);
 });
 
@@ -682,10 +682,10 @@ test('Blender materials load optional tangent-space normal and bitmap roughness 
   const source = await readFile(new URL('./blender_scene.py', import.meta.url), 'utf8');
   assert.match(source, /normalMapPath/);
   assert.match(source, /tangent-space normal texture/);
-  assert.match(source, /normal_image\.colorspace_settings\.name = "Non-Color"/);
+  assert.match(source, /image\.colorspace_settings\.name = "Non-Color"/);
   assert.match(source, /roughnessMapPath/);
   assert.match(source, /bitmap roughness texture/);
-  assert.match(source, /roughness_image\.colorspace_settings\.name = "Non-Color"/);
+  assert.match(source, /image\.colorspace_settings\.name = "Non-Color"/);
 });
 
 test("Blender texture maps report missing or corrupt local assets and retain procedural fallback", async () => {
@@ -699,7 +699,7 @@ test("Blender texture maps report missing or corrupt local assets and retain pro
 
 test("Blender HDRI failures fall back to procedural world lighting", async () => {
   const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
-  assert.match(source, /environment_image\.size\[0\] < 16/);
+  assert.match(source, /hdri_width < 16/);
   assert.match(source, /using procedural world background/);
   assert.match(source, /unable to load HDRI/);
 });
@@ -743,10 +743,10 @@ test("Blender adapter validates PNG headers and exact output dimensions", async 
 
 test("Blender image assets are restricted to configured mounted roots", async () => {
   const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
-  assert.match(source, /def is_allowed_asset_path\(candidate_path\):/);
+  assert.match(source, /def is_allowed_asset_path\(candidate_path, max_bytes=/);
   assert.match(source, /os\.path\.commonpath\(\(resolved, root_path\)\) == root_path/);
   assert.match(source, /BLENDER_ASSET_ROOTS/);
-  assert.match(source, /is_allowed_asset_path\(resolved_hdri_path\)/);
+  assert.match(source, /is_allowed_asset_path\(resolved_hdri_path, max_bytes=/);
   assert.match(source, /is_allowed_asset_path\(resolved_path\)/);
 });
 
