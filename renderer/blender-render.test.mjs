@@ -1013,3 +1013,9 @@ test("cast hand profile scales palm grip anchors with the articulated hand", asy
   assert.match(source, /object_name\.startswith\(\("Palm ", "Palm grip anchor ", "Finger base ", "Finger distal pivot ", "Thumb base "\)\)/);
   assert.match(source, /scale_object\(clone, profile_ratio\("handScale"\)\)/);
 });
+
+test("lead and cast rigs apply bounded per-cue finger spread", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.equal((source.match(/hand_cue\.get\("fingerSpread", 1\.0\)/g) || []).length, 2);
+  assert.match(source, /finger_spread = \(finger_index - 1\.5\) \* 0\.045 \* sign \* \(float\(hand_cue\.get\("fingerSpread", 1\.0\)\) if hand_cue else 1\.0\)/);
+});
