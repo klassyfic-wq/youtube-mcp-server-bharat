@@ -1,3 +1,11 @@
+test("cast gaze includes bounded deterministic micro-saccade detail", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /def micro_saccade\(time_seconds, actor_seed\):/);
+  assert.match(source, /actor_saccade = micro_saccade\(time_seconds, actor_index \+ 1\)/);
+  assert.match(source, /actor_center_gaze \+ 0\.006 \* math\.sin\(time_seconds \* 1\.9\) \+ 0\.009 \* actor_saccade/);
+  assert.match(source, /max\(-0\.055, min\(0\.055, actor_center_gaze/);
+});
+
 test("prop grip anchors are palm-centred for lead and cloned cast rigs", async () => {
   const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
   assert.match(source, /grip_anchor = make_pivot\("Palm grip anchor " \+ label, \(0, -0\.01, -0\.12\), wrist_pivot\)/);
