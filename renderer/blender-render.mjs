@@ -169,6 +169,8 @@ export function validateBlenderScene(scene, options = {}) {
   if (actors.length > 3) throw new Error("A Blender scene supports up to four characters including the lead character.");
   const validActorTargets = new Set(["lead", ...actors.map(actor => actor.id)]);
   for (const actor of actors) if (actor.gazeTarget !== "camera" && !validActorTargets.has(actor.gazeTarget)) throw new Error("Cast gazeTarget references a character that is not present in this scene.");
+  const leadGazeTarget = scene.leadGazeTarget === undefined ? "speaker" : scene.leadGazeTarget;
+  if (typeof leadGazeTarget !== "string" || !/^(speaker|camera|[a-z0-9_-]{1,64})$/i.test(leadGazeTarget) || leadGazeTarget === "lead" || (leadGazeTarget !== "speaker" && leadGazeTarget !== "camera" && !validActorTargets.has(leadGazeTarget))) throw new Error("Lead gaze target must be speaker, camera or a character present in this scene.");
   const validCameraTargets = new Set(["lead", ...actors.map(actor => actor.id)]);
   for (const cue of cameraCues) {
     if (cue.targetActorId && !validCameraTargets.has(cue.targetActorId)) throw new Error("Camera cue targets a character that is not present in this scene.");
@@ -194,7 +196,7 @@ export function validateBlenderScene(scene, options = {}) {
   const palette = scene.character.palette ?? {};
   const color = (value, fallback) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
   return {
-    name, action, expression, durationSeconds, width, height, fps, motionProfile, motionCues, propInteractions, armTargets, handCues: resolvedHandCues, expressionCues, cameraCues, cameraPathCues, rigProfile, lookPreset, particleEffect, assetProvenance, assetRights, actors,
+    name, action, expression, durationSeconds, width, height, fps, motionProfile, motionCues, propInteractions, armTargets, handCues: resolvedHandCues, expressionCues, cameraCues, cameraPathCues, rigProfile, leadGazeTarget, lookPreset, particleEffect, assetProvenance, assetRights, actors,
     colors: {
       skin: color(palette.body, "#d9a06c"),
       hair: color(palette.hair, "#342b2a"),
