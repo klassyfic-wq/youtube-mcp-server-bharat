@@ -190,3 +190,8 @@ The Blender Studio render-FX panel can enable a renderer-mounted HDRI through `B
 
 
 The Studio controls include motion-blur shutter, mounted-HDRI enable/strength, soft-shadow size, suspension stiffness/damping/wheelbase/track/travel, and AgX grade selection. The four-corner suspension computes independent spring-damper states per wheel, then derives chassis heave, pitch and roll from corner travel. It remains a demonstration vehicle model rather than a production tire/contact solver.
+
+
+### Ambient occlusion and particle controls
+
+Procedural materials expose bounded AO distance and strength in addition to the existing noise-driven normal and roughness networks. The Studio panel also controls deterministic particle count (4–100), speed (0.1–4) and wind (-2–2); particle trajectories remain seeded and use per-frame ballistic integration, with rain using stronger downward acceleration. This is a lightweight deterministic particle system, not Blender's general-purpose fluid or rigid-body solver.
