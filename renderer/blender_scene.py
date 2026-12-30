@@ -790,6 +790,11 @@ if suspension.get("enabled"):
     corner_states = {(axle, side): {"displacement": 0.0, "velocity": 0.0}
                      for _, axle, side in wheel_objects}
     base_chassis_z = 0.78
+    # Four fixed substeps reduce spring integration error at low frame rates.
+    # Hard-stop contacts remove only outward velocity, preventing stored energy
+    # from accumulating while a corner is clamped at its travel limit.
+    suspension_substeps = 4
+    sub_dt = dt / suspension_substeps
     for frame in range(frames):
         time_value = frame * dt
         corner_offsets = {}
@@ -798,10 +803,16 @@ if suspension.get("enabled"):
                 state = corner_states[(axle, side)]
                 phase = time_value * 5.2 + axle * 0.63 + side * 0.47
                 road = 0.045 * math.sin(phase) + 0.025 * math.sin(time_value * 9.1 + axle * 0.8 - side * 0.55)
-                acceleration = stiffness * (road - state["displacement"]) - damping * state["velocity"]
-                state["velocity"] += acceleration * dt
-                state["displacement"] += state["velocity"] * dt
-                state["displacement"] = max(-wheel_travel, min(wheel_travel, state["displacement"]))
+                for _ in range(suspension_substeps):
+                    acceleration = stiffness * (road - state["displacement"]) - damping * state["velocity"]
+                    state["velocity"] += acceleration * sub_dt
+                    state["displacement"] += state["velocity"] * sub_dt
+                    if state["displacement"] > wheel_travel:
+                        state["displacement"] = wheel_travel
+                        state["velocity"] = min(0.0, state["velocity"])
+                    elif state["displacement"] < -wheel_travel:
+                        state["displacement"] = -wheel_travel
+                        state["velocity"] = max(0.0, state["velocity"])
                 corner_offsets[(axle, side)] = state["displacement"]
         average = sum(corner_offsets.values()) / 4.0
         front = (corner_offsets[(1, -1)] + corner_offsets[(1, 1)]) * 0.5
