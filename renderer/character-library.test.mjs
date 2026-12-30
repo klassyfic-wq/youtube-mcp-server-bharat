@@ -17,6 +17,7 @@ test("serializes concurrent character saves and preserves owner-scoped versions"
   assert.deepEqual([first.version,second.version].sort(),[1,2]);
   const stored=await getCharacter({dataDir,owner:"owner-a",id:"mira"});
   assert.equal(stored.version,2);
+  assert.equal(stored.metadata.rigProfile.name,"stylized");
   assert.equal((await listCharacterVersions({dataDir,owner:"owner-a",id:"mira"})).length,2);
   assert.equal((await getCharacterVersion({dataDir,owner:"owner-a",id:"mira",version:1})).character.name,"Mira");
   assert.equal((await getCharacterVersion({dataDir,owner:"owner-a",id:"mira",version:2})).character.name,"Mira revised");

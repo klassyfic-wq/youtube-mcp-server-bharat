@@ -17,11 +17,12 @@ import { generateImageToVideo, imageToVideoPrompt, isAiMotionProviderUnavailable
 import { resolveGoogleFlowAssetPath } from "./google-flow-assets.mjs";
 import { saveCharacter, listCharacters, getCharacter, deleteCharacter, listCharacterVersions, getCharacterVersion } from "./character-library.mjs";
 import { cloudRunIdentityToken, synthesizeLocalSpeech, submitIndicParlerSpeech, getIndicParlerSpeechStatus } from "./local-tts.mjs";
-import { mixDialogueTracks } from "./audio-mix.mjs";
+import { mixDialogueTracks, mixSoundscapeTracks } from "./audio-mix.mjs";
 import { createLipSyncCues } from "./lip-sync.mjs";
 import { renderHyperframesTimeline } from "./hyperframes.mjs";
 import { resolveRenderConfig } from "./render-config.mjs";
 import { renderBlenderScene } from "./blender-render.mjs";
+import { inspectMediaFile } from "./media-qa.mjs";
 
 const PORT = Number(process.env.PORT || 8787);
 const SECRET = process.env.RENDERER_SHARED_SECRET;
@@ -500,7 +501,22 @@ async function render(jobId, manifest, edits = {}) {
             background: track.backgroundSpec,
             cameraSpec: track.sceneSpec?.cameraSpec,
             cameraMovement: manifest.cameraMovement || "automatic",
-            mouthCues: Array.isArray(track.sceneSpec?.characters) ? track.sceneSpec.characters[0]?.mouthCues ?? [] : [],
+            cameraCues: track.cameraCues,
+            cameraPathCues: track.cameraPathCues,
+            armTargets: track.armTargets,
+            legTargets: track.legTargets,
+            leadGazeTarget: track.leadGazeTarget,
+            rigProfile: track.rigProfile,
+            assetProvenance: track.assetProvenance,
+            motionCues: track.motionCues,
+            handCues: track.handCues,
+            expressionCues: track.expressionCues,
+            propInteractions: track.propInteractions,
+            lookPreset: track.lookPreset,
+            particleEffect: track.particleEffect,
+            renderFx: track.renderFx,
+            actors: track.actors,
+            mouthCues: track.mouthCues ?? (Array.isArray(track.sceneSpec?.characters) ? track.sceneSpec.characters[0]?.mouthCues ?? [] : []),
             seed: track.sceneNumber
           },
           durationSeconds: durationForScene,
@@ -592,13 +608,44 @@ async function render(jobId, manifest, edits = {}) {
     finalArgs.push("-r",String(fps),"-c:v","libx264","-preset","slow","-crf","18","-pix_fmt","yuv420p","-c:a","copy","-movflags","+faststart",localOutput);
     await run("ffmpeg", finalArgs);
     const finalDuration = await probeDuration(localOutput);
+    const sceneDurationTotal = actualDurations.reduce((total, seconds) => total + seconds, 0);
+    const transitionOverlap = renderConfig.renderRuntime === "hyperframes" ? 0 : tracks.slice(1).reduce((total, track) => total + ((track.transition ?? "cut") === "cut" ? 0.01 : 0.35), 0);
+    const expectedDurationSeconds = Number(Math.max(0.001, sceneDurationTotal - transitionOverlap).toFixed(3));
+    const quietWindowBudget = Number(process.env.MEDIA_QA_MAX_QUIET_AUDIO_WINDOWS);
+    const qaExpected = { width, height, fps, durationSeconds: expectedDurationSeconds, durationToleranceSeconds: Math.max(0.25, 1 / fps), maxSilenceSeconds: 8 };
+    if (Number.isInteger(quietWindowBudget) && quietWindowBudget >= 0 && quietWindowBudget <= 3600) {
+      qaExpected.maxQuietAudioWindows = quietWindowBudget;
+      qaExpected.minAudioWindowRmsDb = Number.isFinite(Number(process.env.MEDIA_QA_MIN_WINDOW_RMS_DB))
+        ? Math.max(-90, Math.min(-10, Number(process.env.MEDIA_QA_MIN_WINDOW_RMS_DB))) : -55;
+    }
+    const consecutiveQuietBudget = Number(process.env.MEDIA_QA_MAX_CONSECUTIVE_QUIET_AUDIO_WINDOWS);
+    if (Number.isInteger(consecutiveQuietBudget) && consecutiveQuietBudget >= 0 && consecutiveQuietBudget <= 3600) {
+      qaExpected.maxConsecutiveQuietAudioWindows = consecutiveQuietBudget;
+      qaExpected.minAudioWindowRmsDb = Number.isFinite(Number(process.env.MEDIA_QA_MIN_WINDOW_RMS_DB))
+        ? Math.max(-90, Math.min(-10, Number(process.env.MEDIA_QA_MIN_WINDOW_RMS_DB))) : -55;
+    }
+    const readOptionalQaNumber = (name) => {
+      const raw = process.env[name];
+      return typeof raw === "string" && raw.trim() !== "" ? Number(raw) : Number.NaN;
+    };
+    const truePeakCeiling = readOptionalQaNumber("MEDIA_QA_MAX_TRUE_PEAK_DBFS");
+    if (Number.isFinite(truePeakCeiling)) qaExpected.maxTruePeakDbfs = Math.max(-9, Math.min(0, truePeakCeiling));
+    const minIntegratedLufs = readOptionalQaNumber("MEDIA_QA_MIN_INTEGRATED_LUFS");
+    if (Number.isFinite(minIntegratedLufs)) qaExpected.minIntegratedLufs = Math.max(-40, Math.min(-5, minIntegratedLufs));
+    const maxIntegratedLufs = readOptionalQaNumber("MEDIA_QA_MAX_INTEGRATED_LUFS");
+    if (Number.isFinite(maxIntegratedLufs)) qaExpected.maxIntegratedLufs = Math.max(-40, Math.min(-5, maxIntegratedLufs));
+    if (Number.isFinite(qaExpected.minIntegratedLufs) && Number.isFinite(qaExpected.maxIntegratedLufs) && qaExpected.minIntegratedLufs > qaExpected.maxIntegratedLufs) {
+      throw new Error("MEDIA_QA_MIN_INTEGRATED_LUFS must not exceed MEDIA_QA_MAX_INTEGRATED_LUFS.");
+    }
+    const qa = await inspectMediaFile({ file: localOutput, expected: qaExpected });
+    if (qa.status !== "pass") throw new Error("Automated media QA failed: " + qa.checks.filter(item => item.status === "fail").map(item => item.name + ": " + item.details).join("; "));
     const bytes = await readFile(localOutput);
     if (!bytes.length) throw new Error("FFmpeg returned an empty render preview.");
     // Upload only the completed MP4 to GCSFuse, avoiding seek/out-of-order writes.
     const output = path.join(finalDir, "preview.mp4");
     await writeFile(output, bytes);
     const info = await stat(output);
-    return { jobId, status: "preview_ready", previewPath: output, byteLength: info.size, durationSeconds: finalDuration, sceneCount: tracks.length, aiMotionScenes, renderRuntime: renderConfig.renderRuntime || "ffmpeg", revision: (jobs.get(jobId)?.revision || 0) + 1 };
+    return { jobId, status: "preview_ready", previewPath: output, byteLength: info.size, durationSeconds: finalDuration, sceneCount: tracks.length, aiMotionScenes, mediaQa: qa, renderRuntime: renderConfig.renderRuntime || "ffmpeg", revision: (jobs.get(jobId)?.revision || 0) + 1 };
   } finally { await rm(work, { recursive: true, force: true }); }
 }
 const app = http.createServer(async (req,res) => {
@@ -676,7 +723,9 @@ const app = http.createServer(async (req,res) => {
     }
     if (req.method === "POST" && url.pathname === "/v1/audio/mix") {
       const payload = await body(req, 24 * 1024 * 1024);
-      const mixed = await mixDialogueTracks({ tracks: payload.tracks });
+      const mixed = Array.isArray(payload.soundscapeTracks)
+        ? await mixSoundscapeTracks({ tracks: payload.soundscapeTracks, ducking: payload.ducking !== false, duckingSettings: payload.duckingSettings ?? {} })
+        : await mixDialogueTracks({ tracks: payload.tracks });
       res.writeHead(200, { "content-type": mixed.mimeType, "content-length": mixed.bytes.length, "cache-control": "private, no-store", "x-content-type-options": "nosniff", "x-audio-provider": mixed.provider, "x-audio-mime-type": mixed.mimeType });
       return res.end(mixed.bytes);
     }
@@ -692,8 +741,9 @@ const app = http.createServer(async (req,res) => {
     }
     if (req.method === "POST" && url.pathname === "/v1/audio/local-speech") {
       const payload = await body(req, 64 * 1024);
-      const audio = await synthesizeLocalSpeech({ text: payload.text, voiceModel: process.env.MITHI_TTS_API_URL ? payload.mithiVoice : process.env.PIPER_VOICE_MODEL, language: payload.language, style: payload.style, description: payload.voiceDescription });
-      res.writeHead(200, { "content-type": audio.mimeType, "content-length": audio.bytes.length, "cache-control": "private, no-store", "x-content-type-options": "nosniff", "x-audio-provider": audio.provider, "x-audio-mime-type": audio.mimeType });
+      const synthesisStartedAt = Date.now();
+      const audio = await synthesizeLocalSpeech({ text: payload.text, voiceModel: payload.provider === "edge-tts" ? payload.edgeTtsVoice : process.env.MITHI_TTS_API_URL ? payload.mithiVoice : process.env.PIPER_VOICE_MODEL, language: payload.language, style: payload.style, description: payload.voiceDescription, provider: payload.provider });
+      res.writeHead(200, { "content-type": audio.mimeType, "content-length": audio.bytes.length, "cache-control": "private, no-store", "x-content-type-options": "nosniff", "x-audio-provider": audio.provider, "x-audio-mime-type": audio.mimeType, "x-tts-latency-ms": String(Date.now() - synthesisStartedAt), ...(audio.voiceModel ? { "x-tts-voice": audio.voiceModel } : {}) });
       return res.end(audio.bytes);
     }
     if (req.method === "POST" && url.pathname === "/v1/audio/lip-sync") {
