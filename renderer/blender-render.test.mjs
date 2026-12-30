@@ -594,3 +594,12 @@ test('Blender material and particle systems consume bounded AO and particle sett
   assert.match(source, /particle_settings\.get\("speed"/);
   assert.match(source, /particle_settings\.get\("wind"/);
 });
+
+
+test('Blender renderer configures bounded Cycles quality and adaptive sampling', async () => {
+  const source = await readFile(new URL('./blender_scene.py', import.meta.url), 'utf8');
+  assert.match(source, /render_quality\.get\("samples"/);
+  assert.match(source, /use_adaptive_sampling/);
+  assert.match(source, /adaptive_threshold/);
+  assert.match(source, /render_quality\.get\("denoise"/);
+});
