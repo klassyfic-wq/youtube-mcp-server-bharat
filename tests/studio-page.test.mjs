@@ -217,3 +217,13 @@ test("Studio exposes bounded cinematic render, terrain, atmosphere and suspensio
  assert.match(source,/Cinematic render FX values are outside supported bounds/);
  assert.match(source,/renderFx:patch\.renderFx/);
 });
+
+
+test('3D Studio exposes HDRI, soft-shadow and cinematic grade controls', async () => {
+  const source = await readFile(new URL('../src/studio-page.ts', import.meta.url), 'utf8');
+  assert.match(source, /Use mounted HDRI environment/);
+  assert.match(source, /HDRI environment strength/);
+  assert.match(source, /Soft shadow size multiplier/);
+  assert.match(source, /Cinematic color grade look/);
+  assert.match(source, /useHdri:renderFxFields\.useHdri\.checked/);
+});
