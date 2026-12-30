@@ -10,6 +10,8 @@ test("media QA diagnostic parsers use whitespace-aware FFmpeg metadata patterns"
   assert.match(source, /black_start:\\s\*/);
   assert.match(source, /black_end:\\s\*\(\[0-9\.\]\+\)\\s\+/);
   assert.match(source, /freeze_start:\\s\*/);
+  assert.match(source, /max_volume:\\s\*/);
+  assert.match(source, /mean_volume:\\s\*/);
   assert.match(source, /silence_end:\\s\*\(\[0-9\.\]\+\)\\s\*\\\\\|/);
 });
 
