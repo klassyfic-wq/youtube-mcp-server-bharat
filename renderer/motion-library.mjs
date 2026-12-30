@@ -13,6 +13,7 @@ const ACTIONS = Object.freeze({
 
 const PROP_TYPES = new Set(["book","ball","box","cup","flower","wand","generic"]);
 const CONTACT_STATES = new Set(["approach","reach","touch","grip","transfer","release"]);
+const BLEND_CURVES = new Set(["smoothstep","smootherstep"]);
 
 export function listMotionClips() {
   return Object.entries(ACTIONS).map(([name, profile]) => ({ name, ...profile }));
@@ -38,8 +39,10 @@ export function validateMotionCues(cues, durationSeconds) {
       throw new Error("Motion cue is invalid or outside the scene duration.");
     }
     const blendSeconds = cue.blendSeconds === undefined ? 0.22 : cue.blendSeconds;
+    const blendCurve = cue.blendCurve === undefined ? "smoothstep" : cue.blendCurve;
     if (!Number.isFinite(blendSeconds) || blendSeconds < 0 || blendSeconds > 1 || blendSeconds * 2 > cue.endSeconds - cue.startSeconds) throw new Error("Motion cue blendSeconds must be between 0 and 1 and fit inside the cue.");
-    return { startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, blendSeconds, ...resolveMotionClip(cue.action, cue) };
+    if (!BLEND_CURVES.has(blendCurve)) throw new Error("Motion cue blendCurve must be smoothstep or smootherstep.");
+    return { startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, blendSeconds, blendCurve, ...resolveMotionClip(cue.action, cue) };
   }).sort((a,b) => a.startSeconds - b.startSeconds);
   for (let index = 1; index < normalized.length; index += 1) {
     if (normalized[index].startSeconds < normalized[index - 1].endSeconds) throw new Error("Motion cue windows must not overlap; use explicit adjacent transitions.");
