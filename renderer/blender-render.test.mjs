@@ -547,3 +547,23 @@ test("Blender particle and suspension effects use deterministic frame simulation
   assert.match(source, /spring-damper response/);
   assert.match(source, /suspension.get\("stiffness"/);
 });
+
+
+test("Blender normalized scene preserves bounded render FX settings", () => {
+  const scene = validateBlenderScene({
+    ...base,
+    renderFx: {
+      motionBlur: true,
+      motionBlurShutter: 0.4,
+      volumetricDensity: 0.025,
+      terrain: { enabled: true, strength: 0.3, scale: 2.8 },
+      suspension: { enabled: true, stiffness: 32, damping: 7.2, wheelBase: 2.4, trackWidth: 1.4, travel: 0.2 },
+      colorGrade: { exposure: 0.4, gamma: 1.02 }
+    }
+  }, { durationSeconds: 3, width: 1280, height: 720, fps: 24 });
+  assert.equal(scene.renderFx.motionBlur, true);
+  assert.equal(scene.renderFx.volumetricDensity, 0.025);
+  assert.equal(scene.renderFx.terrain.enabled, true);
+  assert.equal(scene.renderFx.suspension.enabled, true);
+  assert.equal(scene.renderFx.colorGrade.exposure, 0.4);
+});
