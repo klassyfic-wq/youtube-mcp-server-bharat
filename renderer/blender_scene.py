@@ -1599,11 +1599,14 @@ for prop_id, prop in prop_objects.items():
                     velocity.z = -velocity.z * float(interaction.get("restitution", 0.34))
                     surface_friction = float(interaction.get("friction", 0.22))
                     velocity.x *= max(0.05, 1.0 - surface_friction)
+                    velocity.y *= max(0.05, 1.0 - surface_friction)
                     angular_velocity *= max(0.05, 1.0 - surface_friction * 1.45)
                 else:
                     velocity.z = 0.0
-                    velocity.x *= max(0.05, 1.0 - float(interaction.get("friction", 0.22)) * 0.55)
-                    angular_velocity *= max(0.05, 1.0 - float(interaction.get("friction", 0.22)) * 0.82)
+                    ground_friction = float(interaction.get("friction", 0.22))
+                    velocity.x *= max(0.05, 1.0 - ground_friction * 0.55)
+                    velocity.y *= max(0.05, 1.0 - ground_friction * 0.55)
+                    angular_velocity *= max(0.05, 1.0 - ground_friction * 0.82)
             prop.location = position
             prop.rotation_euler = release_orientation.to_euler("XYZ")
             prop.keyframe_insert(data_path="location", frame=physics_frame)
