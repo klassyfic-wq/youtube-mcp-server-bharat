@@ -44,7 +44,10 @@ export function normalizeAssetProvenance(input){
   return {assetId,assetType,license,licenseUrl,sourceUrl,sha256:sha256.toLowerCase(),creator,attribution,commercialUse,derivativeWorks,restrictions,verifiedAt};
  });
 }
-export function summarizeAssetRights(records=[]){
+export function summarizeAssetRights(records=[],{maxVerificationAgeDays=180,now=Date.now()}={}){
  const assets=normalizeAssetProvenance(records);
- return {assetCount:assets.length,unknownLicenseCount:assets.filter(a=>a.license==="unknown").length,commercialUseBlocked:assets.some(a=>!a.commercialUse),derivativesBlocked:assets.some(a=>!a.derivativeWorks),assets};
+ if(!Number.isFinite(maxVerificationAgeDays)||maxVerificationAgeDays<1||maxVerificationAgeDays>3650||!Number.isFinite(now))throw new Error("Asset verification-age policy is invalid.");
+ const staleBefore=now-maxVerificationAgeDays*24*60*60*1000;
+ const staleAssets=assets.filter(asset=>Date.parse(asset.verifiedAt)<staleBefore);
+ return {assetCount:assets.length,unknownLicenseCount:assets.filter(a=>a.license==="unknown").length,commercialUseBlocked:assets.some(a=>!a.commercialUse),derivativesBlocked:assets.some(a=>!a.derivativeWorks),staleVerificationCount:staleAssets.length,staleAssetIds:staleAssets.map(asset=>asset.assetId),assets};
 }
