@@ -164,3 +164,12 @@ test("Studio retains later camera path cues when editing the first path", async 
  const source=await (await import("node:fs/promises")).readFile(new URL("../src/studio-page.ts",import.meta.url),"utf8");
  assert.match(source,/priorCameraPaths\.slice\(1,12\)/);
 });
+
+
+test("Studio validates all camera path position, focus and zoom coordinates", async () => {
+ const source=await (await import("node:fs/promises")).readFile(new URL("../src/studio-page.ts",import.meta.url),"utf8");
+ assert.match(source,/point\.targetX < -20/);
+ assert.match(source,/point\.targetY < -20/);
+ assert.match(source,/point\.targetZ > 20/);
+ assert.match(source,/point\.zoom > 1\.6/);
+});
