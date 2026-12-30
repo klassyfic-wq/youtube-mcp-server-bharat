@@ -882,3 +882,8 @@ test("Blender renderer image build verifies that the Cycles engine is installed"
   assert.match(dockerfile, /Cycles render engine required/);
   assert.match(dockerfile, /RenderSettings\.bl_rna\.properties\['engine'\]\.enum_items/);
 });
+
+test("Blender warns when HDRI is enabled without a mounted image path", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /HDRI is enabled but no mounted HDRI path was supplied/);
+});
