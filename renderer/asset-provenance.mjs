@@ -3,6 +3,14 @@ const SHA256=/^[a-f0-9]{64}$/i;
 const LICENSES=new Set(["CC0-1.0","CC-BY-4.0","CC-BY-SA-4.0","MIT","Apache-2.0","BSD-3-Clause","GPL-3.0-only","public-domain","custom","unknown"]);
 const TYPES=new Set(["model","texture","image","audio","font","motion","reference","other"]);
 const MAX_ASSETS=100;
+const CANONICAL_LICENSE_URLS=Object.freeze({
+ "CC0-1.0":"https://creativecommons.org/publicdomain/zero/1.0/",
+ "CC-BY-4.0":"https://creativecommons.org/licenses/by/4.0/",
+ "CC-BY-SA-4.0":"https://creativecommons.org/licenses/by-sa/4.0/",
+ "Apache-2.0":"https://www.apache.org/licenses/LICENSE-2.0",
+ "GPL-3.0-only":"https://www.gnu.org/licenses/gpl-3.0.html"
+});
+
 function cleanText(value,max,label,{required=false}={}){
  if(value===undefined||value===null){if(required)throw new Error(label+" is required.");return null;}
  if(typeof value!=="string"||value.length>max|| (required&&!value.trim()))throw new Error("Invalid "+label+".");
@@ -27,6 +35,11 @@ export function normalizeAssetProvenance(input){
   const license=cleanText(item.license,64,"asset license",{required:true});
   if(!LICENSES.has(license))throw new Error("Unsupported license identifier: "+license+".");
   const licenseUrl=httpsUrl(item.licenseUrl,"license URL",{required:true});
+  const canonicalLicenseUrl=CANONICAL_LICENSE_URLS[license];
+  if(canonicalLicenseUrl){
+   const supplied=new URL(licenseUrl),canonical=new URL(canonicalLicenseUrl);
+   if(supplied.hostname!==canonical.hostname||supplied.pathname.replace(/\\/$/,"")!==canonical.pathname.replace(/\\/$/,""))throw new Error("License URL does not match the declared "+license+" identifier.");
+  }
   const sourceUrl=httpsUrl(item.sourceUrl,"source URL",{required:true});
   const sha256=cleanText(item.sha256,64,"asset SHA-256",{required:true});
   if(!SHA256.test(sha256))throw new Error("Asset SHA-256 must be 64 hexadecimal characters.");
