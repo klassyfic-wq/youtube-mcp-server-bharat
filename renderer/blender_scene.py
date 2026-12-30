@@ -680,6 +680,11 @@ for frame in range(0, frames):
         < float(actor.get("dialogueStartSeconds", 0)) + float(actor.get("dialogueDurationSeconds", 0))
     ), None)
     speaker_x = float(speaking_cast_member.get("positionX", 0)) if speaking_cast_member else 0.0
+    gaze_target = cfg.get("leadGazeTarget", "speaker")
+    if gaze_target not in ("speaker", "camera"):
+        speaker_x = next((float(actor.get("positionX", 0)) for actor in cfg.get("actors", []) if actor.get("id") == gaze_target), 0.0)
+    elif gaze_target == "camera":
+        speaker_x = 0.0
     lead_gaze_x = max(-0.035, min(0.035, speaker_x * 0.018)) + 0.012 * math.sin(t * 1.7)
     if action == "wave" and not speaking_cast_member:
         lead_gaze_x += 0.018
