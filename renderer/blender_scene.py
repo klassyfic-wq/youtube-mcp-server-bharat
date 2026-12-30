@@ -182,6 +182,27 @@ def solve_two_bone_arm(side, target_x, target_z, shoulder_width=1.0, arm_length=
             bend_side = 1 if pole_cross > 0 else -1
     return target_angle - rest_angle, bend * bend_side
 
+def solve_two_bone_leg(side, target_y, target_z, hip_width=1.0, leg_length=1.0, pole_y=None, pole_z=None):
+    """Solve a sagittal two-bone leg target and return hip/knee rotations in radians."""
+    hip_y, hip_z = 0.0, 1.40
+    knee_y, knee_z = -0.01, 0.78 * leg_length
+    ankle_y, ankle_z = -0.02, 0.20 * leg_length
+    upper = max(0.05, math.hypot(knee_y - hip_y, knee_z - hip_z))
+    lower = max(0.05, math.hypot(ankle_y - knee_y, ankle_z - knee_z))
+    dy, dz = target_y - hip_y, target_z - hip_z
+    distance = max(abs(upper - lower) + 0.001, min(upper + lower - 0.001, math.hypot(dy, dz)))
+    target_angle = math.atan2(dy, -dz)
+    rest_angle = math.atan2(knee_y - hip_y, hip_z - knee_z)
+    cosine = max(-1.0, min(1.0, (upper*upper + lower*lower - distance*distance) / (2.0*upper*lower)))
+    bend = math.pi - math.acos(cosine)
+    bend_side = -1 if side > 0 else 1
+    if pole_y is not None and pole_z is not None:
+        pole_cross = dy * (float(pole_z) - target_z) - dz * (float(pole_y) - target_y)
+        if abs(pole_cross) > 1e-5:
+            bend_side = 1 if pole_cross > 0 else -1
+    return target_angle - rest_angle, bend * bend_side
+
+
 def hand_cue_weight(cue, time_seconds):
     blend = float(cue.get("blendSeconds", 0.18))
     if blend <= 0:
@@ -615,6 +636,14 @@ for frame in range(0, frames):
         elif action == "sit":
             key(leg["hip"], frame, rotation=[math.radians(72), 0, 0])
             key(leg["knee"], frame, rotation=[math.radians(-82), 0, 0])
+        leg_target = next((cue for cue in cfg.get("legTargets", []) if cue["actorId"] == "lead" and cue["leg"] == ("left" if label == "L" else "right") and cue["startSeconds"] <= t < cue["endSeconds"]), None)
+        if leg_target:
+            ik_hip, ik_knee = solve_two_bone_leg(sign, leg_target["targetY"], leg_target["targetZ"], shoulder_width, leg_length, leg_target.get("poleY"), leg_target.get("poleZ"))
+            ik_weight = hand_cue_weight(leg_target, t)
+            base_hip = leg["hip"].rotation_euler.x
+            base_knee = leg["knee"].rotation_euler.x
+            key(leg["hip"], frame, rotation=[base_hip * (1.0 - ik_weight) + ik_hip * ik_weight, 0, 0])
+            key(leg["knee"], frame, rotation=[base_knee * (1.0 - ik_weight) + ik_knee * ik_weight, 0, 0])
     # Camera choreography remains subtle and deterministic, never obscuring the acting.
     movement = cfg.get("cameraMovement", "automatic")
     progress = frame / max(1, frames - 1)
@@ -945,6 +974,15 @@ if cast:
                     key(actor_legs[label], frame, rotation=[math.radians(72 * actor_blend), 0, 0])
                     key(actor_knees[label], frame, rotation=[math.radians(-82 * actor_blend), 0, 0])
                     key(actor_ankles[label], frame, rotation=[math.radians(12 * actor_blend), 0, 0])
+                leg_target = next((item for item in cfg.get("legTargets", []) if item["actorId"] == actor_cfg["id"] and item["leg"] == ("left" if label == "L" else "right") and item["startSeconds"] <= time_seconds < item["endSeconds"]), None)
+                if leg_target:
+                    actor_rig = actor_cfg.get("rigProfile", {})
+                    ik_hip, ik_knee = solve_two_bone_leg(sign, leg_target["targetY"], leg_target["targetZ"], float(actor_rig.get("shoulderWidth", 1.0)), float(actor_rig.get("legLength", 1.0)), leg_target.get("poleY"), leg_target.get("poleZ"))
+                    ik_weight = hand_cue_weight(leg_target, time_seconds)
+                    current_hip = actor_legs[label].rotation_euler.x
+                    current_knee = actor_knees[label].rotation_euler.x
+                    key(actor_legs[label], frame, rotation=[current_hip * (1.0 - ik_weight) + ik_hip * ik_weight, 0, 0])
+                    key(actor_knees[label], frame, rotation=[current_knee * (1.0 - ik_weight) + ik_knee * ik_weight, 0, 0])
             blink_actor = blink_envelope(frame, fps, offset=(actor_index + 1) * max(2, fps // 3))
             for eye in actor_eyes:
                 eye.scale.z = (0.18 if eye.name.startswith("Eye white") else 0.095) * blink_actor
