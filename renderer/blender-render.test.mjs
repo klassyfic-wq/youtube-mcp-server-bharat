@@ -825,3 +825,11 @@ test("Blender animation rendering uses stable sampling and persistent scene data
   assert.match(source, /scene\.render\.use_persistent_data = True/);
   assert.match(source, /scene\.render\.image_settings\.compression = 15/);
 });
+
+test("Generated Blender meshes receive UV unwraps independently with per-object warnings", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /for obj in mesh_objects:/);
+  assert.match(source, /bpy\.context\.view_layer\.objects\.active = obj/);
+  assert.match(source, /automatic smart unwrap failed for /);
+  assert.match(source, /smart unwrap did not create UVs for /);
+});
