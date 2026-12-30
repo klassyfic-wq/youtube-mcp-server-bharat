@@ -68,6 +68,8 @@ def configure_world_and_render():
     hdri_strength = max(0.0, min(5.0, float(render_fx.get("hdriStrength", 0.8))))
     background.inputs["Strength"].default_value = 0.35
     hdri_path = render_fx.get("hdriPath")
+    if not hdri_path and render_fx.get("useHdri", True):
+        hdri_path = os.environ.get("BLENDER_HDRI_PATH")
     if isinstance(hdri_path, str) and hdri_path and os.path.isfile(hdri_path):
         environment = world_nodes.new("ShaderNodeTexEnvironment")
         environment.image = bpy.data.images.load(hdri_path, check_existing=True)
