@@ -964,3 +964,17 @@ test("Blender IK overlap validation catches nested intervals separated by other 
   assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "other", name: "Other" }], armTargets: [arm("lead", 0, 2.5), arm("other", 0.5, 0.8), arm("lead", 1, 1.5)] }, { durationSeconds: 3 }), /arm IK targets for the same hand must not overlap/);
   assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "other", name: "Other" }], legTargets: [leg("lead", 0, 2.5), leg("other", 0.5, 0.8), leg("lead", 1, 1.5)] }, { durationSeconds: 3 }), /leg IK targets for the same leg must not overlap/);
 });
+
+
+test('Blender terrain supports bounded multi-octave ridged relief', async () => {
+  const sceneSource = await readFile(new URL('./blender_scene.py', import.meta.url), 'utf8');
+  const adapterSource = await readFile(new URL('./blender-render.mjs', import.meta.url), 'utf8');
+  const schemaSource = await readFile(new URL('../src/youtube-video-renderer-tools.ts', import.meta.url), 'utf8');
+  assert.match(sceneSource, /terrain_texture\.noise_depth = max\(0, min\(6/);
+  assert.match(sceneSource, /terrain_texture\.noise_type = "HARD" if terrain\.get\("ridged", True\)/);
+  assert.match(sceneSource, /x_subdivisions=96 if terrain\.get\("enabled"\)/);
+  assert.match(adapterSource, /detail: Number\.isInteger\(terrain\.detail\)/);
+  assert.match(adapterSource, /ridged: terrain\.ridged !== false/);
+  assert.match(schemaSource, /detail:z\.number\(\)\.int\(\)\.min\(0\)\.max\(6\)/);
+  assert.match(schemaSource, /ridged:z\.boolean\(\)\.optional\(\)/);
+});

@@ -488,15 +488,22 @@ def hand_cue_weight(cue, time_seconds):
 # Ground mesh supports optional deterministic procedural terrain deformation.
 render_fx = cfg.get("renderFx", {}) if isinstance(cfg.get("renderFx", {}), dict) else {}
 terrain = render_fx.get("terrain", {}) if isinstance(render_fx.get("terrain", {}), dict) else {}
-bpy.ops.mesh.primitive_grid_add(x_subdivisions=48 if terrain.get("enabled") else 2, y_subdivisions=48 if terrain.get("enabled") else 2, size=200, location=(0, 0, 0))
+bpy.ops.mesh.primitive_grid_add(x_subdivisions=96 if terrain.get("enabled") else 2, y_subdivisions=96 if terrain.get("enabled") else 2, size=200, location=(0, 0, 0))
 ground = bpy.context.object
 ground.name = "Ground"
 ground.data.materials.append(ground_mat)
 if terrain.get("enabled"):
     terrain_texture = bpy.data.textures.new("Procedural terrain relief", type="CLOUDS")
     terrain_texture.noise_scale = max(0.15, min(8.0, float(terrain.get("scale", 2.4))))
+    # Multi-octave cloud noise adds smaller ridges and gullies instead of a
+    # single broad displacement. Keep the detail bounded for CPU render cost.
+    if hasattr(terrain_texture, "noise_depth"):
+        terrain_texture.noise_depth = max(0, min(6, int(terrain.get("detail", 4))))
+    if hasattr(terrain_texture, "noise_type"):
+        terrain_texture.noise_type = "HARD" if terrain.get("ridged", True) else "SOFT"
     displacement = ground.modifiers.new("Procedural terrain deformation", "DISPLACE")
     displacement.texture = terrain_texture
+    displacement.texture_coords = "LOCAL"
     displacement.strength = max(0.0, min(1.5, float(terrain.get("strength", 0.18))))
     displacement.mid_level = 0.5
     smooth = ground.modifiers.new("Terrain smoothing", "SMOOTH")

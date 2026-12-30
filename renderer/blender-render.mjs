@@ -293,7 +293,7 @@ export function validateBlenderScene(scene, options = {}) {
         volumetricDensity: bounded(fx.volumetricDensity, 0, 0, 0.08),
         volumetricAnisotropy: bounded(fx.volumetricAnisotropy, 0.25, -0.8, 0.8),
         volumetricEmission: bounded(fx.volumetricEmission, 0, 0, 2),
-        terrain: { enabled: terrain.enabled === true, strength: bounded(terrain.strength, 0.18, 0, 1.5), scale: bounded(terrain.scale, 2.4, 0.15, 8) },
+        terrain: { enabled: terrain.enabled === true, strength: bounded(terrain.strength, 0.18, 0, 1.5), scale: bounded(terrain.scale, 2.4, 0.15, 8), detail: Number.isInteger(terrain.detail) ? Math.max(0, Math.min(6, terrain.detail)) : 4, ridged: terrain.ridged !== false },
         suspension: (() => { const value = fx.suspension && typeof fx.suspension === "object" && !Array.isArray(fx.suspension) ? fx.suspension : {}; return { enabled: value.enabled === true, stiffness: bounded(value.stiffness, 28, 4, 80), damping: bounded(value.damping, 6.5, 0.2, 18), wheelBase: bounded(value.wheelBase, 2.2, 1.2, 4), trackWidth: bounded(value.trackWidth, 1.35, 0.8, 2.5), travel: bounded(value.travel, 0.18, 0.04, 0.35) }; })(),
         colorGrade: {
           look: typeof grade.look === "string" ? grade.look.slice(0, 64) : "AgX - Medium High Contrast",
