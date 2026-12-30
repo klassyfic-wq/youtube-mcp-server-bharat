@@ -246,6 +246,7 @@ export function validateBlenderScene(scene, options = {}) {
         motionBlurShutter: bounded(fx.motionBlurShutter, 0.35, 0, 1),
         volumetricDensity: bounded(fx.volumetricDensity, 0, 0, 0.08),
         terrain: { enabled: terrain.enabled === true, strength: bounded(terrain.strength, 0.18, 0, 1.5), scale: bounded(terrain.scale, 2.4, 0.15, 8) },
+        suspension: (() => { const value = fx.suspension && typeof fx.suspension === "object" && !Array.isArray(fx.suspension) ? fx.suspension : {}; return { enabled: value.enabled === true, stiffness: bounded(value.stiffness, 28, 4, 80), damping: bounded(value.damping, 6.5, 0.2, 18), wheelBase: bounded(value.wheelBase, 2.2, 1.2, 4), trackWidth: bounded(value.trackWidth, 1.35, 0.8, 2.5), travel: bounded(value.travel, 0.18, 0.04, 0.35) }; })(),
         colorGrade: { exposure: bounded(grade.exposure, 0, -3, 3), gamma: bounded(grade.gamma, 1, 0.8, 1.2) }
       };
     })(),
