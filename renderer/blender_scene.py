@@ -94,7 +94,7 @@ def configure_world_and_render():
         hdri_path = os.environ.get("BLENDER_HDRI_PATH")
     if isinstance(hdri_path, str) and hdri_path:
         resolved_hdri_path = os.path.realpath(hdri_path)
-        if os.path.isfile(resolved_hdri_path):
+        if is_allowed_asset_path(resolved_hdri_path) and os.path.isfile(resolved_hdri_path):
             try:
                 environment_image = bpy.data.images.load(resolved_hdri_path, check_existing=True)
                 if environment_image.size[0] < 16 or environment_image.size[1] < 8:
@@ -106,7 +106,7 @@ def configure_world_and_render():
             except (RuntimeError, OSError, ValueError) as error:
                 print("Blender world warning: unable to load HDRI " + resolved_hdri_path + ": " + str(error) + "; using procedural world background.", file=sys.stderr)
         else:
-            print("Blender world warning: HDRI path not found: " + resolved_hdri_path + "; using procedural world background.", file=sys.stderr)
+            print("Blender world warning: HDRI path is outside BLENDER_ASSET_ROOTS or does not exist: " + resolved_hdri_path + "; using procedural world background.", file=sys.stderr)
     output = world_nodes.new("ShaderNodeOutputWorld")
     world.node_tree.links.new(background.outputs["Background"], output.inputs["Surface"])
 
@@ -195,8 +195,8 @@ def material(name, color, roughness=0.72, metallic=0.0, texture_scale=32.0, bump
         if not isinstance(texture_path, str) or not texture_path.strip():
             return None
         resolved_path = os.path.realpath(texture_path)
-        if not os.path.isfile(resolved_path):
-            print("Blender material warning: " + label + " map not found; using procedural fallback: " + resolved_path, file=sys.stderr)
+        if not is_allowed_asset_path(resolved_path) or not os.path.isfile(resolved_path):
+            print("Blender material warning: " + label + " map is outside BLENDER_ASSET_ROOTS or does not exist; using procedural fallback: " + resolved_path, file=sys.stderr)
             return None
         try:
             image = bpy.data.images.load(resolved_path, check_existing=True)
@@ -248,6 +248,21 @@ def material(name, color, roughness=0.72, metallic=0.0, texture_scale=32.0, bump
         links.new(ao.outputs["AO"], ao_mix.inputs[2])
         links.new(ao_mix.outputs["Color"], bsdf.inputs["Base Color"])
     return mat
+
+def is_allowed_asset_path(candidate_path):
+    """Allow Blender image assets only from explicitly mounted asset roots."""
+    if not isinstance(candidate_path, str) or not candidate_path.strip():
+        return False
+    resolved = os.path.realpath(candidate_path)
+    configured_roots = os.environ.get("BLENDER_ASSET_ROOTS", "/data")
+    roots = [os.path.realpath(item.strip()) for item in configured_roots.split(os.pathsep) if item.strip()]
+    for root_path in roots:
+        try:
+            if os.path.commonpath((resolved, root_path)) == root_path:
+                return True
+        except ValueError:
+            continue
+    return False
 
 colors = cfg["colors"]
 skin = material("Skin", colors["skin"])
