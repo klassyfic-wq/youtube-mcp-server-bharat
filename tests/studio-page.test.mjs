@@ -104,3 +104,11 @@ test("Studio page rejects non-GET methods", async () => {
   assert.equal(response.headers.get("allow"), "GET");
   assert.equal(await response.text(), "Method not allowed");
 });
+
+test("Studio arm IK editor exposes elbow pole position controls", async () => {
+  const source = await (await import("node:fs/promises")).readFile(new URL("../src/studio-page.ts", import.meta.url), "utf8");
+  assert.match(source, /IK elbow pole X/);
+  assert.match(source, /IK elbow pole height/);
+  assert.match(source, /poleX:Number\(ikPoleX.value\)/);
+  assert.match(source, /poleZ:Number\(ikPoleZ.value\)/);
+});
