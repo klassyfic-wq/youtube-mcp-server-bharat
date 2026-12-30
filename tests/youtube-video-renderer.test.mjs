@@ -527,10 +527,10 @@ test("soundscape mixer stores a dialogue-backed private mix and disables duplica
 
 test("scene revision persists camera paths, arm IK and lead gaze focus controls", async () => {
   const source = await (await import("node:fs/promises")).readFile(new URL("../src/youtube-video-renderer-tools.ts", import.meta.url), "utf8");
-  assert.match(source, /cameraPathCues:z\\.array/);
-  assert.match(source, /armTargets:z\\.array/);
-  assert.match(source, /leadGazeTarget:z\\.string/);
-  assert.match(source, /track\\.cameraPathCues=scenePatch\\.cameraPathCues/);
-  assert.match(source, /track\\.armTargets=scenePatch\\.armTargets/);
-  assert.match(source, /track\\.leadGazeTarget=scenePatch\\.leadGazeTarget/);
+  assert.match(source, /cameraPathCues:z\.array/);
+  assert.match(source, /armTargets:z\.array/);
+  assert.match(source, /leadGazeTarget:z\.string/);
+  assert.match(source, /track\.cameraPathCues=scenePatch\.cameraPathCues/);
+  assert.match(source, /track\.armTargets=scenePatch\.armTargets/);
+  assert.match(source, /track\.leadGazeTarget=scenePatch\.leadGazeTarget/);
 });
