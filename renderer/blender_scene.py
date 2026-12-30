@@ -202,7 +202,9 @@ def material(name, color, roughness=0.72, metallic=0.0, texture_scale=32.0, bump
         tangent_normal.name = name + " tangent-space normal decoder"
         tangent_normal.inputs["Strength"].default_value = max(0.0, min(2.0, float(detail.get("normalMapStrength", 1.0))))
         links.new(normal_tex.outputs["Color"], tangent_normal.inputs["Color"])
-        links.new(tangent_normal.outputs["Normal"], bsdf.inputs["Normal"])
+        # Layer the bitmap tangent-space normal into the bump chain; the bump
+        # output is the single final normal connection to Principled BSDF.
+        links.new(tangent_normal.outputs["Normal"], bump.inputs["Normal"])
 
     roughness_image = load_non_color_image(detail.get("roughnessMapPath"), "roughness")
     if roughness_image is not None:
