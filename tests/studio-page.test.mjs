@@ -243,3 +243,13 @@ test('Studio exposes bounded ambient-occlusion and particle simulation controls'
   assert.match(source, /ambientOcclusion:\{/);
   assert.match(source, /particles:\{/);
 });
+
+
+test('Studio exposes configurable Cycles quality settings', async () => {
+  const source = await readFile(new URL('../src/studio-page.ts', import.meta.url), 'utf8');
+  assert.match(source, /Cycles render samples/);
+  assert.match(source, /Enable Cycles denoising/);
+  assert.match(source, /Enable adaptive sampling/);
+  assert.match(source, /Adaptive noise threshold/);
+  assert.match(source, /renderQuality:\{/);
+});
