@@ -163,7 +163,7 @@ test("Studio preserves edited camera and IK cue state after a successful scene r
 
 test("Studio retains later camera path cues when editing the first path", async () => {
  const source=await (await import("node:fs/promises")).readFile(new URL("../src/studio-page.ts",import.meta.url),"utf8");
- assert.match(source,/priorCameraPaths\.slice\(1,12\)/);
+ assert.match(source,/priorCameraPaths\.slice\(\)/);
 });
 
 
