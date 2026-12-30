@@ -154,8 +154,8 @@ EXPRESSION_BROW_ANGLES = {
     "angry": (-5, 4), "surprised": (-3, 0), "thinking": (2, -4)
 }
 
-def solve_two_bone_arm(side, target_x, target_z, shoulder_width=1.0, arm_length=1.0):
-    """Return local shoulder/elbow Y rotations for a planar two-bone reach."""
+def solve_two_bone_arm(side, target_x, target_z, shoulder_width=1.0, arm_length=1.0, pole_x=None, pole_z=None):
+    """Return local shoulder/elbow rotations; an optional pole point selects elbow bend direction."""
     shoulder_x = side * 0.60 * shoulder_width
     shoulder_z = 2.62
     elbow_x = side * 0.98 * arm_length
@@ -173,7 +173,14 @@ def solve_two_bone_arm(side, target_x, target_z, shoulder_width=1.0, arm_length=
     cosine = max(-1.0, min(1.0, (upper_length**2 + lower_length**2 - distance**2) /
                            (2.0 * upper_length * lower_length)))
     bend = math.pi - math.acos(cosine)
-    return target_angle - rest_angle, (bend if side > 0 else -bend)
+    bend_side = 1 if side > 0 else -1
+    if pole_x is not None and pole_z is not None:
+        # Signed 2D cross product chooses which side of the shoulder-to-target
+        # line the elbow occupies; a collinear pole keeps the rig's default.
+        pole_cross = dx * (float(pole_z) - target_z) - dz * (float(pole_x) - target_x)
+        if abs(pole_cross) > 1e-5:
+            bend_side = 1 if pole_cross > 0 else -1
+    return target_angle - rest_angle, bend * bend_side
 
 def hand_cue_weight(cue, time_seconds):
     blend = float(cue.get("blendSeconds", 0.18))
@@ -561,7 +568,7 @@ for frame in range(0, frames):
         wrist_rot = [value * blend_weight for value in wrist_rot]
         arm_target = next((cue for cue in cfg.get("armTargets", []) if cue["actorId"] == "lead" and cue["hand"] == ("left" if label == "L" else "right") and cue["startSeconds"] <= t < cue["endSeconds"]), None)
         if arm_target:
-            ik_shoulder, ik_elbow = solve_two_bone_arm(sign, arm_target["targetX"], arm_target["targetZ"], shoulder_width, arm_length)
+            ik_shoulder, ik_elbow = solve_two_bone_arm(sign, arm_target["targetX"], arm_target["targetZ"], shoulder_width, arm_length, arm_target.get("poleX"), arm_target.get("poleZ"))
             ik_weight = hand_cue_weight(arm_target, t)
             upper_rot[1] = upper_rot[1] * (1.0 - ik_weight) + ik_shoulder * ik_weight
             elbow_rot[1] = elbow_rot[1] * (1.0 - ik_weight) + ik_elbow * ik_weight
