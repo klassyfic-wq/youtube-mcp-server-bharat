@@ -820,7 +820,7 @@ test("generated Blender meshes without UV layers receive a smart UV unwrap", asy
 
 test("Blender animation rendering uses stable sampling and persistent scene data", async () => {
   const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
-  assert.match(source, /scene\.cycles\.seed = 0/);
+  assert.doesNotMatch(source, /scene\.cycles\.seed = 0/);
   assert.match(source, /scene\.cycles\.use_animated_seed = False/);
   assert.match(source, /scene\.render\.use_persistent_data = True/);
   assert.match(source, /scene\.render\.image_settings\.compression = 15/);
@@ -912,4 +912,13 @@ test("Blender HDRI images enforce decoded image dimension and pixel limits", asy
   assert.match(source, /hdri_width > 32768/);
   assert.match(source, /hdri_width \* hdri_height > 134217728/);
   assert.match(source, /HDRI decoded dimensions exceed the 32K \/ 128-megapixel safety limit/);
+});
+
+test("MCP scene patch schema retains elbow pole controls without duplicate object keys", async () => {
+  const source = await readFile(new URL("../src/youtube-video-renderer-tools.ts", import.meta.url), "utf8");
+  for (const field of ["cameraPathCues:z.array", "armTargets:z.array", "legTargets:z.array", "leadGazeTarget:z.string"]) {
+    assert.equal(source.split(field).length - 1, 1, "expected exactly one schema field for " + field);
+  }
+  assert.match(source, /poleX:z\.number\(\)\.min\(-5\)\.max\(5\)\.optional\(\)/);
+  assert.match(source, /poleZ:z\.number\(\)\.min\(0\)\.max\(6\)\.optional\(\)/);
 });
