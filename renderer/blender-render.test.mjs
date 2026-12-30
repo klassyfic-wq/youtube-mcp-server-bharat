@@ -733,3 +733,9 @@ test("Blender render retries clear stale numbered PNG frames before starting", a
   assert.match(source, /\^frame-\\d\{4\}\\.png\$/);
   assert.match(source, /await unlink\(path\.join\(outputDir, name\)\)/);
 });
+
+test("Cycles denoising enables albedo and normal guidance when supported", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /denoising_input_passes/);
+  assert.match(source, /RGB_ALBEDO_NORMAL/);
+});
