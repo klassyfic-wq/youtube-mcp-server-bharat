@@ -640,3 +640,9 @@ test("Blender volume shader applies bounded anisotropy and emission", async () =
   assert.match(source, /volumetricEmission/);
   assert.match(source, /Emission Strength/);
 });
+
+
+test("cast character arm IK forwards optional elbow pole vectors", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /actor_rig\.get\("armLength", 1\.0\)\), arm_target\.get\("poleX"\), arm_target\.get\("poleZ"\)/);
+});
