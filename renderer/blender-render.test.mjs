@@ -1,3 +1,12 @@
+test("prop release physics inherits bounded animated wrist velocity", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /previous_hand_position = hand_target\.matrix_world\.translation\.copy\(\)/);
+  assert.match(source, /release_hand_position = hand_target\.matrix_world\.translation\.copy\(\)/);
+  assert.match(source, /velocity = sample_delta \* fps/);
+  assert.match(source, /maximum_release_speed = 4\.5/);
+  assert.doesNotMatch(source, /velocity = Vector\(\(0\.10 if interaction\.get\("hand"\)/);
+});
+
 test("two-bone arm IK supports a bounded pole vector for elbow bend direction", async () => {
   const source = await (await import("node:fs/promises")).readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
   const validator = await (await import("node:fs/promises")).readFile(new URL("./blender-render.mjs", import.meta.url), "utf8");
