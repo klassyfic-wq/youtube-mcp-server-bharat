@@ -514,6 +514,7 @@ async function render(jobId, manifest, edits = {}) {
             propInteractions: track.propInteractions,
             lookPreset: track.lookPreset,
             particleEffect: track.particleEffect,
+            renderFx: track.renderFx,
             actors: track.actors,
             mouthCues: track.mouthCues ?? (Array.isArray(track.sceneSpec?.characters) ? track.sceneSpec.characters[0]?.mouthCues ?? [] : []),
             seed: track.sceneNumber
