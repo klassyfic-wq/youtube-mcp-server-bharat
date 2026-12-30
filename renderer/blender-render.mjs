@@ -253,7 +253,7 @@ export function validateBlenderScene(scene, options = {}) {
         hdriStrength: bounded(fx.hdriStrength, 0.8, 0, 5),
         hdriRotation: bounded(fx.hdriRotation, 0, -360, 360),
         softShadowScale: bounded(fx.softShadowScale, 1, 0.25, 3),
-        hdriPath: fx.useHdri === false ? undefined : localPath(process.env.BLENDER_HDRI_PATH),
+        hdriPath: fx.useHdri === false ? undefined : (localPath(fx.hdriPath) ?? localPath(process.env.BLENDER_HDRI_PATH)),
         materialDetail: {
           scale: bounded(detail.scale, 1, 0.25, 3),
           normalStrength: bounded(detail.normalStrength, 1, 0, 2),
