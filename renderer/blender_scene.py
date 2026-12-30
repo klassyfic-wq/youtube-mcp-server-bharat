@@ -113,6 +113,15 @@ def material(name, color, roughness=0.72, metallic=0.0, texture_scale=32.0, bump
     bump.inputs["Strength"].default_value = max(0.0, min(0.35, bump_strength))
     bump.inputs["Distance"].default_value = 0.018
     links.new(noise.outputs["Fac"], bump.inputs["Height"])
+    # Procedural tangent-space normal map is layered under the height bump.
+    normal_noise = nodes.new("ShaderNodeTexNoise")
+    normal_noise.name = name + " procedural normal map source"
+    normal_noise.inputs["Scale"].default_value = max(2.0, min(160.0, texture_scale * 1.15))
+    normal_map = nodes.new("ShaderNodeNormalMap")
+    normal_map.name = name + " procedural normal map"
+    normal_map.inputs["Strength"].default_value = max(0.05, min(0.65, bump_strength * 2.0))
+    links.new(normal_noise.outputs["Color"], normal_map.inputs["Color"])
+    links.new(normal_map.outputs["Normal"], bump.inputs["Normal"])
     links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
     # A second noise signal drives roughness variation instead of a flat scalar.
     rough_noise = nodes.new("ShaderNodeTexNoise")
