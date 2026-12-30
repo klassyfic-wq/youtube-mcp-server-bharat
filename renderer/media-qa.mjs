@@ -54,8 +54,8 @@ export async function inspectMediaFile({file,expected={},ffprobeBin=process.env.
  const silenceSegments=parseSegments(/silence_start:\s*([0-9.]+)/g,/silence_end:\s*([0-9.]+)\s*\|\s*silence_duration:\s*([0-9.]+)/g);
  const blackFrames=blackSegments.length;
  const frozenSegments=frozenSegmentsDetail.length;
- const peakMatch=diagnostics.stderr.match(/max_volume:\\s*(-?Infinity|-?[0-9.]+) dB/);
- const meanMatch=diagnostics.stderr.match(/mean_volume:\\s*(-?Infinity|-?[0-9.]+) dB/);
+ const peakMatch=diagnostics.stderr.match(/max_volume:\s*(-?Infinity|-?[0-9.]+) dB/);
+ const meanMatch=diagnostics.stderr.match(/mean_volume:\s*(-?Infinity|-?[0-9.]+) dB/);
  const silenceDurations=silenceSegments.map(item=>item.durationSeconds).filter(Number.isFinite);
  const maxSilenceSeconds=silenceDurations.length?Math.max(...silenceDurations):0;
  const peakDb=peakMatch?Number(peakMatch[1]):-Infinity;
