@@ -84,7 +84,7 @@ export async function inspectMediaFile({file,expected={},ffprobeBin=process.env.
  let audioWindowRmsDb=[];
  if(audio){
   const windowResult=await execute(ffmpegBin,["-hide_banner","-i",file,"-map","0:a:0","-vn","-af","asetnsamples=n=44100:p=1,astats=metadata=1:reset=1,ametadata=print:key=lavfi.astats.Overall.RMS_level","-f","null","-"],180000);
-  audioWindowRmsDb=[...windowResult.stderr.matchAll(/lavfi\\.astats\\.Overall\\.RMS_level=(-?Infinity|-?[0-9.]+)/g)]
+  audioWindowRmsDb=[...windowResult.stderr.matchAll(/lavfi\.astats\.Overall\.RMS_level=(-?Infinity|-?[0-9.]+)/g)]
    .map(match=>Number(match[1])).filter(value=>Number.isFinite(value));
  }
  const minAudioWindowRmsDb=Number.isFinite(expected.minAudioWindowRmsDb)?Math.max(-90,Math.min(-10,expected.minAudioWindowRmsDb)):-55;

@@ -234,3 +234,8 @@ The Blender scene script requires Blender 3.0 or newer. It selects AgX color man
 
 
 Generated meshes without existing UV layers are smart-unwrapped independently before rendering, so mounted tangent-space normal and roughness maps have usable per-object UV coordinates. UV unwrap failures are isolated to the affected mesh and reported as warnings rather than aborting the entire scene.
+
+
+### Per-window audio continuity diagnostics
+
+The final media QA pass also runs a one-second-window RMS scan (asetnsamples + astats) so a loud music bed cannot conceal short quiet/dropout windows in the whole-file mean. The scan reports sample count, minimum and mean window RMS, and the count below the configurable threshold. It is diagnostic-only by default to preserve intentional pauses and quiet sound design. Set `MEDIA_QA_MAX_QUIET_AUDIO_WINDOWS` to an integer from 0–3600 on the renderer to enable a hard budget; optionally set `MEDIA_QA_MIN_WINDOW_RMS_DB` (-90 to -10 dBFS, default -55) to tune what counts as a quiet window. This gate is technical and cannot determine whether dialogue is intelligible or music is artistically balanced.
