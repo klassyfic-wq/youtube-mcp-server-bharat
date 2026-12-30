@@ -155,3 +155,5 @@ The private-render QA pass uses ffprobe to require both video and audio streams,
 
 
 The procedural rig exposes actor-scoped two-bone arm and leg IK cues. Arm targets use scene-space X/Z with optional elbow pole vectors; leg targets use sagittal Y/Z foot positions with optional knee pole vectors. Both solvers blend into existing action poses, and leg IK counter-rotates the ankle to help preserve foot orientation during a planted-foot reach. This is deterministic analytic IK over the procedural pivots, not imported-skeleton retargeting or full contact-aware locomotion.
+
+Facial acting combines per-speaker viseme mouth shapes, brow pose changes, deterministic blink envelopes, subtle pupil gaze shifts, and expression-driven eyelid tension (e.g. soft happy squint, tighter angry squint, and widened surprise). These are procedural stylized facial controls rather than a scanned blendshape library.
