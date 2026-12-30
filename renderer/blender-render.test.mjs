@@ -922,3 +922,12 @@ test("MCP scene patch schema retains elbow pole controls without duplicate objec
   assert.match(source, /poleX:z\.number\(\)\.min\(-5\)\.max\(5\)\.optional\(\)/);
   assert.match(source, /poleZ:z\.number\(\)\.min\(0\)\.max\(6\)\.optional\(\)/);
 });
+
+test("Blender scene validation bounds arm and leg IK cue collections", () => {
+  const validArm = { actorId: "lead", hand: "left", startSeconds: 0, endSeconds: 1, targetX: -1, targetZ: 2 };
+  const validLeg = { actorId: "lead", leg: "left", startSeconds: 0, endSeconds: 1, targetY: -0.2, targetZ: 0.5 };
+  assert.throws(() => validateBlenderScene({ ...base, armTargets: "invalid" }, { durationSeconds: 3 }), /arm IK targets must be an array/);
+  assert.throws(() => validateBlenderScene({ ...base, legTargets: "invalid" }, { durationSeconds: 3 }), /leg IK targets must be an array/);
+  assert.throws(() => validateBlenderScene({ ...base, armTargets: Array(65).fill(validArm) }, { durationSeconds: 3 }), /arm IK targets must be an array of at most 64/);
+  assert.throws(() => validateBlenderScene({ ...base, legTargets: Array(65).fill(validLeg) }, { durationSeconds: 3 }), /leg IK targets must be an array of at most 64/);
+});

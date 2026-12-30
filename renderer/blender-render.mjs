@@ -26,6 +26,8 @@ export function validateBlenderScene(scene, options = {}) {
   if (scene.actors !== undefined && (!Array.isArray(scene.actors) || scene.actors.length > 3)) throw new Error("A Blender scene supports an array of up to three additional cast members.");
   if (scene.handCues !== undefined && (!Array.isArray(scene.handCues) || scene.handCues.length > 64)) throw new Error("Blender hand cues must be an array of at most 64 entries.");
   if (scene.expressionCues !== undefined && (!Array.isArray(scene.expressionCues) || scene.expressionCues.length > 64)) throw new Error("Blender expression cues must be an array of at most 64 entries.");
+  if (scene.armTargets !== undefined && (!Array.isArray(scene.armTargets) || scene.armTargets.length > 64)) throw new Error("Blender arm IK targets must be an array of at most 64 entries.");
+  if (scene.legTargets !== undefined && (!Array.isArray(scene.legTargets) || scene.legTargets.length > 64)) throw new Error("Blender leg IK targets must be an array of at most 64 entries.");
   const cameraCues = Array.isArray(scene.cameraCues) ? scene.cameraCues.map(cue => {
     if (!cue || !["wide","medium","close-up","over-shoulder","orbit","tracking"].includes(cue.shot) ||
         !Number.isFinite(cue.startSeconds) || !Number.isFinite(cue.endSeconds) ||
