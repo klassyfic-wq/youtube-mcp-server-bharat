@@ -147,11 +147,12 @@ def material(name, color, roughness=0.72, metallic=0.0, texture_scale=32.0, bump
     links.new(rough_ramp.outputs["Result"], bsdf.inputs["Roughness"])
     # Cycles AO contributes a restrained contact-darkening mask to base color.
     if hasattr(bpy.app, "version") and bpy.app.version >= (3, 0, 0):
+        ao_settings = cfg.get("renderFx", {}).get("ambientOcclusion", {})
         ao = nodes.new("ShaderNodeAmbientOcclusion")
-        ao.inputs["Distance"].default_value = 0.35
+        ao.inputs["Distance"].default_value = max(0.02, min(2.0, float(ao_settings.get("distance", 0.35))))
         ao_mix = nodes.new("ShaderNodeMixRGB")
         ao_mix.blend_type = "MULTIPLY"
-        ao_mix.inputs[0].default_value = 0.18
+        ao_mix.inputs[0].default_value = max(0.0, min(0.65, float(ao_settings.get("strength", 0.18))))
         ao_mix.inputs[1].default_value = (*rgb(color), 1.0)
         links.new(ao.outputs["AO"], ao_mix.inputs[2])
         links.new(ao_mix.outputs["Color"], bsdf.inputs["Base Color"])
@@ -525,7 +526,10 @@ elif environment == "space":
 particle_effect = cfg.get("particleEffect", "none")
 if particle_effect != "none":
     random.seed(int(cfg.get("seed", 17)))
-    particle_count = 28 if particle_effect in ("magic", "sparkles") else 18
+    particle_settings = render_fx.get("particles", {}) if isinstance(render_fx.get("particles", {}), dict) else {}
+    particle_count = max(4, min(100, int(particle_settings.get("count", 28 if particle_effect in ("magic", "sparkles") else 18))))
+    particle_speed = max(0.1, min(4.0, float(particle_settings.get("speed", 1.0))))
+    particle_wind = max(-2.0, min(2.0, float(particle_settings.get("wind", 0.08))))
     for particle_index in range(particle_count):
         x = random.uniform(-4.2, 4.2)
         y = random.uniform(0.5, 2.2)
@@ -540,10 +544,10 @@ if particle_effect != "none":
         particle.location = (x, y, z)
         particle.keyframe_insert(data_path="location", frame=start)
         # Deterministic ballistic particle simulation with gravity and wind.
-        vx = random.uniform(-0.35, 0.35)
-        vz = random.uniform(-0.55, -0.2) if particle_effect == "rain" else random.uniform(-0.08, 0.28)
-        gravity = -1.6 if particle_effect == "rain" else -0.12
-        wind = 0.08 if particle_effect in ("dust", "rain") else 0.0
+        vx = random.uniform(-0.35, 0.35) * particle_speed
+        vz = (random.uniform(-0.55, -0.2) if particle_effect == "rain" else random.uniform(-0.08, 0.28)) * particle_speed
+        gravity = (-1.6 if particle_effect == "rain" else -0.12) * particle_speed
+        wind = particle_wind if particle_effect in ("dust", "rain") else particle_wind * 0.25
         for frame in range(start + 1, end + 1):
             elapsed = (frame - start) / float(fps)
             particle.location = (x + vx * elapsed + 0.5 * wind * elapsed * elapsed,
