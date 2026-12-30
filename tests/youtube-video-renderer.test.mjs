@@ -541,3 +541,9 @@ test("initial Blender render tool exposes cinematic path, IK and gaze inputs", a
   assert.match(source, /armTargets:z\.array/);
   assert.match(source, /cameraCues,cameraPathCues,armTargets,leadGazeTarget/);
 });
+
+test("render schema exposes optional bounded arm IK pole coordinates", async () => {
+  const source = await (await import("node:fs/promises")).readFile(new URL("../src/youtube-video-renderer-tools.ts", import.meta.url), "utf8");
+  assert.match(source, /poleX:z\.number\(\)\.min\(-5\)\.max\(5\)\.optional\(\)/);
+  assert.match(source, /poleZ:z\.number\(\)\.min\(0\)\.max\(6\)\.optional\(\)/);
+});
