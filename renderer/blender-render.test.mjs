@@ -803,3 +803,9 @@ test("Blender scene config preserves the selected mounted HDRI image path", asyn
   const value = validateBlenderScene({ ...base, renderFx: { useHdri: true, hdriPath: "/data/assets/studio-sky.exr" } }, { durationSeconds: 3 });
   assert.equal(value.renderFx.hdriPath, "/data/assets/studio-sky.exr");
 });
+
+test("Cycles sampling seed is deterministic across animation frames", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /scene\.cycles\.seed = max\(0, min\(2147483647, int\(cfg\.get\("seed", 17\)\)\)\)/);
+  assert.match(source, /scene\.cycles\.use_animated_seed = False/);
+});
