@@ -63,9 +63,13 @@ export function validatePropInteractions(items, durationSeconds) {
     const previousType = propTypes.get(item.propId);
     if (previousType && previousType !== item.propType) throw new Error("A prop ID cannot change type within one scene.");
     propTypes.set(item.propId, item.propType);
+    const gripOffset = item.gripOffset === undefined ? [0, 0, 0] : item.gripOffset;
+    const gripRotation = item.gripRotation === undefined ? [0, 0, 0] : item.gripRotation;
+    if (!Array.isArray(gripOffset) || gripOffset.length !== 3 || gripOffset.some(value => !Number.isFinite(value) || value < -0.5 || value > 0.5)) throw new Error("Prop gripOffset must contain three bounded local-space values.");
+    if (!Array.isArray(gripRotation) || gripRotation.length !== 3 || gripRotation.some(value => !Number.isFinite(value) || value < -Math.PI || value > Math.PI)) throw new Error("Prop gripRotation must contain three bounded radians values.");
     return { actorId: item.actorId, propId: item.propId, propType: item.propType, state: item.state,
       startSeconds: item.startSeconds, endSeconds: item.endSeconds,
-      hand: item.hand === "left" ? "left" : "right" };
+      hand: item.hand === "left" ? "left" : "right", gripOffset: [...gripOffset], gripRotation: [...gripRotation] };
   }).sort((a,b) => a.startSeconds - b.startSeconds);
   const heldByProp = new Map(), lastEndByProp = new Map();
   for (const item of normalized) {
