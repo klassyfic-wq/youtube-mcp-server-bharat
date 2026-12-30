@@ -240,15 +240,55 @@ export function validateBlenderScene(scene, options = {}) {
       const fx = scene.renderFx && typeof scene.renderFx === "object" && !Array.isArray(scene.renderFx) ? scene.renderFx : {};
       const terrain = fx.terrain && typeof fx.terrain === "object" && !Array.isArray(fx.terrain) ? fx.terrain : {};
       const grade = fx.colorGrade && typeof fx.colorGrade === "object" && !Array.isArray(fx.colorGrade) ? fx.colorGrade : {};
+      const detail = fx.materialDetail && typeof fx.materialDetail === "object" && !Array.isArray(fx.materialDetail) ? fx.materialDetail : {};
+      const quality = fx.renderQuality && typeof fx.renderQuality === "object" && !Array.isArray(fx.renderQuality) ? fx.renderQuality : {};
+      const ao = fx.ambientOcclusion && typeof fx.ambientOcclusion === "object" && !Array.isArray(fx.ambientOcclusion) ? fx.ambientOcclusion : {};
+      const particles = fx.particles && typeof fx.particles === "object" && !Array.isArray(fx.particles) ? fx.particles : {};
       const bounded = (value, fallback, min, max) => Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
+      const localPath = value => typeof value === "string" && value.trim() ? value.trim().slice(0, 1024) : undefined;
       return {
         motionBlur: fx.motionBlur !== false,
         motionBlurShutter: bounded(fx.motionBlurShutter, 0.35, 0, 1),
-        hdriPath: typeof process.env.BLENDER_HDRI_PATH === "string" && process.env.BLENDER_HDRI_PATH.trim() ? process.env.BLENDER_HDRI_PATH.trim() : undefined,
+        useHdri: fx.useHdri !== false,
+        hdriStrength: bounded(fx.hdriStrength, 0.8, 0, 5),
+        hdriRotation: bounded(fx.hdriRotation, 0, -360, 360),
+        softShadowScale: bounded(fx.softShadowScale, 1, 0.25, 3),
+        hdriPath: fx.useHdri === false ? undefined : localPath(process.env.BLENDER_HDRI_PATH),
+        materialDetail: {
+          scale: bounded(detail.scale, 1, 0.25, 3),
+          normalStrength: bounded(detail.normalStrength, 1, 0, 2),
+          roughnessVariation: bounded(detail.roughnessVariation, 0.18, 0, 0.5),
+          normalMapPath: localPath(detail.normalMapPath),
+          normalMapStrength: bounded(detail.normalMapStrength, 1, 0, 2),
+          roughnessMapPath: localPath(detail.roughnessMapPath)
+        },
+        renderQuality: {
+          samples: Number.isInteger(quality.samples) ? Math.max(12, Math.min(128, quality.samples)) : 32,
+          denoise: quality.denoise !== false,
+          adaptiveSampling: quality.adaptiveSampling !== false,
+          noiseThreshold: bounded(quality.noiseThreshold, 0.02, 0.005, 0.1)
+        },
+        ambientOcclusion: {
+          strength: bounded(ao.strength, 0.18, 0, 0.65),
+          distance: bounded(ao.distance, 0.35, 0.02, 2)
+        },
+        particles: {
+          count: Number.isInteger(particles.count) ? Math.max(4, Math.min(100, particles.count)) : 24,
+          speed: bounded(particles.speed, 1, 0.1, 4),
+          wind: bounded(particles.wind, 0, -2, 2),
+          drag: bounded(particles.drag, 0.8, 0, 3),
+          restitution: bounded(particles.restitution, 0.28, 0, 0.9)
+        },
         volumetricDensity: bounded(fx.volumetricDensity, 0, 0, 0.08),
+        volumetricAnisotropy: bounded(fx.volumetricAnisotropy, 0.25, -0.8, 0.8),
+        volumetricEmission: bounded(fx.volumetricEmission, 0, 0, 2),
         terrain: { enabled: terrain.enabled === true, strength: bounded(terrain.strength, 0.18, 0, 1.5), scale: bounded(terrain.scale, 2.4, 0.15, 8) },
         suspension: (() => { const value = fx.suspension && typeof fx.suspension === "object" && !Array.isArray(fx.suspension) ? fx.suspension : {}; return { enabled: value.enabled === true, stiffness: bounded(value.stiffness, 28, 4, 80), damping: bounded(value.damping, 6.5, 0.2, 18), wheelBase: bounded(value.wheelBase, 2.2, 1.2, 4), trackWidth: bounded(value.trackWidth, 1.35, 0.8, 2.5), travel: bounded(value.travel, 0.18, 0.04, 0.35) }; })(),
-        colorGrade: { exposure: bounded(grade.exposure, 0, -3, 3), gamma: bounded(grade.gamma, 1, 0.8, 1.2) }
+        colorGrade: {
+          look: typeof grade.look === "string" ? grade.look.slice(0, 64) : "AgX - Medium High Contrast",
+          exposure: bounded(grade.exposure, 0, -3, 3),
+          gamma: bounded(grade.gamma, 1, 0.8, 1.2)
+        }
       };
     })(),
     cameraMovement: ["automatic","static","slow-pan","push-in","tracking"].includes(scene.cameraMovement) ? scene.cameraMovement : "automatic",
