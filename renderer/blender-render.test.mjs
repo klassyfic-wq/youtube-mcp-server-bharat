@@ -252,6 +252,18 @@ test("Blender prop interactions require a valid actor reference and accept timed
   }, { durationSeconds: 3 });
   assert.equal(value.propInteractions.length, 3);
   assert.equal(value.propInteractions[1].actorId, "friend");
+  assert.deepEqual(value.propInteractions[0].gripOffset, [0, 0, 0]);
+  assert.deepEqual(value.propInteractions[1].gripRotation, [0, 0, 0]);
+  const offsetScene = validateBlenderScene({
+    ...base,
+    propInteractions: [{
+      actorId: "lead", propId: "book", propType: "book", state: "grip",
+      startSeconds: 0, endSeconds: 1, gripOffset: [0.1, 0.02, -0.04],
+      gripRotation: [0.2, 0, 1.1]
+    }]
+  }, { durationSeconds: 3 });
+  assert.deepEqual(offsetScene.propInteractions[0].gripOffset, [0.1, 0.02, -0.04]);
+  assert.deepEqual(offsetScene.propInteractions[0].gripRotation, [0.2, 0, 1.1]);
   assert.equal(value.handCues.length, 3);
   assert.deepEqual(value.handCues.map(cue => cue.pose), ["grip", "grip", "open"]);
   assert.throws(() => validateBlenderScene({
