@@ -692,3 +692,10 @@ test("Blender adapter validates every output frame and rejects empty frames", as
   assert.match(source, /Blender did not produce expected frame/);
   assert.match(source, /frameStat\.size < 128/);
 });
+
+test("Bitmap normal maps feed the bump normal input so they survive final BSDF wiring", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /links\.new\(tangent_normal\.outputs\["Normal"\], bump\.inputs\["Normal"\]\)/);
+  assert.match(source, /links\.new\(bump\.outputs\["Normal"\], bsdf\.inputs\["Normal"\]\)/);
+  assert.doesNotMatch(source, /links\.new\(tangent_normal\.outputs\["Normal"\], bsdf\.inputs\["Normal"\]\)/);
+});
