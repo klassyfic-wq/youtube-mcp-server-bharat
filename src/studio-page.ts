@@ -339,6 +339,7 @@ function renderSceneEditor(scenePlan,editable=false){
      const fadeInSeconds=Number(soundInputs[role].fadeIn.value),fadeOutSeconds=Number(soundInputs[role].fadeOut.value),durationText=soundInputs[role].duration.value.trim(),durationSeconds=durationText?Number(durationText):undefined;
      if(!Number.isFinite(fadeInSeconds)||fadeInSeconds<0||fadeInSeconds>30||!Number.isFinite(fadeOutSeconds)||fadeOutSeconds<0||fadeOutSeconds>30)throw new Error(role+' fade durations must be between 0 and 30 seconds.');
      if(fadeOutSeconds>0&&(!Number.isFinite(durationSeconds)||durationSeconds<=0||fadeOutSeconds>durationSeconds))throw new Error(role+' fade-out requires a valid track duration at least as long as the fade.');
+     if(durationSeconds!==undefined&&fadeInSeconds>durationSeconds)throw new Error(role+' fade-in cannot exceed the configured track duration.');
      tracks.push({role,audioBase64:await audioFileToBase64(file),mimeType,startSeconds:0,gainDb:Number(soundInputs[role].gain.value),fadeInSeconds,fadeOutSeconds,...(durationSeconds?{durationSeconds}:{})});
     }
     if(!tracks.length)throw new Error('Choose at least one music, ambience or SFX file.');
