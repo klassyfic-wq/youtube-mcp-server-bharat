@@ -547,3 +547,11 @@ test("render schema exposes optional bounded arm IK pole coordinates", async () 
   assert.match(source, /poleX:z\.number\(\)\.min\(-5\)\.max\(5\)\.optional\(\)/);
   assert.match(source, /poleZ:z\.number\(\)\.min\(0\)\.max\(6\)\.optional\(\)/);
 });
+
+test("render schema and Blender validator accept up to twelve camera path cues", async () => {
+  const schema = await (await import("node:fs/promises")).readFile(new URL("../src/youtube-video-renderer-tools.ts", import.meta.url), "utf8");
+  const renderer = await (await import("node:fs/promises")).readFile(new URL("../renderer/blender-render.mjs", import.meta.url), "utf8");
+  assert.ok(schema.includes(")).max(12).optional(),armTargets"));
+  assert.ok(schema.includes("})).max(12).optional(),\n  armTargets"));
+  assert.ok(renderer.includes("cameraPathCues.length > 12"));
+});
