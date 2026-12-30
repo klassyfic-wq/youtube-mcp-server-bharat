@@ -511,3 +511,10 @@ test("Blender renderer server forwards leg IK cues from scene manifests", async 
  const source=await readFile(new URL("./server.mjs",import.meta.url),"utf8");
  assert.match(source,/legTargets: track\.legTargets/);
 });
+
+
+test("Blender eyelid micro-expression tension blends between base and target expressions", async () => {
+ const source=await readFile(new URL("./blender_scene.py",import.meta.url),"utf8");
+ assert.match(source,/base_eye_tension \+ \(target_eye_tension - base_eye_tension\) \* expression_weight/);
+ assert.match(source,/actor_base_eye_tension \+ \(actor_target_eye_tension - actor_base_eye_tension\) \* actor_expression_weight/);
+});
