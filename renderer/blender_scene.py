@@ -1190,13 +1190,14 @@ for prop_id, prop in prop_objects.items():
             if position.z < collision_radius:
                 position.z = collision_radius
                 if abs(velocity.z) > 0.55:
-                    velocity.z = -velocity.z * 0.34
-                    velocity.x *= 0.78
-                    angular_velocity *= 0.68
+                    velocity.z = -velocity.z * float(interaction.get("restitution", 0.34))
+                    surface_friction = float(interaction.get("friction", 0.22))
+                    velocity.x *= max(0.05, 1.0 - surface_friction)
+                    angular_velocity *= max(0.05, 1.0 - surface_friction * 1.45)
                 else:
                     velocity.z = 0.0
-                    velocity.x *= 0.88
-                    angular_velocity *= 0.82
+                    velocity.x *= max(0.05, 1.0 - float(interaction.get("friction", 0.22)) * 0.55)
+                    angular_velocity *= max(0.05, 1.0 - float(interaction.get("friction", 0.22)) * 0.82)
             prop.location = position
             prop.rotation_euler = release_orientation.to_euler("XYZ")
             prop.keyframe_insert(data_path="location", frame=physics_frame)
