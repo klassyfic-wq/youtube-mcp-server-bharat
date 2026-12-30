@@ -195,3 +195,8 @@ The Studio controls include motion-blur shutter, mounted-HDRI enable/strength, s
 ### Ambient occlusion and particle controls
 
 Procedural materials expose bounded AO distance and strength in addition to the existing noise-driven normal and roughness networks. The Studio panel also controls deterministic particle count (4–100), speed (0.1–4) and wind (-2–2); particle trajectories remain seeded and use per-frame ballistic integration, with rain using stronger downward acceleration. This is a lightweight deterministic particle system, not Blender's general-purpose fluid or rigid-body solver.
+
+
+### Cycles render quality
+
+The Studio panel exposes CPU Cycles sample count (12–128), denoising, adaptive sampling and a bounded noise threshold (0.005–0.1). The renderer retains CPU execution for predictable self-hosted operation; adaptive sampling and denoising are enabled by default, while higher sample counts trade render time for lower noise.
