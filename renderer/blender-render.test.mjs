@@ -603,3 +603,13 @@ test('Blender renderer configures bounded Cycles quality and adaptive sampling',
   assert.match(source, /adaptive_threshold/);
   assert.match(source, /render_quality\.get\("denoise"/);
 });
+
+
+test('Blender procedural material graph applies configurable normal and roughness detail', async () => {
+  const source = await readFile(new URL('./blender_scene.py', import.meta.url), 'utf8');
+  assert.match(source, /materialDetail/);
+  assert.match(source, /normalStrength/);
+  assert.match(source, /roughnessVariation/);
+  assert.match(source, /ShaderNodeNormalMap/);
+  assert.match(source, /ShaderNodeTexNoise/);
+});
