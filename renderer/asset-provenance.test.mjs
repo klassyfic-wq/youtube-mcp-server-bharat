@@ -54,6 +54,6 @@ test("asset rights summary flags verification evidence older than the review win
 
 
 test("asset provenance rejects a license URL that conflicts with its declared SPDX license", () => {
- const record={...validAsset(),license:"CC-BY-4.0",licenseUrl:"https://creativecommons.org/licenses/by-sa/4.0/"};
+ const record={...valid,license:"CC-BY-4.0",licenseUrl:"https://creativecommons.org/licenses/by-sa/4.0/"};
  assert.throws(()=>normalizeAssetProvenance([record]),/does not match the declared CC-BY-4.0/);
 });
