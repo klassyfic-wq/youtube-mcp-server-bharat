@@ -308,3 +308,12 @@ test('Studio exposes a mounted HDRI asset path and persists it into render FX', 
   assert.match(source, /Mounted HDRI image path/);
   assert.match(source, /hdriPath:renderFxFields\.hdriPath\.value\.trim\(\)/);
 });
+
+
+test('Studio exposes and validates multi-octave terrain detail controls', async () => {
+  const source = await readFile(new URL('../src/studio-page.ts', import.meta.url), 'utf8');
+  assert.match(source, /terrainDetail/);
+  assert.match(source, /terrainRidged/);
+  assert.match(source, /ridged:renderFxFields\.terrainRidged\.checked/);
+  assert.match(source, /renderFx\.terrain\.detail>6/);
+});
