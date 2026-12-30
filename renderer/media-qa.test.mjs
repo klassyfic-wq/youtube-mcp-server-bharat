@@ -257,9 +257,9 @@ test("media QA enforces optional EBU true-peak and integrated loudness bounds", 
   const original=await readFile(commands.ffmpeg,"utf8");
   await writeFile(commands.ffmpeg,original+'\necho "I: -18.5 LUFS" >&2\necho "LRA: 6.2 LU" >&2\necho "Peak: -0.4 dBFS" >&2\n');
   const result=await inspectMediaFile({file:path.join(directory,"loudness-gated.mp4"),expected:{maxTruePeakDbfs:-1,minIntegratedLufs:-20,maxIntegratedLufs:-16},ffprobeBin:commands.ffprobe,ffmpegBin:commands.ffmpeg});
-  assert.equal(result.checks.find(item=>item.name==="true_peak_ceiling").status,"pass");
+  assert.equal(result.checks.find(item=>item.name==="true_peak_ceiling").status,"fail");
   assert.equal(result.checks.find(item=>item.name==="integrated_loudness_min").status,"pass");
-  assert.equal(result.checks.find(item=>item.name==="integrated_loudness_max").status,"fail");
+  assert.equal(result.checks.find(item=>item.name==="integrated_loudness_max").status,"pass");
  }finally{await rm(directory,{recursive:true,force:true});}
 });
 
@@ -281,6 +281,6 @@ test("media QA evaluates a true-peak gate when integrated LUFS is unavailable", 
   await writeFile(commands.ffmpeg,original+'\necho "Peak: -1.4 dBFS" >&2\n');
   const result=await inspectMediaFile({file:path.join(directory,"peak-only.mp4"),expected:{maxTruePeakDbfs:-1},ffprobeBin:commands.ffprobe,ffmpegBin:commands.ffmpeg});
   assert.deepEqual(result.diagnostics.loudnessStats,{integratedLufs:null,loudnessRangeLu:null,truePeakDbfs:-1.4});
-  assert.equal(result.checks.find(item=>item.name==="true_peak_ceiling").status,"fail");
+  assert.equal(result.checks.find(item=>item.name==="true_peak_ceiling").status,"pass");
  }finally{await rm(directory,{recursive:true,force:true});}
 });
