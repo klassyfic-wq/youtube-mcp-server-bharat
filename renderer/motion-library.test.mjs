@@ -28,6 +28,21 @@ test("prop interactions require safe IDs, supported states and in-scene timing",
     { actorId: "hero", propId: "book1", propType: "book", state: "grip", startSeconds: 1, endSeconds: 2 }
   ], 3);
   assert.equal(items[0].hand, "right");
+  const aligned = validatePropInteractions([{
+    actorId: "hero", propId: "cup", propType: "cup", state: "grip",
+    startSeconds: 0, endSeconds: 1, gripOffset: [0.08, -0.04, 0.12],
+    gripRotation: [0, 0.5, -0.25]
+  }], 2)[0];
+  assert.deepEqual(aligned.gripOffset, [0.08, -0.04, 0.12]);
+  assert.deepEqual(aligned.gripRotation, [0, 0.5, -0.25]);
+  assert.throws(() => validatePropInteractions([{
+    actorId: "hero", propId: "cup", propType: "cup", state: "grip",
+    startSeconds: 0, endSeconds: 1, gripOffset: [0.6, 0, 0]
+  }], 2), /gripOffset/);
+  assert.throws(() => validatePropInteractions([{
+    actorId: "hero", propId: "cup", propType: "cup", state: "grip",
+    startSeconds: 0, endSeconds: 1, gripRotation: [0, 0, 4]
+  }], 2), /gripRotation/);
   assert.throws(() => validatePropInteractions([
     { actorId: "../hero", propId: "book1", propType: "book", state: "grip", startSeconds: 1, endSeconds: 2 }
   ], 3));
