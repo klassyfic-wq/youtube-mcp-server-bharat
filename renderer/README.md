@@ -182,3 +182,8 @@ The Blender scene builds self-contained procedural surface detail: noise-driven 
 Studio render-FX controls expose terrain deformation strength/scale, volumetric fog density, motion blur, exposure/gamma, and a deterministic four-wheel spring-damper demonstration rig. The terrain uses a procedural Clouds displacement texture and smoothing. The suspension rig uses bounded stiffness, damping, wheelbase, track width and travel values and integrates a repeatable road-input response per frame. Particle accents use deterministic ballistic trajectories with gravity and wind rather than only interpolated endpoint drift.
 
 These effects are optional and bounded for CPU rendering. The suspension rig is a procedural demonstration vehicle, not a general vehicle dynamics, tire-contact, or multi-axle solver. Volumetrics can substantially increase Cycles render time. HDRI support requires an HDRI file to be mounted in the renderer and the environment variable to point to it; it is not downloaded automatically. The generated normal/roughness signals are procedural maps, not externally authored texture assets.
+
+
+### HDRI, soft-shadow and cinematic grade controls
+
+The Blender Studio render-FX panel can enable a renderer-mounted HDRI through `BLENDER_HDRI_PATH`, tune its world strength (0–5), and scale three-point area-light size for softer or harder shadows (0.25–3). HDRI files are not downloaded by the renderer. Color grading exposes AgX looks (Base, Medium Low, Medium High and High Contrast) alongside bounded exposure and gamma. These controls are carried in the render manifest and validated by the MCP schema before the Blender scene is built.
