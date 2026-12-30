@@ -541,6 +541,8 @@ if particle_effect != "none":
     particle_count = max(4, min(100, int(particle_settings.get("count", 28 if particle_effect in ("magic", "sparkles") else 18))))
     particle_speed = max(0.1, min(4.0, float(particle_settings.get("speed", 1.0))))
     particle_wind = max(-2.0, min(2.0, float(particle_settings.get("wind", 0.08))))
+    particle_drag = max(0.0, min(3.0, float(particle_settings.get("drag", 0.35))))
+    particle_restitution = max(0.0, min(0.9, float(particle_settings.get("restitution", 0.28))))
     for particle_index in range(particle_count):
         x = random.uniform(-4.2, 4.2)
         y = random.uniform(0.5, 2.2)
@@ -559,10 +561,25 @@ if particle_effect != "none":
         vz = (random.uniform(-0.55, -0.2) if particle_effect == "rain" else random.uniform(-0.08, 0.28)) * particle_speed
         gravity = (-1.6 if particle_effect == "rain" else -0.12) * particle_speed
         wind = particle_wind if particle_effect in ("dust", "rain") else particle_wind * 0.25
+        position_x, position_z = x, z
+        velocity_x, velocity_z = vx, vz
+        particle.location = (position_x, y, position_z)
         for frame in range(start + 1, end + 1):
-            elapsed = (frame - start) / float(fps)
-            particle.location = (x + vx * elapsed + 0.5 * wind * elapsed * elapsed,
-                                y, max(0.08, z + vz * elapsed + 0.5 * gravity * elapsed * elapsed))
+            dt = 1.0 / float(fps)
+            # Semi-implicit Euler with exponential drag is stable across frame rates.
+            velocity_x = (velocity_x + wind * dt) * math.exp(-particle_drag * dt)
+            velocity_z = (velocity_z + gravity * dt) * math.exp(-particle_drag * dt)
+            position_x += velocity_x * dt
+            position_z += velocity_z * dt
+            if position_z < radius + 0.02:
+                position_z = radius + 0.02
+                if velocity_z < 0:
+                    velocity_z = -velocity_z * particle_restitution
+                velocity_x *= max(0.0, 1.0 - particle_drag * dt * 0.5)
+                if abs(velocity_z) < 0.035:
+                    velocity_z = 0.0
+                    velocity_x *= 0.82
+            particle.location = (position_x, y, position_z)
             particle.keyframe_insert(data_path="location", frame=frame)
         particle.scale = (0.0, 0.0, 0.0)
         particle.keyframe_insert(data_path="scale", frame=max(0, start - 1))
