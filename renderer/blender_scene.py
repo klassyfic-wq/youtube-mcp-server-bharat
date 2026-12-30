@@ -41,6 +41,52 @@ scene.view_settings.gamma = 1
 scene.camera = None
 scene.world.color = (0.10, 0.10, 0.10)
 
+
+def configure_world_and_render():
+    render_fx = cfg.get("renderFx", {}) if isinstance(cfg.get("renderFx", {}), dict) else {}
+    scene.view_settings.view_transform = "AgX"
+    grade = render_fx.get("colorGrade", {}) if isinstance(render_fx.get("colorGrade", {}), dict) else {}
+    scene.view_settings.exposure = max(-3.0, min(3.0, float(grade.get("exposure", 0.0))))
+    scene.view_settings.gamma = max(0.8, min(1.2, float(grade.get("gamma", 1.0))))
+    scene.render.use_motion_blur = bool(render_fx.get("motionBlur", True))
+    if hasattr(scene.render, "motion_blur_shutter"):
+        scene.render.motion_blur_shutter = max(0.0, min(1.0, float(render_fx.get("motionBlurShutter", 0.35))))
+    scene.cycles.use_preview_denoising = True
+    world = scene.world
+    world.use_nodes = True
+    world_nodes = world.node_tree.nodes
+    world_nodes.clear()
+    background = world_nodes.new("ShaderNodeBackground")
+    background.inputs["Color"].default_value = (*rgb(colors["background"]), 1.0)
+    background.inputs["Strength"].default_value = 0.35
+    hdri_path = render_fx.get("hdriPath")
+    if isinstance(hdri_path, str) and hdri_path and os.path.isfile(hdri_path):
+        environment = world_nodes.new("ShaderNodeTexEnvironment")
+        environment.image = bpy.data.images.load(hdri_path, check_existing=True)
+        world.node_tree.links.new(environment.outputs["Color"], background.inputs["Color"])
+    output = world_nodes.new("ShaderNodeOutputWorld")
+    world.node_tree.links.new(background.outputs["Background"], output.inputs["Surface"])
+
+def add_volumetric_atmosphere():
+    render_fx = cfg.get("renderFx", {}) if isinstance(cfg.get("renderFx", {}), dict) else {}
+    density = max(0.0, min(0.08, float(render_fx.get("volumetricDensity", 0.0))))
+    if density <= 0:
+        return
+    bpy.ops.mesh.primitive_cube_add(size=2, location=(0, 0, 4))
+    fog = bpy.context.object
+    fog.name = "Cinematic volumetric atmosphere"
+    fog.scale = (18, 18, 8)
+    volume = bpy.data.materials.new("Atmospheric volume")
+    volume.use_nodes = True
+    nodes = volume.node_tree.nodes
+    nodes.clear()
+    output = nodes.new("ShaderNodeOutputMaterial")
+    principled = nodes.new("ShaderNodeVolumePrincipled")
+    principled.inputs["Density"].default_value = density
+    principled.inputs["Color"].default_value = (0.72, 0.82, 1.0, 1.0)
+    volume.node_tree.links.new(principled.outputs["Volume"], output.inputs["Volume"])
+    fog.data.materials.append(volume)
+
 def rgb(hex_color):
     value = hex_color.lstrip("#")
     return tuple(int(value[i:i+2], 16) / 255.0 for i in (0, 2, 4))
@@ -68,6 +114,27 @@ def material(name, color, roughness=0.72, metallic=0.0, texture_scale=32.0, bump
     bump.inputs["Distance"].default_value = 0.018
     links.new(noise.outputs["Fac"], bump.inputs["Height"])
     links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    # A second noise signal drives roughness variation instead of a flat scalar.
+    rough_noise = nodes.new("ShaderNodeTexNoise")
+    rough_noise.name = name + " roughness variation"
+    rough_noise.inputs["Scale"].default_value = max(2.0, min(120.0, texture_scale * 0.55))
+    rough_ramp = nodes.new("ShaderNodeMapRange")
+    rough_ramp.inputs["From Min"].default_value = 0.0
+    rough_ramp.inputs["From Max"].default_value = 1.0
+    rough_ramp.inputs["To Min"].default_value = max(0.08, roughness * 0.68)
+    rough_ramp.inputs["To Max"].default_value = min(1.0, roughness * 1.25)
+    links.new(rough_noise.outputs["Fac"], rough_ramp.inputs["Value"])
+    links.new(rough_ramp.outputs["Result"], bsdf.inputs["Roughness"])
+    # Cycles AO contributes a restrained contact-darkening mask to base color.
+    if hasattr(bpy.app, "version") and bpy.app.version >= (3, 0, 0):
+        ao = nodes.new("ShaderNodeAmbientOcclusion")
+        ao.inputs["Distance"].default_value = 0.35
+        ao_mix = nodes.new("ShaderNodeMixRGB")
+        ao_mix.blend_type = "MULTIPLY"
+        ao_mix.inputs[0].default_value = 0.18
+        ao_mix.inputs[1].default_value = (*rgb(color), 1.0)
+        links.new(ao.outputs["AO"], ao_mix.inputs[2])
+        links.new(ao_mix.outputs["Color"], bsdf.inputs["Base Color"])
     return mat
 
 colors = cfg["colors"]
@@ -219,12 +286,24 @@ def hand_cue_weight(cue, time_seconds):
     weight = min(incoming, outgoing)
     return motion_blend_curve(weight, cue.get("blendCurve", "smoothstep"))
 
-# Ground and softly graded environment.
-bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, 0))
+# Ground mesh supports optional deterministic procedural terrain deformation.
+render_fx = cfg.get("renderFx", {}) if isinstance(cfg.get("renderFx", {}), dict) else {}
+terrain = render_fx.get("terrain", {}) if isinstance(render_fx.get("terrain", {}), dict) else {}
+bpy.ops.mesh.primitive_grid_add(x_subdivisions=48 if terrain.get("enabled") else 2, y_subdivisions=48 if terrain.get("enabled") else 2, size=200, location=(0, 0, 0))
 ground = bpy.context.object
 ground.name = "Ground"
 ground.data.materials.append(ground_mat)
-scene.world.color = rgb(colors["background"])
+if terrain.get("enabled"):
+    terrain_texture = bpy.data.textures.new("Procedural terrain relief", type="CLOUDS")
+    terrain_texture.noise_scale = max(0.15, min(8.0, float(terrain.get("scale", 2.4))))
+    displacement = ground.modifiers.new("Procedural terrain deformation", "DISPLACE")
+    displacement.texture = terrain_texture
+    displacement.strength = max(0.0, min(1.5, float(terrain.get("strength", 0.18))))
+    displacement.mid_level = 0.5
+    smooth = ground.modifiers.new("Terrain smoothing", "SMOOTH")
+    smooth.factor = 0.45
+configure_world_and_render()
+add_volumetric_atmosphere()
 
 # Main character uses separate, smoothly shaded forms so actions remain readable.
 root = bpy.data.objects.new("Character root", None)
