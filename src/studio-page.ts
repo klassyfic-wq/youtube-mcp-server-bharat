@@ -265,7 +265,7 @@ function renderSceneEditor(scenePlan,editable=false){
     const input=document.createElement('input');input.type='number';input.min=String(min);input.max=String(max);input.step=String(step);input.value=String(Number.isFinite(point[key])?point[key]:fallback);input.style.cssText='display:block;width:100%;margin-top:3px';labelNode.append(input);row.append(labelNode);inputs[key]=input;
    }
    const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='×';remove.title='Remove waypoint';remove.disabled=pathWaypointRows.length<2;remove.addEventListener('click',()=>{if(pathWaypointRows.length<=2)return;pathWaypointRows.splice(pathWaypointRows.findIndex(item=>item.row===row),1);row.remove();pathWaypointRows.forEach(item=>item.remove.disabled=pathWaypointRows.length<=2);});row.append(remove);
-   cameraPathPanel.insertBefore(row,pathAddButton);pathWaypointRows.push({row,inputs,remove});pathWaypointRows.forEach(item=>item.remove.disabled=pathWaypointRows.length<=2);
+   cameraPathPanel.insertBefore(row,pathAddButton);pathWaypointRows.push({row,inputs,remove});pathWaypointRows.forEach(item=>item.remove.disabled=pathWaypointRows.length<=2);pathAddButton.disabled=pathWaypointRows.length>=12;
   };
   const pathAddButton=document.createElement('button');pathAddButton.type='button';pathAddButton.className='secondary';pathAddButton.textContent='Add camera waypoint';cameraPathPanel.append(pathAddButton);
   for(const point of (priorPoints.length>=2?priorPoints:[pathStart,pathEnd]))addPathWaypoint(point);
