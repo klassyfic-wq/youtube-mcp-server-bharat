@@ -534,3 +534,10 @@ test("scene revision persists camera paths, arm IK and lead gaze focus controls"
   assert.match(source, /track\.armTargets=scenePatch\.armTargets/);
   assert.match(source, /track\.leadGazeTarget=scenePatch\.leadGazeTarget/);
 });
+
+test("initial Blender render tool exposes cinematic path, IK and gaze inputs", async () => {
+  const source = await (await import("node:fs/promises")).readFile(new URL("../src/youtube-video-renderer-tools.ts", import.meta.url), "utf8");
+  assert.match(source, /cameraPathCues:z\\.array/);
+  assert.match(source, /armTargets:z\\.array/);
+  assert.match(source, /cameraCues,cameraPathCues,armTargets,leadGazeTarget/);
+});
