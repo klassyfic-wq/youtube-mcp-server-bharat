@@ -833,3 +833,11 @@ test("Generated Blender meshes receive UV unwraps independently with per-object 
   assert.match(source, /automatic smart unwrap failed for /);
   assert.match(source, /smart unwrap did not create UVs for /);
 });
+
+test("Blender image asset loader enforces supported formats and bounded file sizes", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /\.png.*\.jpg.*\.jpeg.*\.webp.*\.tif.*\.tiff.*\.exr.*\.hdr.*\.bmp/);
+  assert.match(source, /max_bytes=64 \* 1024 \* 1024/);
+  assert.match(source, /max_bytes=128 \* 1024 \* 1024/);
+  assert.match(source, /os\.path\.getsize\(resolved\) > max_bytes/);
+});
