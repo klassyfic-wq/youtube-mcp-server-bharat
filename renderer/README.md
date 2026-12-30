@@ -165,3 +165,6 @@ Timed lead and cast motion cues accept `blendSeconds` and an optional `blendCurv
 
 
 Soundscape dialogue ducking can be tuned with optional `ratio` (1–20), `attackMs` (1–1000), `releaseMs` (20–3000), and `thresholdDb` (-60 to -6 dB). Defaults preserve the existing 8:1, 18 ms attack, 420 ms release and -29 dB threshold response. These controls affect the music/ambience bed sidechain; SFX are not ducked by this setting.
+
+
+Released props support per-interaction ground restitution (0–0.9, default 0.34) and friction (0–0.9, default 0.22). The Blender release simulation applies these values to bounce, horizontal energy loss and spin damping. This remains a deterministic simplified rigid-body approximation; it is not a general-purpose multi-body physics solver.
