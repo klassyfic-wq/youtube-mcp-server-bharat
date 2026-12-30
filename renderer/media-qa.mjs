@@ -32,6 +32,11 @@ export async function inspectMediaFile({file,expected={},ffprobeBin=process.env.
   const fps=numericFps(video.avg_frame_rate||video.r_frame_rate);
   check("frame_rate",!expected.fps||Math.abs(fps-expected.fps)<0.02,`Expected ${expected.fps||"any"} fps; got ${fps.toFixed(3)}.`);
  }
+ const videoStart=Number(video?.start_time),audioStart=Number(audio?.start_time);
+ if(Number.isFinite(videoStart)&&Number.isFinite(audioStart)){
+  const startTolerance=Number.isFinite(expected.streamStartToleranceSeconds)?Math.max(0,Math.min(2,expected.streamStartToleranceSeconds)):0.15;
+  check("stream_start_alignment",Math.abs(videoStart-audioStart)<=startTolerance,"Video/audio stream start offset is "+Math.abs(videoStart-audioStart).toFixed(3)+"s; maximum is "+startTolerance+"s.");
+ }
  const videoDuration=Number(video?.duration), audioDuration=Number(audio?.duration);
  if(Number.isFinite(videoDuration)&&videoDuration>0&&Number.isFinite(audioDuration)&&audioDuration>0){
   const tolerance=Number.isFinite(expected.streamDurationToleranceSeconds)?Math.max(0,Math.min(5,expected.streamDurationToleranceSeconds)):0.5;
