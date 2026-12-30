@@ -1022,7 +1022,7 @@ for frame in range(0, frames):
             if hand_cue:
                 curl = curl * (1.0 - hand_weight) + float(hand_values[finger_index]) * hand_weight
             # A subtle fan gives each digit independent lateral spacing at its MCP joint.
-            finger_spread = (finger_index - 1.5) * 0.045 * sign
+            finger_spread = (finger_index - 1.5) * 0.045 * sign * (float(hand_cue.get("fingerSpread", 1.0)) if hand_cue else 1.0)
             key(finger_pivot, frame, rotation=[curl * 0.62 * blend_weight, finger_spread * blend_weight, 0])
             distal_pivot = arm["fingerTips"][finger_index]
             key(distal_pivot, frame, rotation=[curl * 0.78 * blend_weight, 0, 0])
@@ -1376,7 +1376,7 @@ if cast:
                     if hand_cue:
                         curl = curl * (1.0 - hand_weight) + float(hand_values[finger_index]) * hand_weight
                     # Match lead-rig MCP fan and independent distal curl on every cast hand.
-                    finger_spread = (finger_index - 1.5) * 0.045 * sign
+                    finger_spread = (finger_index - 1.5) * 0.045 * sign * (float(hand_cue.get("fingerSpread", 1.0)) if hand_cue else 1.0)
                     key(finger_pivot, frame, rotation=[curl * 0.62 * actor_blend, finger_spread * actor_blend, 0])
                     distal_pivot = actor_finger_tips[label][finger_index]
                     key(distal_pivot, frame, rotation=[curl * 0.78 * actor_blend, 0, 0])
