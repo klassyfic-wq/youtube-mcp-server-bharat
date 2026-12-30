@@ -261,3 +261,6 @@ Prop-to-prop overlap relaxation runs up to eight deterministic Gauss-Seidel pass
 
 
 Released Blender props now apply configured ground friction to both horizontal velocity axes during bounce and settling, while angular damping remains separately tuned. This prevents sideways depth-axis drift from surviving contact with the ground; the interaction remains a bounded deterministic approximation rather than a full rigid-body solver.
+
+
+Blender hand cues accept optional `fingerSpread` from 0 to 1. Zero keeps the four fingers aligned at their MCP joints; one uses the default subtle fan, and intermediate values scale that fan. The same cue value is applied to lead and cast rigs and blends with the hand-cue envelope. Omitted values preserve the default pose.
