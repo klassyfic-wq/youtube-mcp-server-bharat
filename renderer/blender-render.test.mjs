@@ -766,3 +766,28 @@ test("Blender adapter forwards every Studio render FX group into scene configura
   assert.match(source, /normalMapPath: localPath\(detail\.normalMapPath\)/);
   assert.match(source, /roughnessMapPath: localPath\(detail\.roughnessMapPath\)/);
 });
+
+test("Blender scene config preserves bounded Studio material, quality, lighting and simulation settings", async () => {
+  const { validateBlenderScene } = await import("./blender-render.mjs");
+  const value = validateBlenderScene({
+    ...base,
+    renderFx: {
+      useHdri: false, hdriStrength: 4, hdriRotation: 180, softShadowScale: 1.5,
+      materialDetail: { scale: 1.4, normalStrength: 0.8, roughnessVariation: 0.3, normalMapPath: "/data/normal.png", normalMapStrength: 1.2, roughnessMapPath: "/data/rough.png" },
+      renderQuality: { samples: 64, denoise: true, adaptiveSampling: false, noiseThreshold: 0.01 },
+      ambientOcclusion: { strength: 0.3, distance: 0.6 },
+      particles: { count: 48, speed: 1.5, wind: 0.4, drag: 1.2, restitution: 0.5 },
+      volumetricDensity: 0.02, volumetricAnisotropy: 0.4, volumetricEmission: 0.2,
+      colorGrade: { look: "AgX - Medium High Contrast", exposure: 0.5, gamma: 1.05 }
+    }
+  }, { durationSeconds: 3 });
+  assert.equal(value.renderFx.useHdri, false);
+  assert.equal(value.renderFx.hdriRotation, 180);
+  assert.equal(value.renderFx.materialDetail.normalMapPath, "/data/normal.png");
+  assert.equal(value.renderFx.materialDetail.roughnessMapPath, "/data/rough.png");
+  assert.equal(value.renderFx.renderQuality.samples, 64);
+  assert.equal(value.renderFx.ambientOcclusion.distance, 0.6);
+  assert.equal(value.renderFx.particles.count, 48);
+  assert.equal(value.renderFx.volumetricAnisotropy, 0.4);
+  assert.equal(value.renderFx.colorGrade.gamma, 1.05);
+});
