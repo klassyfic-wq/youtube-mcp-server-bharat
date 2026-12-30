@@ -191,10 +191,13 @@ def material(name, color, roughness=0.72, metallic=0.0, texture_scale=32.0, bump
 
     normal_image = load_non_color_image(detail.get("normalMapPath"), "normal")
     if normal_image is not None:
+        texture_coordinates = nodes.new("ShaderNodeTexCoord")
+        texture_coordinates.name = name + " texture coordinates"
         normal_tex = nodes.new("ShaderNodeTexImage")
         normal_tex.name = name + " tangent-space normal texture"
         normal_tex.image = normal_image
         normal_tex.interpolation = "Linear"
+        links.new(texture_coordinates.outputs["UV"], normal_tex.inputs["Vector"])
         tangent_normal = nodes.new("ShaderNodeNormalMap")
         tangent_normal.name = name + " tangent-space normal decoder"
         tangent_normal.inputs["Strength"].default_value = max(0.0, min(2.0, float(detail.get("normalMapStrength", 1.0))))
@@ -207,6 +210,10 @@ def material(name, color, roughness=0.72, metallic=0.0, texture_scale=32.0, bump
         roughness_tex.name = name + " bitmap roughness texture"
         roughness_tex.image = roughness_image
         roughness_tex.interpolation = "Linear"
+        if normal_image is None:
+            texture_coordinates = nodes.new("ShaderNodeTexCoord")
+            texture_coordinates.name = name + " texture coordinates"
+        links.new(texture_coordinates.outputs["UV"], roughness_tex.inputs["Vector"])
         roughness_bw = nodes.new("ShaderNodeRGBToBW")
         links.new(roughness_tex.outputs["Color"], roughness_bw.inputs["Color"])
         links.new(roughness_bw.outputs["Val"], bsdf.inputs["Roughness"])
