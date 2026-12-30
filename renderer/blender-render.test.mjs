@@ -998,3 +998,9 @@ test("cast rig hip pivots use the dedicated hip-width profile instead of shoulde
   const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
   assert.match(source, /object_name\.startswith\("Hip pivot "\):\s*scale_axis\(clone, 0, profile_ratio\("hipWidth"\)\)/);
 });
+
+test("cast hand profile scales palm grip anchors with the articulated hand", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /object_name\.startswith\(\("Palm ", "Palm grip anchor ", "Finger base ", "Finger distal pivot ", "Thumb base "\)\)/);
+  assert.match(source, /scale_object\(clone, profile_ratio\("handScale"\)\)/);
+});
