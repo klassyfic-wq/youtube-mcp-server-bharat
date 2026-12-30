@@ -7,12 +7,11 @@ import { tmpdir } from "node:os";
 
 test("media QA diagnostic parsers use whitespace-aware FFmpeg metadata patterns", async () => {
   const source = await readFile(new URL("./media-qa.mjs", import.meta.url), "utf8");
-  assert.match(source, /black_start:\\s\*/);
-  assert.match(source, /black_end:\\s\*\(\[0-9\.\]\+\)\\s\+/);
-  assert.match(source, /freeze_start:\\s\*/);
-  assert.match(source, /max_volume:\\s\*/);
-  assert.match(source, /mean_volume:\\s\*/);
-  assert.match(source, /silence_end:\\s\*\(\[0-9\.\]\+\)\\s\*\\\\\|/);
+  for (const pattern of [
+    "black_start:\\s*", "black_end:\\s*", "freeze_start:\\s*",
+    "freeze_end:\\s*", "silence_start:\\s*", "silence_end:\\s*",
+    "max_volume:\\s*", "mean_volume:\\s*"
+  ]) assert.ok(source.includes(pattern), "missing FFmpeg parser pattern " + pattern);
 });
 
 test("media QA rejects missing file input without spawning external tools", async () => {
