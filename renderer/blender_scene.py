@@ -66,8 +66,15 @@ if hasattr(scene.cycles, "use_light_tree"):
     scene.cycles.use_light_tree = True
 scene.render.threads_mode = "FIXED"
 scene.render.threads = max(1, min(4, os.cpu_count() or 2))
+# Keep animation frames reproducible and avoid rebuilding static scene data
+# for every frame. Animated seed stays disabled to prevent temporal noise flicker.
+scene.cycles.seed = 0
+if hasattr(scene.cycles, "use_animated_seed"):
+    scene.cycles.use_animated_seed = False
+scene.render.use_persistent_data = True
 scene.render.image_settings.file_format = "PNG"
 scene.render.image_settings.color_mode = "RGB"
+scene.render.image_settings.compression = 15
 scene.render.film_transparent = False
 scene.render.filepath = os.path.join(cfg["outputDir"], "frame-")
 scene.view_settings.view_transform = "Standard"
