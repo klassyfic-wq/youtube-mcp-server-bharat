@@ -96,3 +96,11 @@ test("motion cues support a bounded smootherstep transition curve", () => {
   assert.equal(cue.blendCurve, "smootherstep");
   assert.throws(() => validateMotionCues([{ action: "walk", startSeconds: 0, endSeconds: 2, blendCurve: "overshoot" }], 3), /blendCurve/);
 });
+
+
+test("prop release physics exposes bounded restitution and friction", () => {
+  const [item] = validatePropInteractions([{ actorId: "hero", propId: "ball", propType: "ball", state: "grip", startSeconds: 0, endSeconds: 1, restitution: 0.6, friction: 0.4 }], 2);
+  assert.equal(item.restitution, 0.6);
+  assert.equal(item.friction, 0.4);
+  assert.throws(() => validatePropInteractions([{ actorId: "hero", propId: "ball", propType: "ball", state: "grip", startSeconds: 0, endSeconds: 1, restitution: 1 }], 2), /restitution and friction/);
+});
