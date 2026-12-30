@@ -220,7 +220,7 @@ test("Studio exposes bounded cinematic render, terrain, atmosphere and suspensio
 
 
 test('3D Studio exposes HDRI, soft-shadow and cinematic grade controls', async () => {
-  const source = await readFile(new URL('../src/studio-page.ts', import.meta.url), 'utf8');
+  const source = await (await import('node:fs/promises')).readFile(new URL('../src/studio-page.ts', import.meta.url), 'utf8');
   assert.match(source, /Use mounted HDRI environment/);
   assert.match(source, /HDRI environment strength/);
   assert.match(source, /Soft shadow size multiplier/);
