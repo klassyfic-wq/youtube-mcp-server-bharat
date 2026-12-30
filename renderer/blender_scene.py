@@ -163,11 +163,24 @@ def material(name, color, roughness=0.72, metallic=0.0, texture_scale=32.0, bump
     links.new(rough_noise.outputs["Fac"], rough_ramp.inputs["Value"])
     links.new(rough_ramp.outputs["Result"], bsdf.inputs["Roughness"])
     # Optional user-supplied texture maps are loaded only from mounted/local paths.
-    # Blender treats tangent-space normal images and scalar roughness images as Non-Color data.
-    normal_path = detail.get("normalMapPath")
-    if isinstance(normal_path, str) and normal_path and os.path.isfile(normal_path):
-        normal_image = bpy.data.images.load(normal_path, check_existing=True)
-        normal_image.colorspace_settings.name = "Non-Color"
+    # Cache images across materials and fail clearly on corrupt or unsupported files.
+    def load_non_color_image(texture_path, label):
+        if not isinstance(texture_path, str) or not texture_path.strip():
+            return None
+        resolved_path = os.path.realpath(texture_path)
+        if not os.path.isfile(resolved_path):
+            print("Blender material warning: " + label + " map not found; using procedural fallback: " + resolved_path, file=sys.stderr)
+            return None
+        try:
+            image = bpy.data.images.load(resolved_path, check_existing=True)
+            image.colorspace_settings.name = "Non-Color"
+            return image
+        except (RuntimeError, OSError, ValueError) as error:
+            print("Blender material warning: unable to load " + label + " map " + resolved_path + ": " + str(error), file=sys.stderr)
+            return None
+
+    normal_image = load_non_color_image(detail.get("normalMapPath"), "normal")
+    if normal_image is not None:
         normal_tex = nodes.new("ShaderNodeTexImage")
         normal_tex.name = name + " tangent-space normal texture"
         normal_tex.image = normal_image
@@ -177,10 +190,9 @@ def material(name, color, roughness=0.72, metallic=0.0, texture_scale=32.0, bump
         tangent_normal.inputs["Strength"].default_value = max(0.0, min(2.0, float(detail.get("normalMapStrength", 1.0))))
         links.new(normal_tex.outputs["Color"], tangent_normal.inputs["Color"])
         links.new(tangent_normal.outputs["Normal"], bsdf.inputs["Normal"])
-    roughness_path = detail.get("roughnessMapPath")
-    if isinstance(roughness_path, str) and roughness_path and os.path.isfile(roughness_path):
-        roughness_image = bpy.data.images.load(roughness_path, check_existing=True)
-        roughness_image.colorspace_settings.name = "Non-Color"
+
+    roughness_image = load_non_color_image(detail.get("roughnessMapPath"), "roughness")
+    if roughness_image is not None:
         roughness_tex = nodes.new("ShaderNodeTexImage")
         roughness_tex.name = name + " bitmap roughness texture"
         roughness_tex.image = roughness_image
