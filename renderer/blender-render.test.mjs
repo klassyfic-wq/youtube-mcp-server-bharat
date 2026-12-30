@@ -489,3 +489,11 @@ test("camera path sampler preserves continuous Catmull-Rom waypoint velocity", a
   assert.doesNotMatch(sampler, /local = local \* local \* \(3\.0 - 2\.0 \* local\)/);
   assert.match(sampler, /2\.0\*a - 5\.0\*b \+ 4\.0\*c - d/);
 });
+
+
+test("Blender scene implements analytic two-bone leg IK for lead and cast", async () => {
+ const source=await readFile(new URL("./blender_scene.py",import.meta.url),"utf8");
+ assert.match(source,/def solve_two_bone_leg\(/);
+ assert.match(source,/cfg\.get\("legTargets", \[\]\)/);
+ assert.match(source,/actor_cfg\["id"\].*legTargets/);
+});
