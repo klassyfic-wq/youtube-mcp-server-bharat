@@ -152,3 +152,9 @@ test("Studio camera path editor exposes bounded start and end timing", async () 
  assert.match(source,/Path end \(sec\)/);
  assert.match(source,/Camera path start\/end times must fit inside the scene duration/);
 });
+
+
+test("Studio preserves edited camera and IK cue state after a successful scene revision", async () => {
+ const source=await (await import("node:fs/promises")).readFile(new URL("../src/studio-page.ts",import.meta.url),"utf8");
+ assert.match(source,/cameraPathCues:patch\.cameraPathCues,armTargets:patch\.armTargets,legTargets:patch\.legTargets/);
+});
