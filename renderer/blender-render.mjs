@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdir, writeFile, stat, readFile } from "node:fs/promises";
+import { mkdir, writeFile, stat, open } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveMotionClip, validateMotionCues, validatePropInteractions } from "./motion-library.mjs";
@@ -322,9 +322,17 @@ export async function renderBlenderScene({ scene, durationSeconds, width, height
     if (!frameStat.isFile() || frameStat.size < 128) {
       throw new Error("Blender produced an empty or invalid PNG frame at index " + frameIndex + ".");
     }
-    const header = await readFile(framePath);
+    const header = Buffer.alloc(24);
+    const frameHandle = await open(framePath, "r");
+    let headerBytesRead = 0;
+    try {
+      const headerResult = await frameHandle.read(header, 0, header.length, 0);
+      headerBytesRead = headerResult.bytesRead;
+    } finally {
+      await frameHandle.close();
+    }
     const pngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
-    if (header.length < 24 || !pngSignature.every((byte, offset) => header[offset] === byte) ||
+    if (headerBytesRead < 24 || !pngSignature.every((byte, offset) => header[offset] === byte) ||
         header.toString("ascii", 12, 16) !== "IHDR") {
       throw new Error("Blender frame " + frameIndex + " is not a valid PNG image.");
     }
