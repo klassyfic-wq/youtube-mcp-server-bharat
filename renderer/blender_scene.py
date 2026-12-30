@@ -464,6 +464,19 @@ for interaction in sorted(cfg.get("propInteractions", []), key=lambda item: (ite
         prop.location = hand_position
         prop.keyframe_insert(data_path="location", frame=start_frame)
 
+def camera_path_sample(cue, time_seconds):
+    """Smoothly sample a bounded sequence of camera transform waypoints."""
+    duration = max(0.001, cue["endSeconds"] - cue["startSeconds"])
+    progress = max(0.0, min(1.0, (time_seconds - cue["startSeconds"]) / duration))
+    points = cue["waypoints"]
+    scaled = progress * (len(points) - 1)
+    index = min(len(points) - 2, int(scaled))
+    local = scaled - index
+    local = local * local * (3.0 - 2.0 * local)
+    left, right = points[index], points[index + 1]
+    return {key: float(left[key]) + (float(right[key]) - float(left[key])) * local
+            for key in ("x", "y", "z", "targetX", "targetY", "targetZ", "zoom")}
+
 # Animate character root, arms, hands and legs. Frames are deterministic.
 base_action = cfg["action"]
 motion_cues = cfg.get("motionCues", [])
@@ -624,6 +637,20 @@ for frame in range(0, frames):
         camera_target = camera_target.lerp(shot_target, camera_weight)
         camera_location = base_camera_location.lerp(shot_location, camera_weight)
         zoom_factor *= 1.0 + (shot_zoom - 1.0) * camera_weight
+    camera_path = next((cue for cue in cfg.get("cameraPathCues", []) if cue["startSeconds"] <= t < cue["endSeconds"]), None)
+    if camera_path:
+        path_blend = float(camera_path.get("blendSeconds", 0.3))
+        path_weight = 1.0
+        if path_blend > 0:
+            path_weight = min(max(0.0, (t - camera_path["startSeconds"]) / path_blend),
+                              max(0.0, (camera_path["endSeconds"] - t) / path_blend))
+            path_weight = path_weight * path_weight * (3.0 - 2.0 * path_weight)
+        path_pose = camera_path_sample(camera_path, t)
+        path_location = Vector((path_pose["x"], path_pose["y"], path_pose["z"]))
+        path_target = Vector((path_pose["targetX"], path_pose["targetY"], path_pose["targetZ"]))
+        camera_location = camera_location.lerp(path_location, path_weight)
+        camera_target = camera_target.lerp(path_target, path_weight)
+        zoom_factor *= 1.0 + (path_pose["zoom"] - 1.0) * path_weight
     camera.location = camera_location
     camera.rotation_euler = (camera_target - camera.location).to_track_quat("-Z", "Y").to_euler()
     camera.data.ortho_scale = base_ortho * zoom_factor
