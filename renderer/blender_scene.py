@@ -1624,6 +1624,10 @@ def ensure_generated_mesh_uvs():
             print("Blender UV warning: automatic smart unwrap failed for " + obj.name + ": " + str(error), file=sys.stderr)
         finally:
             bpy.ops.object.select_all(action="DESELECT")
+    # Existing UV layers may be present but inactive on imported meshes.
+    for obj in scene.objects:
+        if obj.type == "MESH" and obj.data is not None and len(obj.data.uv_layers) > 0 and obj.data.uv_layers.active is None:
+            obj.data.uv_layers.active = obj.data.uv_layers[0]
 
 ensure_generated_mesh_uvs()
 
