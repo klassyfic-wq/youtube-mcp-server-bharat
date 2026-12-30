@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { registerVideoRendererTools, handleVideoPreviewRequest, handleShortsPreviewRequest } from "../src/youtube-video-renderer-tools.ts";
 
 function fakeServer(){const handlers=new Map();return{handlers,registerTool(name,_config,handler){handlers.set(name,handler);}};}
-function fakeKv(){const values=new Map();return{values,async get(k){return values.get(k)??null;},async put(k,v){values.set(k,v);}};}
+function fakeKv(){const values=new Map();return{values,async get(k){return values.get(k)??null;},async put(k,v){values.set(k,v);},async delete(k){values.delete(k);}};}
 function parse(r){return JSON.parse(r.content[0].text);}
 const userId="render-user",jobId="6a7e8d3f-3a12-4b7d-8f41-5e4a2d9c0b11";
 function seed(kv){
