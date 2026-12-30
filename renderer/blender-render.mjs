@@ -236,6 +236,19 @@ export function validateBlenderScene(scene, options = {}) {
     environment: ["meadow","forest","city","space","beach","room","mountain"].includes(scene.background?.environment) ? scene.background.environment : "meadow",
     lookPreset: ["cinematic","warm","night","magic","studio","dramatic","softbox","golden-hour"].includes(scene.lookPreset) ? scene.lookPreset : "cinematic",
     particleEffect: ["none","magic","sparkles","dust","rain"].includes(scene.particleEffect) ? scene.particleEffect : "none",
+    renderFx: (() => {
+      const fx = scene.renderFx && typeof scene.renderFx === "object" && !Array.isArray(scene.renderFx) ? scene.renderFx : {};
+      const terrain = fx.terrain && typeof fx.terrain === "object" && !Array.isArray(fx.terrain) ? fx.terrain : {};
+      const grade = fx.colorGrade && typeof fx.colorGrade === "object" && !Array.isArray(fx.colorGrade) ? fx.colorGrade : {};
+      const bounded = (value, fallback, min, max) => Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
+      return {
+        motionBlur: fx.motionBlur !== false,
+        motionBlurShutter: bounded(fx.motionBlurShutter, 0.35, 0, 1),
+        volumetricDensity: bounded(fx.volumetricDensity, 0, 0, 0.08),
+        terrain: { enabled: terrain.enabled === true, strength: bounded(terrain.strength, 0.18, 0, 1.5), scale: bounded(terrain.scale, 2.4, 0.15, 8) },
+        colorGrade: { exposure: bounded(grade.exposure, 0, -3, 3), gamma: bounded(grade.gamma, 1, 0.8, 1.2) }
+      };
+    })(),
     cameraMovement: ["automatic","static","slow-pan","push-in","tracking"].includes(scene.cameraMovement) ? scene.cameraMovement : "automatic",
     cameraSpec: {
       zoom: Number.isFinite(scene.cameraSpec?.zoom) ? Math.max(1, Math.min(1.5, scene.cameraSpec.zoom)) : 1,
