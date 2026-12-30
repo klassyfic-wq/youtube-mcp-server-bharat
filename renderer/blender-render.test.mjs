@@ -1,3 +1,12 @@
+test("two-bone arm IK supports a bounded pole vector for elbow bend direction", async () => {
+  const source = await (await import("node:fs/promises")).readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  const validator = await (await import("node:fs/promises")).readFile(new URL("./blender-render.mjs", import.meta.url), "utf8");
+  assert.match(source, /pole_x=None, pole_z=None/);
+  assert.match(source, /pole_cross = dx \* \(float\(pole_z\) - target_z\)/);
+  assert.match(source, /arm_target\.get\("poleX"\), arm_target\.get\("poleZ"\)/);
+  assert.match(validator, /pole vector must include bounded poleX and poleZ together/);
+});
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
