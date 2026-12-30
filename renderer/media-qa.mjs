@@ -79,6 +79,23 @@ export async function inspectMediaFile({file,expected={},ffprobeBin=process.env.
  }
  const peakDb=peakMatch?Number(peakMatch[1]):-Infinity;
  const meanDb=meanMatch?Number(meanMatch[1]):-Infinity;
+ // Global loudness can hide dialogue dropouts beneath a continuous music bed.
+ // Re-measure one-second audio windows independently to expose local quiet gaps.
+ let audioWindowRmsDb=[];
+ if(audio){
+  const windowResult=await execute(ffmpegBin,["-hide_banner","-i",file,"-map","0:a:0","-vn","-af","asetnsamples=n=44100:p=1,astats=metadata=1:reset=1,ametadata=print:key=lavfi.astats.Overall.RMS_level","-f","null","-"],180000);
+  audioWindowRmsDb=[...windowResult.stderr.matchAll(/lavfi\\.astats\\.Overall\\.RMS_level=(-?Infinity|-?[0-9.]+)/g)]
+   .map(match=>Number(match[1])).filter(value=>Number.isFinite(value));
+ }
+ const minAudioWindowRmsDb=Number.isFinite(expected.minAudioWindowRmsDb)?Math.max(-90,Math.min(-10,expected.minAudioWindowRmsDb)):-55;
+ const quietAudioWindows=audioWindowRmsDb.filter(value=>value<minAudioWindowRmsDb);
+ const audioWindowStats=audioWindowRmsDb.length?{
+  sampleCount:audioWindowRmsDb.length,
+  minRmsDb:Number(Math.min(...audioWindowRmsDb).toFixed(2)),
+  meanRmsDb:Number((audioWindowRmsDb.reduce((sum,value)=>sum+value,0)/audioWindowRmsDb.length).toFixed(2)),
+  quietWindowCount:quietAudioWindows.length,
+  quietThresholdDb:minAudioWindowRmsDb
+ }:null;
  const maxBlackSegments=Number.isInteger(expected.maxBlackSegments)?Math.max(0,Math.min(100,expected.maxBlackSegments)):0;
  const maxFrozenSegments=Number.isInteger(expected.maxFrozenSegments)?Math.max(0,Math.min(100,expected.maxFrozenSegments)):0;
  check("black_frames",blackFrames<=maxBlackSegments,`Detected ${blackFrames} black segments lasting at least ${blackMinSeconds}s; maximum allowed is ${maxBlackSegments}.`);
@@ -86,5 +103,6 @@ export async function inspectMediaFile({file,expected={},ffprobeBin=process.env.
  check("audio_level",Boolean(audio)&&Number.isFinite(meanDb)&&meanDb>-65,`Measured mean audio level ${Number.isFinite(meanDb)?meanDb.toFixed(2):"silent or unknown"} dBFS; expected above -65 dBFS.`);
  check("audio_clipping",Boolean(audio)&&Number.isFinite(peakDb)&&peakDb<=-0.1,`Measured audio peak ${Number.isFinite(peakDb)?peakDb.toFixed(2):"silent or unknown"} dBFS; expected at or below -0.1 dBFS.`);
  if(Number.isFinite(expected.maxSilenceSeconds)) check("long_audio_silence",Boolean(audio)&&maxSilenceSeconds<=Math.max(0,expected.maxSilenceSeconds),`Longest detected audio silence is ${maxSilenceSeconds.toFixed(2)}s; maximum is ${Math.max(0,expected.maxSilenceSeconds)}s.`);
- return {status:checks.every(item=>item.status==="pass")?"pass":"fail",durationSeconds:duration,diagnostics:{blackSegments,frozenSegments:frozenSegmentsDetail,silenceSegments,visualLuminance,visualContrast},video:video?{codec:video.codec_name,width:video.width,height:video.height,fps:numericFps(video.avg_frame_rate||video.r_frame_rate)}:null,audio:audio?{codec:audio.codec_name,sampleRate:audio.sample_rate,channels:audio.channels,meanVolumeDb:Number.isFinite(meanDb)?meanDb:null,peakDb:Number.isFinite(peakDb)?peakDb:null,maxSilenceSeconds}:null,checks};
+ if(Number.isInteger(expected.maxQuietAudioWindows)) check("quiet_audio_windows",Boolean(audio)&&audioWindowStats!==null&&quietAudioWindows.length<=Math.max(0,expected.maxQuietAudioWindows),`Detected ${quietAudioWindows.length} one-second audio windows below ${minAudioWindowRmsDb} dBFS; maximum is ${Math.max(0,expected.maxQuietAudioWindows)}.`);
+ return {status:checks.every(item=>item.status==="pass")?"pass":"fail",durationSeconds:duration,diagnostics:{blackSegments,frozenSegments:frozenSegmentsDetail,silenceSegments,visualLuminance,visualContrast,audioWindowStats},video:video?{codec:video.codec_name,width:video.width,height:video.height,fps:numericFps(video.avg_frame_rate||video.r_frame_rate)}:null,audio:audio?{codec:audio.codec_name,sampleRate:audio.sample_rate,channels:audio.channels,meanVolumeDb:Number.isFinite(meanDb)?meanDb:null,peakDb:Number.isFinite(peakDb)?peakDb:null,maxSilenceSeconds}:null,checks};
 }

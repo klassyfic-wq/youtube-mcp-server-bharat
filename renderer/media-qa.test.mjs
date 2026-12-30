@@ -172,3 +172,42 @@ test("media QA detects audio/video stream start-time drift", async () => {
     assert.equal(result.checks.find(item => item.name === "stream_start_alignment").status, "fail");
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
+
+
+test("media QA reports one-second audio RMS windows and enforces optional quiet-window budgets", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "klassyfic-media-qa-rms-"));
+  try {
+    const commands = await createQaCommands(directory, "-24.0", "-1.0");
+    const original = await readFile(commands.ffmpeg, "utf8");
+    await writeFile(commands.ffmpeg, original + '\\necho "lavfi.astats.Overall.RMS_level=-22.0" >&2\\necho "lavfi.astats.Overall.RMS_level=-68.0" >&2\\n');
+    const result = await inspectMediaFile({
+      file: path.join(directory, "rms.mp4"),
+      expected: { minAudioWindowRmsDb: -55, maxQuietAudioWindows: 0 },
+      ffprobeBin: commands.ffprobe,
+      ffmpegBin: commands.ffmpeg
+    });
+    assert.equal(result.diagnostics.audioWindowStats.sampleCount, 2);
+    assert.equal(result.diagnostics.audioWindowStats.quietWindowCount, 1);
+    assert.equal(result.checks.find(item => item.name === "quiet_audio_windows").status, "fail");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("media QA leaves per-window quiet budget optional for intentional pauses", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "klassyfic-media-qa-rms-optional-"));
+  try {
+    const commands = await createQaCommands(directory, "-24.0", "-1.0");
+    const original = await readFile(commands.ffmpeg, "utf8");
+    await writeFile(commands.ffmpeg, original + '\\necho "lavfi.astats.Overall.RMS_level=-22.0" >&2\\necho "lavfi.astats.Overall.RMS_level=-68.0" >&2\\n');
+    const result = await inspectMediaFile({
+      file: path.join(directory, "rms-optional.mp4"),
+      ffprobeBin: commands.ffprobe,
+      ffmpegBin: commands.ffmpeg
+    });
+    assert.equal(result.status, "pass");
+    assert.equal(result.checks.some(item => item.name === "quiet_audio_windows"), false);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
