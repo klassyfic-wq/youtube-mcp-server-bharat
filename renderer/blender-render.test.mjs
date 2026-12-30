@@ -817,3 +817,11 @@ test("generated Blender meshes without UV layers receive a smart UV unwrap", asy
   assert.match(source, /bpy\.ops\.uv\.smart_project\(island_margin=0\.025/);
   assert.match(source, /ensure_generated_mesh_uvs\(\)/);
 });
+
+test("Blender animation rendering uses stable sampling and persistent scene data", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /scene\.cycles\.seed = 0/);
+  assert.match(source, /scene\.cycles\.use_animated_seed = False/);
+  assert.match(source, /scene\.render\.use_persistent_data = True/);
+  assert.match(source, /scene\.render\.image_settings\.compression = 15/);
+});
