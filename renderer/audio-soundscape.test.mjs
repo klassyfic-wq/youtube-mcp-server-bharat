@@ -16,3 +16,11 @@ test("soundscape fades require bounded values and an explicit duration for fade-
     { role: "dialogue", audioBase64: wav, mimeType: "audio/wav", fadeInSeconds: 31 }
   ] }), /fade durations/);
 });
+
+test("soundscape mixer builds FFmpeg fade-in and fade-out filters before track delay", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("./audio-mix.mjs", import.meta.url), "utf8");
+  assert.match(source, /afade=t=in:st=0:d=/);
+  assert.match(source, /afade=t=out:st=/);
+  assert.match(source, /trackFilters\.push\("adelay=/);
+});
