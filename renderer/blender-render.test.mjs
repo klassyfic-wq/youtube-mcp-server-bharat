@@ -518,3 +518,10 @@ test("Blender eyelid micro-expression tension blends between base and target exp
  assert.match(source,/base_eye_tension \+ \(target_eye_tension - base_eye_tension\) \* expression_weight/);
  assert.match(source,/actor_base_eye_tension \+ \(actor_target_eye_tension - actor_base_eye_tension\) \* actor_expression_weight/);
 });
+
+
+test("Blender scene validation preserves supported motion transition curves", () => {
+  const scene = validateBlenderScene({ ...baseScene(), motionCues: [{ action: "walk", startSeconds: 0, endSeconds: 2, blendCurve: "smootherstep" }] });
+  assert.equal(scene.motionCues[0].blendCurve, "smootherstep");
+  assert.throws(() => validateBlenderScene({ ...baseScene(), motionCues: [{ action: "walk", startSeconds: 0, endSeconds: 2, blendCurve: "spring" }] }), /blendCurve/);
+});
