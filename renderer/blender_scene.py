@@ -100,6 +100,12 @@ def add_volumetric_atmosphere():
     principled = nodes.new("ShaderNodeVolumePrincipled")
     principled.inputs["Density"].default_value = density
     principled.inputs["Color"].default_value = (0.72, 0.82, 1.0, 1.0)
+    anisotropy = max(-0.8, min(0.8, float(render_fx.get("volumetricAnisotropy", 0.25))))
+    if "Anisotropy" in principled.inputs:
+        principled.inputs["Anisotropy"].default_value = anisotropy
+    emission = max(0.0, min(2.0, float(render_fx.get("volumetricEmission", 0.0))))
+    if "Emission Strength" in principled.inputs:
+        principled.inputs["Emission Strength"].default_value = emission
     volume.node_tree.links.new(principled.outputs["Volume"], output.inputs["Volume"])
     fog.data.materials.append(volume)
 
