@@ -90,8 +90,19 @@ scene.world.color = (0.10, 0.10, 0.10)
 
 def configure_world_and_render():
     render_fx = cfg.get("renderFx", {}) if isinstance(cfg.get("renderFx", {}), dict) else {}
-    scene.view_settings.view_transform = "AgX"
     grade = render_fx.get("colorGrade", {}) if isinstance(render_fx.get("colorGrade", {}), dict) else {}
+    try:
+        valid_transforms = {item.identifier for item in scene.view_settings.bl_rna.properties["view_transform"].enum_items}
+    except (AttributeError, KeyError, TypeError):
+        valid_transforms = set()
+    if "AgX" in valid_transforms:
+        scene.view_settings.view_transform = "AgX"
+    elif "Filmic" in valid_transforms:
+        # Debian's packaged Blender may be older than 4.0; Filmic keeps the
+        # renderer functional there instead of failing on an unknown AgX ID.
+        scene.view_settings.view_transform = "Filmic"
+    else:
+        scene.view_settings.view_transform = "Standard"
     scene.view_settings.exposure = max(-3.0, min(3.0, float(grade.get("exposure", 0.0))))
     scene.view_settings.gamma = max(0.8, min(1.2, float(grade.get("gamma", 1.0))))
     requested_look = str(grade.get("look", "AgX - Medium High Contrast"))
@@ -99,6 +110,8 @@ def configure_world_and_render():
         valid_looks = {item.identifier for item in scene.view_settings.bl_rna.properties["look"].enum_items}
         if requested_look in valid_looks:
             scene.view_settings.look = requested_look
+        elif "Medium High Contrast" in valid_looks:
+            scene.view_settings.look = "Medium High Contrast"
     except (AttributeError, KeyError, TypeError):
         pass
     scene.render.use_motion_blur = bool(render_fx.get("motionBlur", True))
