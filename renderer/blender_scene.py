@@ -75,11 +75,21 @@ def configure_world_and_render():
     hdri_path = render_fx.get("hdriPath")
     if not hdri_path and render_fx.get("useHdri", True):
         hdri_path = os.environ.get("BLENDER_HDRI_PATH")
-    if isinstance(hdri_path, str) and hdri_path and os.path.isfile(hdri_path):
-        environment = world_nodes.new("ShaderNodeTexEnvironment")
-        environment.image = bpy.data.images.load(hdri_path, check_existing=True)
-        background.inputs["Strength"].default_value = hdri_strength
-        world.node_tree.links.new(environment.outputs["Color"], background.inputs["Color"])
+    if isinstance(hdri_path, str) and hdri_path:
+        resolved_hdri_path = os.path.realpath(hdri_path)
+        if os.path.isfile(resolved_hdri_path):
+            try:
+                environment_image = bpy.data.images.load(resolved_hdri_path, check_existing=True)
+                if environment_image.size[0] < 16 or environment_image.size[1] < 8:
+                    raise ValueError("HDRI image dimensions are too small for environment lighting")
+                environment = world_nodes.new("ShaderNodeTexEnvironment")
+                environment.image = environment_image
+                background.inputs["Strength"].default_value = hdri_strength
+                world.node_tree.links.new(environment.outputs["Color"], background.inputs["Color"])
+            except (RuntimeError, OSError, ValueError) as error:
+                print("Blender world warning: unable to load HDRI " + resolved_hdri_path + ": " + str(error) + "; using procedural world background.", file=sys.stderr)
+        else:
+            print("Blender world warning: HDRI path not found: " + resolved_hdri_path + "; using procedural world background.", file=sys.stderr)
     output = world_nodes.new("ShaderNodeOutputWorld")
     world.node_tree.links.new(background.outputs["Background"], output.inputs["Surface"])
 
