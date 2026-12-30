@@ -48,6 +48,13 @@ def configure_world_and_render():
     grade = render_fx.get("colorGrade", {}) if isinstance(render_fx.get("colorGrade", {}), dict) else {}
     scene.view_settings.exposure = max(-3.0, min(3.0, float(grade.get("exposure", 0.0))))
     scene.view_settings.gamma = max(0.8, min(1.2, float(grade.get("gamma", 1.0))))
+    requested_look = str(grade.get("look", "AgX - Medium High Contrast"))
+    try:
+        valid_looks = {item.identifier for item in scene.view_settings.bl_rna.properties["look"].enum_items}
+        if requested_look in valid_looks:
+            scene.view_settings.look = requested_look
+    except (AttributeError, KeyError, TypeError):
+        pass
     scene.render.use_motion_blur = bool(render_fx.get("motionBlur", True))
     if hasattr(scene.render, "motion_blur_shutter"):
         scene.render.motion_blur_shutter = max(0.0, min(1.0, float(render_fx.get("motionBlurShutter", 0.35))))
@@ -58,11 +65,13 @@ def configure_world_and_render():
     world_nodes.clear()
     background = world_nodes.new("ShaderNodeBackground")
     background.inputs["Color"].default_value = (*rgb(colors["background"]), 1.0)
+    hdri_strength = max(0.0, min(5.0, float(render_fx.get("hdriStrength", 0.8))))
     background.inputs["Strength"].default_value = 0.35
     hdri_path = render_fx.get("hdriPath")
     if isinstance(hdri_path, str) and hdri_path and os.path.isfile(hdri_path):
         environment = world_nodes.new("ShaderNodeTexEnvironment")
         environment.image = bpy.data.images.load(hdri_path, check_existing=True)
+        background.inputs["Strength"].default_value = hdri_strength
         world.node_tree.links.new(environment.outputs["Color"], background.inputs["Color"])
     output = world_nodes.new("ShaderNodeOutputWorld")
     world.node_tree.links.new(background.outputs["Background"], output.inputs["Surface"])
@@ -470,21 +479,22 @@ key_light = bpy.context.object
 key_light.data.energy = 1150 * lighting["key"]
 key_light.data.color = lighting["key_color"]
 key_light.data.shape = "DISK"
-key_light.data.size = lighting["key_size"]
+shadow_size = max(0.25, min(3.0, float(render_fx.get("softShadowScale", 1.0))))
+key_light.data.size = lighting["key_size"] * shadow_size
 key_light.data.use_shadow = True
 key_light.rotation_euler = (math.radians(25), 0, math.radians(28))
 bpy.ops.object.light_add(type="AREA", location=(-5, -2, 5))
 fill = bpy.context.object
 fill.data.energy = 650 * lighting["fill"]
 fill.data.color = (0.72, 0.82, 1.0) if look_preset in ("night", "magic") else (1.0, 0.92, 0.82)
-fill.data.size = 4.0 if look_preset != "softbox" else 6.5
+fill.data.size = (4.0 if look_preset != "softbox" else 6.5) * shadow_size
 fill.data.use_shadow = True
 fill.rotation_euler = (math.radians(18), 0, math.radians(-48))
 bpy.ops.object.light_add(type="AREA", location=(0, 4, 6))
 rim = bpy.context.object
 rim.data.energy = 900 * lighting["rim"]
 rim.data.color = (1.0, 0.72, 0.42) if look_preset in ("warm", "golden-hour") else (0.72, 0.82, 1.0)
-rim.data.size = 3.0 if look_preset in ("dramatic", "magic") else 4.0
+rim.data.size = (3.0 if look_preset in ("dramatic", "magic") else 4.0) * shadow_size
 rim.data.use_shadow = True
 rim.rotation_euler = (math.radians(35), 0, math.pi)
 bpy.ops.object.camera_add(location=(6.8, -12.5, 5.2))
