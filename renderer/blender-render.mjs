@@ -43,7 +43,7 @@ export function validateBlenderScene(scene, options = {}) {
       throw new Error("Blender camera cues must not overlap; use one shot cue per time range.");
     }
   }
-  if (scene.cameraPathCues !== undefined && (!Array.isArray(scene.cameraPathCues) || scene.cameraPathCues.length > 8)) throw new Error("Blender camera path cues must be an array of at most eight entries.");
+  if (scene.cameraPathCues !== undefined && (!Array.isArray(scene.cameraPathCues) || scene.cameraPathCues.length > 12)) throw new Error("Blender camera path cues must be an array of at most twelve entries.");
   const cameraPathCues = Array.isArray(scene.cameraPathCues) ? scene.cameraPathCues.map(cue => {
     if (!cue || !Number.isFinite(cue.startSeconds) || !Number.isFinite(cue.endSeconds) || cue.startSeconds < 0 || cue.endSeconds <= cue.startSeconds || cue.endSeconds > Number(options.durationSeconds ?? scene.durationSeconds) || !Array.isArray(cue.waypoints) || cue.waypoints.length < 2 || cue.waypoints.length > 12) throw new Error("Blender camera path cue is invalid or outside the scene duration.");
     const waypoints = cue.waypoints.map(point => {
