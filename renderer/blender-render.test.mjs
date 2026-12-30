@@ -573,3 +573,13 @@ test("Blender render server forwards scene render FX settings", async () => {
   const source = await readFile(new URL("./server.mjs", import.meta.url), "utf8");
   assert.match(source, /renderFx: track\.renderFx/);
 });
+
+
+test('Blender scene supports HDRI, shadow softness and per-corner suspension', async () => {
+  const source = await readFile(new URL('./blender_scene.py', import.meta.url), 'utf8');
+  assert.match(source, /BLENDER_HDRI_PATH/);
+  assert.match(source, /softShadowScale/);
+  assert.match(source, /AgX - Medium High Contrast/);
+  assert.match(source, /corner_states/);
+  assert.match(source, /corner_offsets/);
+});
