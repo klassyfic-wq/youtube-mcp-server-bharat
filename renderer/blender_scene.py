@@ -203,6 +203,13 @@ def solve_two_bone_leg(side, target_y, target_z, hip_width=1.0, leg_length=1.0, 
     return target_angle - rest_angle, bend * bend_side
 
 
+def motion_blend_curve(value, curve="smoothstep"):
+    value = max(0.0, min(1.0, float(value)))
+    if curve == "smootherstep":
+        return value * value * value * (value * (value * 6.0 - 15.0) + 10.0)
+    return value * value * (3.0 - 2.0 * value)
+
+
 def hand_cue_weight(cue, time_seconds):
     blend = float(cue.get("blendSeconds", 0.18))
     if blend <= 0:
@@ -210,7 +217,7 @@ def hand_cue_weight(cue, time_seconds):
     incoming = max(0.0, min(1.0, (time_seconds - cue["startSeconds"]) / blend))
     outgoing = max(0.0, min(1.0, (cue["endSeconds"] - time_seconds) / blend))
     weight = min(incoming, outgoing)
-    return weight * weight * (3.0 - 2.0 * weight)
+    return motion_blend_curve(weight, cue.get("blendCurve", "smoothstep"))
 
 # Ground and softly graded environment.
 bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, 0))
@@ -538,7 +545,7 @@ for frame in range(0, frames):
             blend_in = max(0.0, min(1.0, (t - active_cue["startSeconds"]) / blend_seconds))
             blend_out = max(0.0, min(1.0, (active_cue["endSeconds"] - t) / blend_seconds))
             blend_weight = min(blend_in, blend_out)
-            blend_weight = blend_weight * blend_weight * (3.0 - 2.0 * blend_weight)
+            blend_weight = motion_blend_curve(blend_weight, active_cue.get("blendCurve", "smoothstep"))
     intensity *= blend_weight
     phase = t * (2 * math.pi) * speed
     gait = math.sin(phase * (3.2 if action == "run" else 1.8))
@@ -907,7 +914,7 @@ if cast:
                     blend_in = max(0.0, min(1.0, (time_seconds - cue["startSeconds"]) / blend_seconds))
                     blend_out = max(0.0, min(1.0, (cue["endSeconds"] - time_seconds) / blend_seconds))
                     actor_blend = min(blend_in, blend_out)
-                    actor_blend = actor_blend * actor_blend * (3.0 - 2.0 * actor_blend)
+                    actor_blend = motion_blend_curve(actor_blend, cue.get("blendCurve", "smoothstep"))
             phase_actor = time_seconds * (2 * math.pi) * (3.2 if actor_action == "run" else 1.8)
             gait_actor = math.sin(phase_actor)
             bob_actor = 0.035 * math.sin(phase_actor * 2) * actor_blend
