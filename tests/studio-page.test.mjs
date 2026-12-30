@@ -144,3 +144,11 @@ test("Studio exposes editable two-bone leg IK foot targets", async () => {
  assert.match(source,/legTargets:legIkEnabled\.checked/);
  assert.match(source,/Knee pole depth/);
 });
+
+
+test("Studio camera path editor exposes bounded start and end timing", async () => {
+ const source=await (await import("node:fs/promises")).readFile(new URL("../src/studio-page.ts",import.meta.url),"utf8");
+ assert.match(source,/Path start \(sec\)/);
+ assert.match(source,/Path end \(sec\)/);
+ assert.match(source,/Camera path start\/end times must fit inside the scene duration/);
+});
