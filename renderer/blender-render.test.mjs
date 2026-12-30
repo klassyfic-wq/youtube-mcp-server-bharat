@@ -12,6 +12,10 @@ test("prop release physics inherits bounded animated wrist velocity", async () =
   assert.match(source, /release_hand_position = hand_target\.matrix_world\.translation\.copy\(\)/);
   assert.match(source, /velocity = sample_delta \* fps/);
   assert.match(source, /maximum_release_speed = 4\.5/);
+  assert.match(source, /hand_rotation_delta = release_hand_rotation @ previous_hand_rotation\.inverted\(\)/);
+  assert.match(source, /maximum_spin_speed = 6\.0/);
+  assert.match(source, /release_orientation = spin_step @ release_orientation/);
+  assert.match(source, /prop\.keyframe_insert\(data_path="rotation_euler", frame=physics_frame\)/);
   assert.doesNotMatch(source, /velocity = Vector\(\(0\.10 if interaction\.get\("hand"\)/);
 });
 
