@@ -395,9 +395,9 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
     inputSchema:{
       jobId:z.string().uuid(),sceneNumber:z.number().int().positive(),
       tracks:z.array(z.object({role:z.enum(["music","ambience","sfx"]),audioBase64:z.string().min(4).max(11200000),mimeType:z.enum(["audio/wav","audio/mpeg"]),startSeconds:z.number().min(0).max(3600).default(0),gainDb:z.number().min(-36).max(12).default(0),fadeInSeconds:z.number().min(0).max(30).optional(),fadeOutSeconds:z.number().min(0).max(30).optional(),durationSeconds:z.number().min(0.1).max(3600).optional().describe("Required when fadeOutSeconds is set.")})).max(11).default([]),
-      ducking:z.boolean().default(true)
+      ducking:z.boolean().default(true),duckingSettings:z.object({ratio:z.number().min(1).max(20).optional(),attackMs:z.number().min(1).max(1000).optional(),releaseMs:z.number().min(20).max(3000).optional(),thresholdDb:z.number().min(-60).max(-6).optional()}).optional().describe("Optional dialogue-sidechain response: compression ratio, attack, release and threshold in dB.")
     },
-  },async({jobId,sceneNumber,tracks,ducking})=>{
+  },async({jobId,sceneNumber,tracks,ducking,duckingSettings})=>{
     try{
       const userId=authProps?.userId;if(!userId)throw new Error("Authentication required.");
       const rawJob=await env.OAUTH_KV.get(jobKey(userId,jobId));if(!rawJob)throw new Error("Video job not found or expired.");
@@ -416,7 +416,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
       if(totalEncoded>20*1024*1024)throw new Error("Combined soundscape upload exceeds the 20 MiB encoded limit.");
       const inputs=[{role:"dialogue",audioBase64:dialogueBase,mimeType:dialogueMime,startSeconds:0,gainDb:0},...tracks];
       const endpoint=rendererBase(env);
-      const upstream=await fetch(new URL("/v1/audio/mix",endpoint),{method:"POST",headers:{Authorization:"Bearer "+rendererApiKey(env),"Content-Type":"application/json"},body:JSON.stringify({soundscapeTracks:inputs,ducking}),signal:AbortSignal.timeout(240000)});
+      const upstream=await fetch(new URL("/v1/audio/mix",endpoint),{method:"POST",headers:{Authorization:"Bearer "+rendererApiKey(env),"Content-Type":"application/json"},body:JSON.stringify({soundscapeTracks:inputs,ducking,duckingSettings}),signal:AbortSignal.timeout(240000)});
       if(!upstream.ok)throw await rendererFailure(upstream,"Local soundscape mixer returned");
       const bytes=new Uint8Array(await upstream.arrayBuffer());if(!bytes.length||bytes.length>15*1024*1024)throw new Error("Mixed soundscape is empty or exceeds the private artifact limit.");
       let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));
