@@ -1272,7 +1272,7 @@ if cast:
                 clone.scale.z *= profile_ratio("armLength")
             elif object_name.startswith(("Thigh ", "Shin ")):
                 clone.scale.z *= profile_ratio("legLength")
-            elif object_name.startswith(("Palm ", "Finger base ", "Finger distal pivot ", "Thumb base ")):
+            elif object_name.startswith(("Palm ", "Palm grip anchor ", "Finger base ", "Finger distal pivot ", "Thumb base ")):
                 scale_object(clone, profile_ratio("handScale"))
         actor_root = object_map[root]
         hand_targets[actor_cfg["id"]] = {
