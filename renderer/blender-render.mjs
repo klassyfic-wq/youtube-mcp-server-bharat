@@ -351,7 +351,7 @@ export async function renderBlenderScene({ scene, durationSeconds, width, height
   const scriptPath = process.env.BLENDER_SCENE_SCRIPT || path.join(ROOT, "blender_scene.py");
   await stat(scriptPath).catch(() => { throw new Error("Blender scene script is missing from the renderer image."); });
   await run(process.env.BLENDER_BIN || "blender", [
-    "--background", "--factory-startup", "--python-exit-code", "1", "--python", scriptPath, "--", configPath
+    "--background", "--factory-startup", "--disable-autoexec", "--python-exit-code", "1", "--python", scriptPath, "--", configPath
   ], timeoutMs);
   // Keep frame-count math identical to blender_scene.py, which enforces
   // a minimum of two frames even for very short valid scene durations.
