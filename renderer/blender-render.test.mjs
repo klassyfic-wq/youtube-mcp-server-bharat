@@ -887,3 +887,8 @@ test("Blender warns when HDRI is enabled without a mounted image path", async ()
   const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
   assert.match(source, /HDRI is enabled but no mounted HDRI path was supplied/);
 });
+
+test("Blender UV unwrap falls back when older operator builds omit area_weight", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /except TypeError:\s+# Older supported Blender builds omit the area_weight option\.\s+bpy\.ops\.uv\.smart_project\(island_margin=0\.025, correct_aspect=True\)/);
+});
