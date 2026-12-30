@@ -809,3 +809,11 @@ test("Cycles sampling seed is deterministic across animation frames", async () =
   assert.match(source, /scene\.cycles\.seed = max\(0, min\(2147483647, int\(cfg\.get\("seed", 17\)\)\)\)/);
   assert.match(source, /scene\.cycles\.use_animated_seed = False/);
 });
+
+test("generated Blender meshes without UV layers receive a smart UV unwrap", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /def ensure_generated_mesh_uvs\(\):/);
+  assert.match(source, /len\(obj\.data\.uv_layers\) == 0/);
+  assert.match(source, /bpy\.ops\.uv\.smart_project\(island_margin=0\.025/);
+  assert.match(source, /ensure_generated_mesh_uvs\(\)/);
+});
