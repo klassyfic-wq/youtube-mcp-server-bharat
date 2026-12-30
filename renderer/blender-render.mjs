@@ -129,7 +129,9 @@ export function validateBlenderScene(scene, options = {}) {
     if (!Number.isFinite(blendSeconds) || blendSeconds < 0 || blendSeconds > 1 || blendSeconds * 2 > cue.endSeconds - cue.startSeconds) throw new Error("Blender hand cue blendSeconds must fit inside the cue.");
     const fingerCurls = cue.fingerCurls;
     if (fingerCurls !== undefined && (!Array.isArray(fingerCurls) || fingerCurls.length !== 5 || fingerCurls.some(value => !Number.isFinite(value) || value < 0 || value > 1))) throw new Error("Hand cue fingerCurls must contain five values between 0 and 1.");
-    return { actorId: cue.actorId === leadActorId ? "lead" : cue.actorId, hand: cue.hand, pose: cue.pose, startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, blendSeconds, ...(fingerCurls ? { fingerCurls } : {}) };
+    const fingerSpread = cue.fingerSpread === undefined ? 1 : cue.fingerSpread;
+    if (!Number.isFinite(fingerSpread) || fingerSpread < 0 || fingerSpread > 1) throw new Error("Hand cue fingerSpread must be between 0 and 1.");
+    return { actorId: cue.actorId === leadActorId ? "lead" : cue.actorId, hand: cue.hand, pose: cue.pose, startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, blendSeconds, fingerSpread, ...(fingerCurls ? { fingerCurls } : {}) };
   }).sort((a,b) => a.startSeconds - b.startSeconds) : [];
   const expressionCues = Array.isArray(scene.expressionCues) ? scene.expressionCues.map(cue => {
     if (!cue || !["happy","sad","surprised","angry","thinking","neutral"].includes(cue.expression) ||
