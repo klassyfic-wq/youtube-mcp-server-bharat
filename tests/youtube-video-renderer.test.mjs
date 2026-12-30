@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { registerVideoRendererTools, handleVideoPreviewRequest, handleShortsPreviewRequest } from "../src/youtube-video-renderer-tools.ts";
 
 function fakeServer(){const handlers=new Map();return{handlers,registerTool(name,_config,handler){handlers.set(name,handler);}};}
-function fakeKv(){const values=new Map();return{values,async get(k){return values.get(k)??null;},async put(k,v){values.set(k,v);}};}
+function fakeKv(){const values=new Map();return{values,async get(k){return values.get(k)??null;},async put(k,v){values.set(k,v);},async delete(k){values.delete(k);}};}
 function parse(r){return JSON.parse(r.content[0].text);}
 const userId="render-user",jobId="6a7e8d3f-3a12-4b7d-8f41-5e4a2d9c0b11";
 function seed(kv){
@@ -231,6 +231,37 @@ test("renderer tool exposes generic character mode without requiring scene image
   } finally { globalThis.fetch = originalFetch; }
 });
 
+
+test("renderer tool exposes a private Blender 3D character mode", async () => {
+  const kv = fakeKv(); seed(kv);
+  const server = fakeServer(); registerVideoRendererTools(server, auth, { ...env, OAUTH_KV: kv });
+  const originalFetch = globalThis.fetch; let sent;
+  globalThis.fetch = async (url, init) => {
+    if (new URL(url).pathname === "/render") {
+      sent = JSON.parse(init.body);
+      return new Response(JSON.stringify({ jobId, status: "queued" }), { status: 202 });
+    }
+    throw new Error("Unexpected renderer path");
+  };
+  try {
+    const queued = parse(await server.handlers.get("render_video_preview")({
+      jobId, renderMode: "blender_3d",
+      characterSpec: { name: "Mitra 3D", archetype: "human", palette: { body: "#d9a06c", clothing: "#4e79a7" } },
+      characterAction: "wave", characterExpression: "surprised",
+      programmaticAudioMode: "narration_with_music"
+    }));
+    assert.equal(queued.status, "queued");
+    assert.equal(sent.manifest.renderMode, "blender_3d");
+    assert.equal(sent.manifest.enableAiMotion, false);
+    assert.equal(sent.manifest.requireAiMotionForAllScenes, false);
+    assert.equal(sent.manifest.voiceoverTracks[0].characterSpec.name, "Mitra 3D");
+    assert.equal(sent.manifest.voiceoverTracks[0].characterAction, "wave");
+    assert.equal(sent.manifest.voiceoverTracks[0].characterExpression, "surprised");
+    assert.match(sent.manifest.voiceoverTracks[0].audioUrl, /\/media\/audio\//);
+    assert.equal(sent.manifest.voiceoverTracks[0].imageUrl, undefined);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 test("generic character mode supports local music without an existing narration artifact", async () => {
   const kv = fakeKv(); seed(kv);
   const key = `youtube:video-media-manifest:${userId}:${jobId}`;
@@ -344,6 +375,35 @@ test("scene revisions propagate action, expression, character and background pat
  }finally{globalThis.fetch=originalFetch;}
 });
 
+
+test("character revisions preserve the selected Blender 3D engine", async () => {
+  const kv = fakeKv(); seed(kv);
+  kv.values.set(`youtube:video-job:${userId}:${jobId}`, JSON.stringify({ jobId, userId, stage: "review", revision: 1, artifacts: {} }));
+  const key = `youtube:video-media-manifest:${userId}:${jobId}`;
+  const manifest = JSON.parse(kv.values.get(key));
+  manifest.renderMode = "blender_3d";
+  manifest.voiceoverTracks[0].characterSpec = { name: "Mitra", archetype: "human" };
+  kv.values.set(key, JSON.stringify(manifest));
+  const server = fakeServer(); registerVideoRendererTools(server, auth, { ...env, OAUTH_KV: kv });
+  const originalFetch = globalThis.fetch; let sent;
+  globalThis.fetch = async (url, init) => {
+    if (new URL(url).pathname === `/preview/${jobId}` && init.method === "POST") {
+      sent = JSON.parse(init.body);
+      return new Response(JSON.stringify({ jobId, status: "rendering" }), { status: 202 });
+    }
+    throw new Error("Unexpected renderer path");
+  };
+  try {
+    await server.handlers.get("revise_video_scene")({
+      jobId, sceneNumber: 1,
+      patch: { characterSpec: { name: "Mitra updated", archetype: "human" }, characterAction: "wave" }
+    });
+    assert.equal(sent.manifest.renderMode, "blender_3d");
+    assert.equal(sent.manifest.voiceoverTracks[0].characterSpec.name, "Mitra updated");
+    assert.equal(sent.manifest.voiceoverTracks[0].characterAction, "wave");
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 test("narration revisions update generated subtitles when no custom SRT was supplied",async()=>{
  const kv=fakeKv();seed(kv);
  kv.values.set(`youtube:video-job:${userId}:${jobId}`,JSON.stringify({jobId,userId,stage:"review",revision:1,artifacts:{}}));
@@ -432,4 +492,93 @@ test("MCP exposes renderer and self-hosted Indic TTS readiness checks", async ()
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("soundscape mixer stores a dialogue-backed private mix and disables duplicate procedural music", async () => {
+  const kv=fakeKv();seed(kv);
+  const jobKeyValue=`youtube:video-job:${userId}:${jobId}`;
+  kv.values.set(jobKeyValue,JSON.stringify({jobId,userId,stage:"review",artifacts:{},updatedAt:new Date().toISOString()}));
+  const manifestKeyValue=`youtube:video-media-manifest:${userId}:${jobId}`;
+  const manifest=JSON.parse(kv.values.get(manifestKeyValue));
+  manifest.voiceoverTracks[0].audioMimeType="audio/mpeg";
+  kv.values.set(manifestKeyValue,JSON.stringify(manifest));
+  const server=fakeServer();registerVideoRendererTools(server,auth,{...env,OAUTH_KV:kv});
+  const originalFetch=globalThis.fetch;let sent;
+  globalThis.fetch=async(url,init)=>{
+    assert.equal(new URL(url).pathname,"/v1/audio/mix");
+    sent=JSON.parse(init.body);
+    return new Response(new Uint8Array([73,68,51,4]),{status:200,headers:{"x-audio-mime-type":"audio/mpeg"}});
+  };
+  try{
+    const result=parse(await server.handlers.get("mix_video_scene_soundscape")({
+      jobId,sceneNumber:1,ducking:true,
+      tracks:[{role:"music",audioBase64:"SUQz",mimeType:"audio/mpeg",startSeconds:0,gainDb:-14,fadeInSeconds:1.2,fadeOutSeconds:1.5,durationSeconds:8}]
+    }));
+    assert.equal(result.status,"saved");
+    assert.equal(sent.soundscapeTracks[0].role,"dialogue");
+    assert.equal(sent.soundscapeTracks[1].role,"music");
+    assert.equal(sent.soundscapeTracks[1].fadeInSeconds,1.2);
+    assert.equal(sent.soundscapeTracks[1].fadeOutSeconds,1.5);
+    assert.equal(sent.soundscapeTracks[1].durationSeconds,8);
+    assert.equal(sent.ducking,true);
+    assert.equal(kv.values.get(`youtube:video-soundscape-source:${userId}:${jobId}:1`),"audio");
+    const saved=JSON.parse(kv.values.get(manifestKeyValue));
+    assert.equal(saved.programmaticAudioMode,"silent");
+    assert.deepEqual(saved.voiceoverTracks[0].soundscapeRoles,["music"]);
+  }finally{globalThis.fetch=originalFetch;}
+});
+
+test("scene revision persists camera paths, arm IK and lead gaze focus controls", async () => {
+  const source = await (await import("node:fs/promises")).readFile(new URL("../src/youtube-video-renderer-tools.ts", import.meta.url), "utf8");
+  assert.match(source, /cameraPathCues:z\.array/);
+  assert.match(source, /armTargets:z\.array/);
+  assert.match(source, /leadGazeTarget:z\.string/);
+  assert.match(source, /track\.cameraPathCues=scenePatch\.cameraPathCues/);
+  assert.match(source, /track\.armTargets=scenePatch\.armTargets/);
+  assert.match(source, /track\.leadGazeTarget=scenePatch\.leadGazeTarget/);
+});
+
+test("initial Blender render tool exposes cinematic path, IK and gaze inputs", async () => {
+  const source = await (await import("node:fs/promises")).readFile(new URL("../src/youtube-video-renderer-tools.ts", import.meta.url), "utf8");
+  assert.match(source, /cameraPathCues:z\.array/);
+  assert.match(source, /armTargets:z\.array/);
+  assert.match(source, /cameraCues,cameraPathCues,armTargets,leadGazeTarget/);
+});
+
+test("render schema exposes optional bounded arm IK pole coordinates", async () => {
+  const source = await (await import("node:fs/promises")).readFile(new URL("../src/youtube-video-renderer-tools.ts", import.meta.url), "utf8");
+  assert.match(source, /poleX:z\.number\(\)\.min\(-5\)\.max\(5\)\.optional\(\)/);
+  assert.match(source, /poleZ:z\.number\(\)\.min\(0\)\.max\(6\)\.optional\(\)/);
+});
+
+test("render schema and Blender validator accept up to twelve camera path cues", async () => {
+  const schema = await (await import("node:fs/promises")).readFile(new URL("../src/youtube-video-renderer-tools.ts", import.meta.url), "utf8");
+  const renderer = await (await import("node:fs/promises")).readFile(new URL("../renderer/blender-render.mjs", import.meta.url), "utf8");
+  assert.ok(schema.includes(")).max(12).optional(),armTargets"));
+  assert.ok(schema.includes("})).max(12).optional(),\n  armTargets"));
+  assert.ok(renderer.includes("cameraPathCues.length > 12"));
+});
+
+
+test("renderer validates bounded leg IK targets and forwards them to Blender", async () => {
+ const source=await (await import("node:fs/promises")).readFile(new URL("../renderer/blender-render.mjs",import.meta.url),"utf8");
+ assert.match(source,/Blender leg IK target is invalid/);
+ assert.match(source,/legTargets, handCues/);
+});
+
+
+test("video renderer forwards leg IK cues into each Blender scene track", async () => {
+ const source=await (await import("node:fs/promises")).readFile(new URL("../src/youtube-video-renderer-tools.ts",import.meta.url),"utf8");
+ assert.match(source,/legTargets: legTargets \?\? track\.legTargets/);
+ assert.match(source,/cameraPathCues,armTargets,legTargets,leadGazeTarget/);
+});
+
+
+test("initial Blender render tool accepts full bounded cinematic render FX options", async () => {
+  const source = await (await import("node:fs/promises")).readFile(new URL("../src/youtube-video-renderer-tools.ts", import.meta.url), "utf8");
+  const renderSchema = source.slice(source.indexOf("renderFx:z.object", 6000));
+  for (const field of ["hdriPath:", "hdriRotation:", "softShadowScale:", "materialDetail:", "renderQuality:", "ambientOcclusion:", "particles:", "volumetricAnisotropy:", "volumetricEmission:"]) {
+    assert.ok(renderSchema.includes(field), "initial render schema is missing " + field);
+  }
+  assert.match(renderSchema, /look:z\.enum\(\["AgX - Medium High Contrast"/);
 });

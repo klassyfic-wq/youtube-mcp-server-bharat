@@ -140,9 +140,9 @@ test("renderer logs secret-safe authentication diagnostics for rejected requests
   assert.doesNotMatch(source, /authorization:\s*authorization/);
 });
 
-test("multi-character procedural renders are explicitly excluded from paid AI motion generation", async () => {
+test("provider-free character and Blender 3D renders are explicitly excluded from paid AI motion generation", async () => {
   const source = await readFile("renderer/server.mjs", "utf8");
-  assert.match(source, /const canGenerateAiMotion = !programmaticMode && !genericCharacterMode && !multiCharacterMode && !hasFlowAsset/);
+  assert.match(source, /const canGenerateAiMotion = !programmaticMode && !genericCharacterMode && !multiCharacterMode && !blender3dMode && !hasFlowAsset/);
   assert.match(source, /Provider-free animation modes cannot request paid AI motion/);
 });
 
@@ -184,4 +184,25 @@ test("renderer exposes authenticated Indic TTS model readiness without paid TTS 
   assert.match(source, /cloudRunIdentityToken\(serviceUrl\.origin\)/);
   assert.match(source, /health\.model_ready === true/);
   assert.match(source, /new URL\("\/health", serviceUrl\)/);
+});
+
+
+test("Blender 3D runtime is installed, syntax-checked and executed through a fixed data-only scene script", async () => {
+  const docker = await readFile("renderer/Dockerfile", "utf8");
+  const server = await readFile("renderer/server.mjs", "utf8");
+  const adapter = await readFile("renderer/blender-render.mjs", "utf8");
+  const scene = await readFile("renderer/blender_scene.py", "utf8");
+  assert.match(docker, /apt-get install[^\n]*blender/);
+  assert.match(docker, /py_compile \.\/blender_scene\.py/);
+  assert.match(docker, /BLENDER_BIN=\/usr\/bin\/blender/);
+  assert.match(server, /renderBlenderScene\(/);
+  assert.match(server, /const blender3dMode = manifest\.renderMode === "blender_3d"/);
+  assert.match(adapter, /spawn\(command, args/);
+  assert.match(adapter, /--background", "--factory-startup", "--python", scriptPath/);
+  assert.match(scene, /scene\.cycles\.device = "CPU"/);
+  assert.match(scene, /Shoulder pivot/);
+  assert.match(scene, /Elbow pivot/);
+  assert.match(scene, /Wrist pivot/);
+  assert.match(scene, /Knee pivot/);
+  assert.match(scene, /keyframe_insert\(data_path="scale"/);
 });

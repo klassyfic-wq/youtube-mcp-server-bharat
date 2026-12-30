@@ -200,3 +200,127 @@ test("Studio reuses a saved character ID and its existing vector appearance",asy
   assert.ok(renderManifest.voiceoverTracks.every(track=>track.sceneSpec.characters[0].character.name==="Saved Mira"));
  }finally{globalThis.fetch=originalFetch;}
 });
+
+
+test("Studio routes a single-character brief to the Blender 3D CPU renderer", async () => {
+  const server = fakeServer(), kv = new Map();
+  const env = {
+    OAUTH_KV: { async get(key) { return kv.get(key) ?? null; }, async put(key, value) { kv.set(key, value); } },
+    RENDERER_API_URL: "https://renderer.example", RENDERER_API_KEY: "renderer-key", MEDIA_BASE_URL: "https://worker.example",
+    AI_FREE_API_URL: "https://ai.example/v1/chat/completions", AI_FREE_API_KEY: "free-key", AI_FREE_MODEL: "vision-free",
+    AI_PAID_FALLBACK_ENABLED: "false"
+  };
+  registerTopicVideoOrchestrator(server, { userId: "user-3" }, env);
+  const originalFetch = globalThis.fetch;
+  let sentManifest;
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(String(input));
+    if (url.hostname === "renderer.example" && url.pathname === "/health") return Response.json({ status: "ok", capabilities: { blender3d: true } });
+    if (url.hostname === "ai.example") return aiResponse();
+    if (url.hostname === "renderer.example" && url.pathname === "/v1/characters" && init.method === "POST") {
+      const body = JSON.parse(init.body);
+      return Response.json({ id: body.character.id }, { status: 201 });
+    }
+    if (url.hostname === "renderer.example" && url.pathname === "/render") {
+      sentManifest = JSON.parse(init.body).manifest;
+      return Response.json({ jobId: sentManifest.jobId, executionMode: "cloud-run-jobs" }, { status: 202 });
+    }
+    throw new Error("Unexpected fetch: " + url);
+  };
+  try {
+    const result = await server.handlers.get("create_topic_video_private_preview")({
+      topic: "A child explores a magical forest",
+      script: "The child waves. The child walks. The child jumps.",
+      title: "Forest Adventure", language: "English", durationMinutes: 0.5,
+      audience: "General audience", research: false, characterEngine: "blender_3d"
+    });
+    assert.equal(result.isError, undefined, result.content?.[0]?.text || "");
+    assert.equal(sentManifest.renderMode, "blender_3d");
+    assert.equal(sentManifest.renderer.engine, "blender-cycles-cpu+ffmpeg");
+    assert.ok(sentManifest.voiceoverTracks.every(track => track.characterSpec?.name));
+    assert.equal(sentManifest.programmaticAudioMode, "music_only");
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("Studio blocks Blender 3D requests until the deployed renderer advertises the capability", async () => {
+  const server = fakeServer(), kv = new Map();
+  const env = {
+    OAUTH_KV: { async get(key) { return kv.get(key) ?? null; }, async put(key, value) { kv.set(key, value); } },
+    RENDERER_API_URL: "https://renderer.example", RENDERER_API_KEY: "renderer-key", MEDIA_BASE_URL: "https://worker.example",
+    AI_FREE_API_URL: "https://ai.example/v1/chat/completions", AI_FREE_API_KEY: "free-key", AI_FREE_MODEL: "vision-free"
+  };
+  registerTopicVideoOrchestrator(server, { userId: "user-4" }, env);
+  const originalFetch = globalThis.fetch; let calls = 0;
+  globalThis.fetch = async input => {
+    calls++;
+    assert.equal(new URL(String(input)).pathname, "/health");
+    return Response.json({ status: "ok", capabilities: { blender3d: false } });
+  };
+  try {
+    const result = await server.handlers.get("create_topic_video_private_preview")({
+      topic: "A child explores a magical forest",
+      script: "The child waves. The child walks. The child jumps.",
+      title: "Forest Adventure", language: "English", durationMinutes: 0.5,
+      audience: "General audience", research: false, characterEngine: "blender_3d"
+    });
+    assert.equal(result.isError, true);
+    assert.match(result.content[0].text, /Blender 3D renderer is not deployed yet/);
+    assert.equal(calls, 1);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("Blender 3D orchestration maps up to four recurring cast members into independent rig inputs", async () => {
+  const server=fakeServer(),kv=new Map();
+  const env={
+    OAUTH_KV:{async get(key){return kv.get(key)??null;},async put(key,value){kv.set(key,value);}},
+    RENDERER_API_URL:"https://renderer.example",RENDERER_API_KEY:"renderer-key",
+    AI_FREE_API_URL:"https://ai.example/v1/chat/completions",AI_FREE_API_KEY:"free-key",AI_FREE_MODEL:"vision-free"
+  };
+  registerTopicVideoOrchestrator(server,{userId:"user-1"},env);
+  const originalFetch=globalThis.fetch;let renderManifest;
+  const multiPlan={
+    character:{...plan.character,id:"main",name:"Mira"},
+    characters:[{...plan.character,id:"friend",name:"Aarav",palette:{body:"#c88f65",hair:"#171717",clothing:"#258a8a",accent:"#f4c95d"}}],
+    scenes:[
+      {sceneNumber:1,durationSeconds:10,narration:"Mira and Aarav meet.",onScreenText:"Friends",characterAction:"wave",characterExpression:"happy",cast:[
+        {characterId:"main",action:"wave",expression:"happy",positionX:650,dialogue:"Hello Aarav.",dialogueStartSeconds:1,actionCues:[{action:"wave",startSeconds:0,endSeconds:2}]},
+        {characterId:"friend",action:"walk",expression:"surprised",positionX:1350,dialogue:"Hello Mira.",dialogueStartSeconds:3,actionCues:[{action:"walk",startSeconds:0,endSeconds:2}],expressionCues:[{expression:"surprised",startSeconds:1,endSeconds:3}]}
+      ],interactions:[{actorId:"main",targetId:"friend",type:"handoff",startSeconds:4,endSeconds:6}]},
+      {sceneNumber:2,durationSeconds:10,narration:"They walk together.",onScreenText:"Together",characterAction:"walk",characterExpression:"happy",cast:[{characterId:"main"},{characterId:"friend"}]},
+      {sceneNumber:3,durationSeconds:10,narration:"They celebrate.",onScreenText:"Celebration",characterAction:"dance",characterExpression:"happy",cast:[{characterId:"main"},{characterId:"friend"}]}
+    ]
+  };
+  globalThis.fetch=async(input,init={})=>{
+    const url=new URL(String(input));
+    if(url.hostname==="renderer.example"&&url.pathname==="/health")return Response.json({capabilities:{blender3d:true}});
+    if(url.hostname==="ai.example")return Response.json({choices:[{message:{content:JSON.stringify(multiPlan)}}]});
+    if(url.hostname==="renderer.example"&&url.pathname==="/v1/characters"&&init.method==="POST")return Response.json({id:JSON.parse(init.body).character.id},{status:201});
+    if(url.hostname==="renderer.example"&&url.pathname==="/render"){
+      renderManifest=JSON.parse(init.body).manifest;
+      return Response.json({jobId:renderManifest.jobId,executionMode:"cloud-run-jobs"},{status:202});
+    }
+    throw new Error("Unexpected fetch: "+url);
+  };
+  try{
+    const result=await server.handlers.get("create_topic_video_private_preview")({
+      topic:"A friendship story",title:"Mira and Aarav",language:"English",durationMinutes:0.5,audience:"children",aspectRatio:"16:9",tone:"cinematic 3D",research:false,characterEngine:"blender_3d"
+    });
+    assert.equal(result.isError,undefined,result.content?.[0]?.text||"Blender orchestrator returned an error");
+    assert.equal(renderManifest.renderMode,"blender_3d");
+    assert.equal(renderManifest.voiceoverTracks.length,3);
+    const first=renderManifest.voiceoverTracks[0];
+    assert.equal(first.characterSpec.name,"Mira");
+    assert.equal(first.actors.length,1);
+    assert.equal(first.actors[0].id,"character-"+renderManifest.jobId+"-2");
+    assert.ok(first.actors[0].positionX>0);
+    assert.equal(first.actors[0].palette.clothing,"#258a8a");
+    assert.equal(first.actors[0].expressionCues[0].expression,"surprised");
+    assert.equal(first.propInteractions.length,2);
+    assert.equal(first.propInteractions[0].state,"grip");
+    assert.equal(first.propInteractions[1].state,"transfer");
+    assert.equal(first.propInteractions[0].actorId,first.sceneSpec.characters[0].id);
+    assert.equal(first.propInteractions[1].actorId,first.sceneSpec.characters[1].id);
+    assert.equal(first.sceneSpec.characters.length,2);
+    assert.equal(first.motionCues[0].action,"wave");
+  }finally{globalThis.fetch=originalFetch;}
+});

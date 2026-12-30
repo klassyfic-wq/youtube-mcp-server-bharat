@@ -31,25 +31,27 @@ h1{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.6px;margin:
 <option value="Traditional Indian Art">Traditional Indian Art · experimental art direction</option>
 <option value="2D Cartoon">2D Cartoon · experimental art direction</option>
 <option value="Anime">Anime · experimental art direction</option>
-<option value="3D Animation">3D Animation · unsupported by current renderer</option>
+<option value="3D Animation">3D Animation · Blender 3D mode</option>
 <option value="Claymation">Claymation · experimental art direction</option>
 <option value="Motion Graphics">Motion Graphics · experimental art direction</option>
 <option value="Pixel Art">Pixel Art · experimental art direction</option>
-<option value="Realistic / Cinematic">Realistic / Cinematic · unsupported by current renderer</option>
-</select><p class="hint">Only the procedural 2D renderer is currently guaranteed. Other choices guide the storyboard; they do not activate a separate renderer.</p></div>
+<option value="Realistic / Cinematic">Realistic / Cinematic · art direction only</option>
+</select><p class="hint">Select Blender 3D under Character renderer to activate the actual 3D CPU renderer. Blender scenes support one lead character plus up to three independently animated cast characters; other visual styles guide storyboard art direction.</p></div>
 <div class="two">
 <div class="field"><label for="language">Language</label><select id="language"><option value="Marathi">मराठी</option><option value="Hindi">हिन्दी</option><option value="English">English</option></select></div>
 <div class="field"><label for="duration">Duration</label><select id="duration"><option value="15 seconds">15 seconds</option><option value="30 seconds">30 seconds</option><option value="1 minute">1 minute</option><option value="3 minutes" disabled>3 minutes · coming soon</option></select></div>
 <div class="field"><label for="ratio">Video format</label><select id="ratio"><option value="16:9">YouTube · 16:9</option><option value="9:16">Reels / Shorts · 9:16</option><option value="1:1">Square · 1:1</option></select></div>
-<div class="field"><label for="voice">Audio</label><select id="voice"><option value="instrumental">Local instrumental only</option><option value="self-hosted">Self-hosted voice + lip-sync where dialogue is identified</option></select></div>
-<div class="field"><label for="tts-provider">Speech provider</label><select id="tts-provider"><option value="indic-parler" selected>Indic Parler · asynchronous self-hosted</option><option value="mithi">Mithi v2 Flash · self-hosted experimental</option></select><p class="hint">Indic Parler uses queued synthesis to avoid long browser requests. Mithi is a separate self-hosted provider and may take longer.</p></div>
+<div class="field"><label for="voice">Audio</label><select id="voice"><option value="instrumental">Local instrumental only</option><option value="self-hosted">Local / Edge speech + lip-sync where dialogue is identified</option></select></div>
+<div class="field"><label for="tts-provider">Speech provider</label><select id="tts-provider"><option value="indic-parler" selected>Indic Parler · asynchronous self-hosted</option><option value="edge-tts">Microsoft Edge TTS · online neural voices</option><option value="mithi">Mithi v2 Flash · self-hosted experimental</option></select><p class="hint">Edge TTS is an unofficial online service integration (not offline or SLA-backed). Indic Parler is self-hosted and queued; Mithi is a separate self-hosted experimental provider.</p></div>
+<div class="field"><label for="edge-tts-voice">Edge TTS voice</label><select id="edge-tts-voice"><option value="mr-IN-AarohiNeural">Marathi · Aarohi (female)</option><option value="mr-IN-ManoharNeural">Marathi · Manohar (male)</option><option value="hi-IN-SwaraNeural">Hindi · Swara (female)</option><option value="hi-IN-MadhurNeural">Hindi · Madhur (male)</option><option value="en-IN-NeerjaNeural">Indian English · Neerja (female)</option><option value="en-IN-PrabhatNeural">Indian English · Prabhat (male)</option></select><p class="hint">Used only when Edge TTS is selected; choose a voice matching the selected video language.</p></div>
 <div class="field"><label for="voice-style">Voice style</label><select id="voice-style"><option value="default">Natural / default</option><option value="warm">Warm</option><option value="formal">Formal</option></select></div>
 <div class="field"><label for="mithi-voice">Mithi voice</label><select id="mithi-voice"><option value="satvik" selected>Satvik</option><option value="anirban">Anirban</option><option value="nakul">Nakul</option><option value="vasant">Vasant</option><option value="siddhant">Siddhant</option><option value="charvi">Charvi</option><option value="ahana">Ahana</option><option value="vaidehi">Vaidehi</option><option value="malini">Malini</option><option value="jahnavi">Jahnavi</option></select><p class="hint">Used only with Mithi v2 Flash. Indic Parler uses its configured language/style voice.</p></div>
 </div>
 <div class="two">
 <div class="field"><label for="resolution">Output resolution</label><select id="resolution"><option value="1080p" selected>Full HD · 1080p</option><option value="720p">HD · 720p</option></select></div>
 <div class="field"><label for="fps">Frame rate</label><select id="fps"><option value="30" selected>30 FPS</option><option value="24">24 FPS · cinematic</option></select></div>
-<div class="field"><label for="renderRuntime">Render engine</label><select id="renderRuntime"><option value="hyperframes" selected>HyperFrames timeline + FFmpeg</option><option value="ffmpeg">FFmpeg timeline</option></select></div>
+<div class="field"><label for="characterEngine">Character renderer</label><select id="characterEngine"><option value="vector_2d" selected>2D vector character · faster</option><option value="blender_3d">Blender 3D · CPU Cycles</option></select><p class="hint">Blender mode creates an articulated stylized 3D character with fingers, facial features, lighting and action. Requires the Blender-enabled Cloud Run renderer image to be deployed. Supports one lead character plus up to three independently animated cast characters per scene.</p></div>
+<div class="field"><label for="renderRuntime">Scene composition engine</label><select id="renderRuntime"><option value="hyperframes" selected>HyperFrames timeline + FFmpeg</option><option value="ffmpeg">FFmpeg timeline</option></select></div>
 <div class="field"><label for="camera">Camera movement</label><select id="camera"><option value="automatic" selected>Automatic</option><option value="static">Static</option><option value="slow-pan">Slow pan</option><option value="push-in">Push-in / close-up</option><option value="tracking">Tracking</option></select></div>
 <div class="field"><label for="transitions">Scene transitions</label><select id="transitions"><option value="automatic" selected>Automatic</option><option value="cut">Hard cut</option><option value="fade">Fade</option><option value="dissolve">Dissolve</option></select></div>
 <div class="field"><label for="motion">Motion intensity</label><select id="motion"><option value="natural" selected>Natural</option><option value="subtle">Subtle</option><option value="dynamic">Dynamic</option></select></div>
@@ -172,6 +174,11 @@ async function callStudioTool(name,args){
  if(!textContent)throw new Error('Video workflow returned no job details.');
  try{return JSON.parse(textContent);}catch{throw new Error('Video workflow returned invalid job details.');}
 }
+async function audioFileToBase64(file){
+ const bytes=new Uint8Array(await file.arrayBuffer());let binary='';
+ for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode(...bytes.subarray(offset,Math.min(offset+0x8000,bytes.length)));
+ return btoa(binary);
+}
 async function loadSavedCharacters(){
  const status=document.getElementById('character-library-status');
  const select=document.getElementById('saved-character');
@@ -191,6 +198,15 @@ async function loadSavedCharacters(){
 const form=document.getElementById('brief-form');
 const jobControls=document.getElementById('job-controls');
 const jobStatus=document.getElementById('job-status');
+const languageSelect=document.getElementById('language');
+const edgeVoiceSelect=document.getElementById('edge-tts-voice');
+function syncEdgeTtsVoices(){
+ const voices={Marathi:['mr-IN-AarohiNeural','mr-IN-ManoharNeural'],Hindi:['hi-IN-SwaraNeural','hi-IN-MadhurNeural'],English:['en-IN-NeerjaNeural','en-IN-PrabhatNeural']};
+ const allowed=voices[languageSelect?.value]||voices.Marathi;
+ for(const option of edgeVoiceSelect.options)option.hidden=!allowed.includes(option.value);
+ if(!allowed.includes(edgeVoiceSelect.value))edgeVoiceSelect.value=allowed[0];
+}
+languageSelect?.addEventListener('change',syncEdgeTtsVoices);syncEdgeTtsVoices();
 const createJobButton=document.getElementById('create-job');
 const refreshJobButton=document.getElementById('refresh-job');
 const resumeVoiceButton=document.getElementById('resume-voice');
@@ -210,16 +226,263 @@ function renderSceneEditor(scenePlan,editable=false){
   const duration=document.createElement('input');duration.type='number';duration.min='3';duration.max='30';duration.step='1';duration.value=String(scene.durationSeconds);field('Duration (seconds)',duration);
   const action=document.createElement('select');for(const value of ['idle','wave','talk','walk','run','jump','dance','point','turn','sit'])action.add(new Option(value,value));action.value=scene.characterAction||'talk';field('Primary character action',action);
   const expression=document.createElement('select');for(const value of ['happy','sad','surprised','angry','thinking','neutral'])expression.add(new Option(value,value));expression.value=scene.characterExpression||'happy';field('Primary character expression',expression);
+  const shot=document.createElement('select');for(const value of ['wide','medium','close-up','over-shoulder','orbit','tracking'])shot.add(new Option(value,value));shot.value=Array.isArray(scene.cameraCues)&&scene.cameraCues[0]?.shot||'medium';field('Cinematic camera shot',shot);
+  const cameraTarget=document.createElement('select');cameraTarget.add(new Option('Scene center',''));for(const actor of (Array.isArray(scene.sceneCast)?scene.sceneCast:[]))cameraTarget.add(new Option(actor.character?.name||actor.id,actor.id));cameraTarget.value=Array.isArray(scene.cameraCues)&&scene.cameraCues[0]?.targetActorId||'';field('Camera focus character',cameraTarget);
+  const leadGazeTarget=document.createElement('select');leadGazeTarget.add(new Option('Follow active speaker','speaker'));leadGazeTarget.add(new Option('Look toward camera','camera'));for(const actor of (Array.isArray(scene.sceneCast)?scene.sceneCast.slice(1):[]))leadGazeTarget.add(new Option(actor.character?.name||actor.id,actor.id));leadGazeTarget.value=scene.leadGazeTarget||'speaker';field('Lead character eye focus',leadGazeTarget);
+  const cameraTimeline=document.createElement('div');cameraTimeline.style.cssText='margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:8px';
+  const cameraTimelineTitle=document.createElement('strong');cameraTimelineTitle.textContent='Additional camera shots · up to 8 total';cameraTimelineTitle.style.cssText='display:block;font-size:12px;margin-bottom:6px';cameraTimeline.append(cameraTimelineTitle);
+  const cameraShotRows=[];
+  const addCameraShot=(initialShot='close-up',initialStart=2.5,initialTarget='')=>{
+   if(cameraShotRows.length>=7)return;
+   const row=document.createElement('div');row.style.cssText='display:grid;grid-template-columns:1fr 82px 1fr auto;gap:6px;align-items:end;margin:6px 0';
+   const shotLabel=document.createElement('label');shotLabel.style.cssText='font-size:11px;color:#e8ebf1';shotLabel.append(document.createTextNode('Shot'));
+   const shotSelect=document.createElement('select');for(const value of ['wide','medium','close-up','over-shoulder','orbit','tracking'])shotSelect.add(new Option(value,value));shotSelect.value=initialShot;shotSelect.style.cssText='display:block;width:100%;margin-top:4px';shotLabel.append(shotSelect);
+   const timeLabel=document.createElement('label');timeLabel.style.cssText='font-size:11px;color:#e8ebf1';timeLabel.append(document.createTextNode('Start sec'));
+   const timeInput=document.createElement('input');timeInput.type='number';timeInput.min='0.5';timeInput.max='30';timeInput.step='0.5';timeInput.value=String(initialStart);timeInput.style.cssText='display:block;width:100%;margin-top:4px';timeLabel.append(timeInput);
+   const targetLabel=document.createElement('label');targetLabel.style.cssText='font-size:11px;color:#e8ebf1';targetLabel.append(document.createTextNode('Focus'));
+   const targetSelect=document.createElement('select');targetSelect.add(new Option('Scene center',''));for(const actor of (Array.isArray(scene.sceneCast)?scene.sceneCast:[]))targetSelect.add(new Option(actor.character?.name||actor.id,actor.id));targetSelect.value=initialTarget;targetSelect.style.cssText='display:block;width:100%;margin-top:4px';targetLabel.append(targetSelect);
+   const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='Remove';remove.addEventListener('click',()=>{cameraShotRows.splice(cameraShotRows.findIndex(item=>item.row===row),1);row.remove();});
+   row.append(shotLabel,timeLabel,targetLabel,remove);cameraTimeline.append(row);cameraShotRows.push({row,shotSelect,timeInput,targetSelect});
+  };
+  const existingCameraCues=Array.isArray(scene.cameraCues)?scene.cameraCues.slice(1,8):[];
+  for(const cue of existingCameraCues)addCameraShot(cue.shot,Number(cue.startSeconds)||2.5,cue.targetActorId||'');
+  const addCameraShotButton=document.createElement('button');addCameraShotButton.type='button';addCameraShotButton.className='secondary';addCameraShotButton.textContent='Add camera shot';addCameraShotButton.addEventListener('click',()=>addCameraShot());cameraTimeline.append(addCameraShotButton);card.append(cameraTimeline);
+  const cameraPathPanel=document.createElement('details');cameraPathPanel.style.cssText='margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:8px';
+  const cameraPathSummary=document.createElement('summary');cameraPathSummary.textContent='Advanced 3D camera path · start/end framing';cameraPathPanel.append(cameraPathSummary);
+  const priorCameraPaths=Array.isArray(scene.cameraPathCues)?scene.cameraPathCues:[];
+  let selectedPathIndex=priorCameraPaths.length?0:-1;
+  const pathSelect=document.createElement('select');pathSelect.style.cssText='display:block;width:100%;margin:6px 0';
+  const refreshPathOptions=()=>{pathSelect.replaceChildren();priorCameraPaths.forEach((cue,index)=>pathSelect.add(new Option('Camera path '+(index+1)+' · '+Number(cue.startSeconds||0).toFixed(1)+'–'+Number(cue.endSeconds||0).toFixed(1)+' sec',String(index)));pathSelect.add(new Option('New camera path','new'));pathSelect.value=selectedPathIndex>=0?String(selectedPathIndex):'new';};
+  refreshPathOptions();cameraPathPanel.append(pathSelect);
+  const priorPath=selectedPathIndex>=0?priorCameraPaths[selectedPathIndex]:null;
+  const priorPoints=Array.isArray(priorPath?.waypoints)?priorPath.waypoints:[];
+  const pathStart=priorPoints[0]||{x:6,y:-11,z:5};
+  const pathEnd=priorPoints[priorPoints.length-1]||{x:4.5,y:-9.5,z:4.5};
+  const pathEnabled=document.createElement('input');pathEnabled.type='checkbox';pathEnabled.checked=!!priorPath;
+  const pathEnableLabel=document.createElement('label');pathEnableLabel.style.cssText='display:flex;gap:8px;align-items:center;margin:8px 0;font-size:12px';pathEnableLabel.append(pathEnabled,document.createTextNode('Use custom smooth camera path'));cameraPathPanel.append(pathEnableLabel);
+  const pathTiming=document.createElement('div');pathTiming.style.cssText='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px';
+  const pathStartTime=document.createElement('input');pathStartTime.type='number';pathStartTime.min='0';pathStartTime.max='30';pathStartTime.step='0.1';pathStartTime.value=String(priorPath?.startSeconds??0);field('Path start (sec)',pathStartTime);pathTiming.append(pathStartTime.parentElement);
+  const pathEndTime=document.createElement('input');pathEndTime.type='number';pathEndTime.min='0.1';pathEndTime.max='30';pathEndTime.step='0.1';pathEndTime.value=String(priorPath?.endSeconds??scene.durationSeconds??10);field('Path end (sec)',pathEndTime);pathTiming.append(pathEndTime.parentElement);
+  cameraPathPanel.append(pathTiming);
+  const pathWaypointRows=[];
+  const addPathWaypoint=(point={x:0,y:-10,z:5,targetX:0,targetY:0,targetZ:2.2,zoom:1})=>{
+   if(pathWaypointRows.length>=12)return;
+   const row=document.createElement('div');row.style.cssText='display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:5px;align-items:end;margin:7px 0;padding:7px;border:1px solid var(--line);border-radius:6px';
+   const inputs={};
+   for(const [key,label,min,max,step,fallback] of [['x','X',-20,20,0.1,0],['y','Depth',-20,20,0.1,-10],['z','Height',0.2,20,0.1,5],['targetX','Focus X',-20,20,0.1,0],['targetY','Focus depth',-20,20,0.1,0],['targetZ','Focus height',-20,20,0.1,2.2],['zoom','Zoom',0.65,1.6,0.05,1]]){
+    const labelNode=document.createElement('label');labelNode.style.cssText='font-size:10px;color:#e8ebf1';labelNode.append(document.createTextNode(label));
+    const input=document.createElement('input');input.type='number';input.min=String(min);input.max=String(max);input.step=String(step);input.value=String(Number.isFinite(point[key])?point[key]:fallback);input.style.cssText='display:block;width:100%;margin-top:3px';labelNode.append(input);row.append(labelNode);inputs[key]=input;
+   }
+   const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='×';remove.title='Remove waypoint';remove.disabled=pathWaypointRows.length<2;remove.addEventListener('click',()=>{if(pathWaypointRows.length<=2)return;pathWaypointRows.splice(pathWaypointRows.findIndex(item=>item.row===row),1);row.remove();pathWaypointRows.forEach(item=>item.remove.disabled=pathWaypointRows.length<=2);});row.append(remove);
+   cameraPathPanel.insertBefore(row,pathAddButton);pathWaypointRows.push({row,inputs,remove});pathWaypointRows.forEach(item=>item.remove.disabled=pathWaypointRows.length<=2);pathAddButton.disabled=pathWaypointRows.length>=12;
+  };
+  const pathAddButton=document.createElement('button');pathAddButton.type='button';pathAddButton.className='secondary';pathAddButton.textContent='Add camera waypoint';cameraPathPanel.append(pathAddButton);
+  for(const point of (priorPoints.length>=2?priorPoints:[pathStart,pathEnd]))addPathWaypoint(point);
+  pathAddButton.addEventListener('click',()=>addPathWaypoint(pathWaypointRows[pathWaypointRows.length-1]?.inputs?Object.fromEntries(Object.entries(pathWaypointRows[pathWaypointRows.length-1].inputs).map(([key,input])=>[key,Number(input.value)])):undefined));
+  const pathActions=document.createElement('div');pathActions.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin:8px 0';
+  const newPathButton=document.createElement('button');newPathButton.type='button';newPathButton.className='secondary';newPathButton.textContent='New camera path';
+  const deletePathButton=document.createElement('button');deletePathButton.type='button';deletePathButton.className='secondary';deletePathButton.textContent='Delete selected path';
+  const loadPath=(index)=>{selectedPathIndex=index;const cue=index>=0?priorCameraPaths[index]:null;pathEnabled.checked=!!cue;pathStartTime.value=String(cue?.startSeconds??0);pathEndTime.value=String(cue?.endSeconds??scene.durationSeconds??10);for(const item of pathWaypointRows)item.row.remove();pathWaypointRows.splice(0);const points=Array.isArray(cue?.waypoints)&&cue.waypoints.length>=2?cue.waypoints:[{x:6,y:-11,z:5,targetX:0,targetY:0,targetZ:2.2,zoom:1},{x:4.5,y:-9.5,z:4.5,targetX:0,targetY:0,targetZ:2.2,zoom:1}];for(const point of points.slice(0,12))addPathWaypoint(point);refreshPathOptions();deletePathButton.disabled=index<0;};
+  pathSelect.addEventListener('change',()=>loadPath(pathSelect.value==='new'?-1:Number(pathSelect.value)));
+  newPathButton.addEventListener('click',()=>loadPath(-1));
+  deletePathButton.addEventListener('click',()=>{if(selectedPathIndex<0)return;priorCameraPaths.splice(selectedPathIndex,1);loadPath(priorCameraPaths.length?Math.min(selectedPathIndex,priorCameraPaths.length-1):-1);});
+  pathActions.append(newPathButton,deletePathButton);cameraPathPanel.append(pathActions);deletePathButton.disabled=selectedPathIndex<0;
+  const pathHint=document.createElement('p');pathHint.className='hint';pathHint.textContent='Author 2–12 camera waypoints with position, focus target and zoom. The renderer interpolates a smooth Catmull–Rom path between them.';cameraPathPanel.append(pathHint);card.append(cameraPathPanel);
+  const rig=document.createElement('select');for(const value of ['stylized','chibi','heroic','athletic','long-limbed','miniature'])rig.add(new Option(value,value));rig.value=scene.rigProfile||'stylized';field('Reusable 3D character rig',rig);
+  const lighting=document.createElement('select');for(const value of ['cinematic','warm','night','magic','studio','dramatic','softbox','golden-hour'])lighting.add(new Option(value,value));lighting.value=scene.lookPreset||'cinematic';field('3D lighting preset',lighting);
+  const particles=document.createElement('select');for(const value of ['none','magic','sparkles','dust','rain'])particles.add(new Option(value,value));particles.value=scene.particleEffect||'none';field('3D particle effect',particles);
+  const priorRenderFx=scene.renderFx&&typeof scene.renderFx==='object'?scene.renderFx:{};
+  const renderFxPanel=document.createElement('details');renderFxPanel.style.cssText='margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:8px';
+  const renderFxSummary=document.createElement('summary');renderFxSummary.textContent='Cinematic rendering · terrain · atmosphere · suspension';renderFxPanel.append(renderFxSummary);
+  const renderFxFields={};
+  const addRenderFxToggle=(key,label,checked)=>{const input=document.createElement('input');input.type='checkbox';input.checked=!!checked;const wrap=document.createElement('label');wrap.style.cssText='display:flex;gap:8px;align-items:center;margin:8px 0;font-size:12px';wrap.append(input,document.createTextNode(label));renderFxPanel.append(wrap);renderFxFields[key]=input;};
+  const addRenderFxNumber=(key,label,min,max,step,value)=>{const input=document.createElement('input');input.type='number';input.min=String(min);input.max=String(max);input.step=String(step);input.value=String(value);field(label,input);renderFxPanel.append(input.parentElement);renderFxFields[key]=input;};
+  addRenderFxToggle('motionBlur','Enable cinematic motion blur',priorRenderFx.motionBlur!==false);
+  addRenderFxNumber('motionBlurShutter','Motion blur shutter angle',0,1,0.01,priorRenderFx.motionBlurShutter??0.35);
+  addRenderFxToggle('useHdri','Use mounted HDRI environment',priorRenderFx.useHdri!==false);
+  addRenderFxNumber('hdriStrength','HDRI environment strength',0,5,0.05,priorRenderFx.hdriStrength??0.8);
+  addRenderFxNumber('hdriRotation','HDRI environment rotation (degrees)',-360,360,1,priorRenderFx.hdriRotation??0);
+  addRenderFxNumber('softShadowScale','Soft shadow size multiplier',0.25,3,0.05,priorRenderFx.softShadowScale??1);
+  addRenderFxNumber('materialScale','Procedural material texture scale',0.25,3,0.05,priorRenderFx.materialDetail?.scale??1);
+  addRenderFxNumber('normalStrength','Procedural normal intensity',0,2,0.05,priorRenderFx.materialDetail?.normalStrength??1);
+  addRenderFxNumber('roughnessVariation','Roughness texture variation',0,0.5,0.01,priorRenderFx.materialDetail?.roughnessVariation??0.18);
+  const addRenderFxPath=(key,label,value)=>{const input=document.createElement('input');input.type='text';input.maxLength=1024;input.placeholder='/data/assets/texture.png';input.value=typeof value==='string'?value:'';field(label,input);renderFxPanel.append(input.parentElement);renderFxFields[key]=input;};
+  addRenderFxPath('hdriPath','Mounted HDRI image path',priorRenderFx.hdriPath);
+  addRenderFxPath('normalMapPath','Tangent-space normal map path',priorRenderFx.materialDetail?.normalMapPath);
+  addRenderFxNumber('normalMapStrength','Normal map strength',0,2,0.05,priorRenderFx.materialDetail?.normalMapStrength??1);
+  addRenderFxPath('roughnessMapPath','Bitmap roughness map path',priorRenderFx.materialDetail?.roughnessMapPath);
+  addRenderFxNumber('cyclesSamples','Cycles render samples',12,128,4,priorRenderFx.renderQuality?.samples??32);
+  addRenderFxToggle('cyclesDenoise','Enable Cycles denoising',priorRenderFx.renderQuality?.denoise!==false);
+  addRenderFxToggle('cyclesAdaptive','Enable adaptive sampling',priorRenderFx.renderQuality?.adaptiveSampling!==false);
+  addRenderFxNumber('cyclesThreshold','Adaptive noise threshold',0.005,0.1,0.005,priorRenderFx.renderQuality?.noiseThreshold??0.02);
+  addRenderFxNumber('aoStrength','Ambient occlusion strength',0,0.65,0.01,priorRenderFx.ambientOcclusion?.strength??0.18);
+  addRenderFxNumber('aoDistance','Ambient occlusion distance',0.02,2,0.02,priorRenderFx.ambientOcclusion?.distance??0.35);
+  addRenderFxNumber('particleCount','Particle count',4,100,1,priorRenderFx.particles?.count??28);
+  addRenderFxNumber('particleSpeed','Particle speed',0.1,4,0.1,priorRenderFx.particles?.speed??1);
+  addRenderFxNumber('particleWind','Particle wind',-2,2,0.05,priorRenderFx.particles?.wind??0.08);
+  addRenderFxNumber('particleDrag','Particle air drag',0,3,0.05,priorRenderFx.particles?.drag??0.35);
+  addRenderFxNumber('particleBounce','Particle ground restitution',0,0.9,0.05,priorRenderFx.particles?.restitution??0.28);
+  addRenderFxToggle('terrain','Enable procedural terrain deformation',priorRenderFx.terrain?.enabled===true);
+  addRenderFxNumber('terrainStrength','Terrain deformation strength',0,1.5,0.01,priorRenderFx.terrain?.strength??0.18);
+  addRenderFxNumber('terrainScale','Terrain noise scale',0.15,8,0.05,priorRenderFx.terrain?.scale??2.4);
+  addRenderFxNumber('terrainDetail','Terrain noise detail octaves',0,6,1,priorRenderFx.terrain?.detail??4);
+  addRenderFxToggle('terrainRidged','Use sharper ridged terrain noise',priorRenderFx.terrain?.ridged!==false);
+  addRenderFxNumber('volumetricDensity','Volumetric fog density',0,0.08,0.002,priorRenderFx.volumetricDensity??0);
+  addRenderFxNumber('volumetricAnisotropy','Volumetric light scattering',-0.8,0.8,0.05,priorRenderFx.volumetricAnisotropy??0.25);
+  addRenderFxNumber('volumetricEmission','Volumetric glow',0,2,0.05,priorRenderFx.volumetricEmission??0);
+  addRenderFxToggle('suspension','Enable spring-damper vehicle suspension simulation',priorRenderFx.suspension?.enabled===true);
+  addRenderFxNumber('suspensionStiffness','Suspension stiffness',4,80,1,priorRenderFx.suspension?.stiffness??28);
+  addRenderFxNumber('suspensionDamping','Suspension damping',0.2,18,0.1,priorRenderFx.suspension?.damping??6.5);
+  addRenderFxNumber('suspensionWheelBase','Suspension wheelbase',1.2,4,0.05,priorRenderFx.suspension?.wheelBase??2.2);
+  addRenderFxNumber('suspensionTrackWidth','Suspension track width',0.8,2.5,0.05,priorRenderFx.suspension?.trackWidth??1.35);
+  addRenderFxNumber('suspensionTravel','Suspension travel',0.04,0.35,0.01,priorRenderFx.suspension?.travel??0.18);
+  addRenderFxNumber('gradeExposure','Color grade exposure',-3,3,0.1,priorRenderFx.colorGrade?.exposure??0);
+  addRenderFxNumber('gradeGamma','Color grade gamma',0.8,1.2,0.01,priorRenderFx.colorGrade?.gamma??1);
+  const gradeLook=document.createElement('select');
+  for(const value of ['AgX - Medium High Contrast','AgX - High Contrast','AgX - Medium Low Contrast','AgX - Base Contrast'])gradeLook.add(new Option(value,value));
+  gradeLook.value=priorRenderFx.colorGrade?.look||'AgX - Medium High Contrast';
+  field('Cinematic color grade look',gradeLook);renderFxFields.gradeLook=gradeLook;
+  card.append(renderFxPanel);
+  const handActor=document.createElement('select');handActor.add(new Option('Lead character','lead'));for(const actor of (Array.isArray(scene.sceneCast)?scene.sceneCast.slice(1):[]))handActor.add(new Option(actor.character?.name||actor.id,actor.id));field('Gesture character',handActor);
+  const leftHand=document.createElement('select');for(const value of ['auto','open','fist','point','grip','pinch','wave'])leftHand.add(new Option(value,value));leftHand.value='auto';field('Left hand gesture',leftHand);
+  const rightHand=document.createElement('select');for(const value of ['auto','open','fist','point','grip','pinch','wave'])rightHand.add(new Option(value,value));rightHand.value='auto';field('Right hand gesture',rightHand);
+  const propGripPanel=document.createElement('details');propGripPanel.style.cssText='margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:8px';
+  const propGripSummary=document.createElement('summary');propGripSummary.textContent='3D prop contact · palm alignment';propGripPanel.append(propGripSummary);
+  const priorPropInteractions=Array.isArray(scene.propInteractions)?scene.propInteractions:[];
+  const priorGrip=priorPropInteractions.find(item=>item.state==='release')||priorPropInteractions.find(item=>['grip','transfer','approach','reach','touch'].includes(item.state))||null;
+  const gripFields={};
+  for(const [key,label,min,max,step] of [['x','Grip offset X',-0.5,0.5,0.01],['y','Grip offset Y',-0.5,0.5,0.01],['z','Grip offset Z',-0.5,0.5,0.01],['rx','Grip rotation X°',-180,180,1],['ry','Grip rotation Y°',-180,180,1],['rz','Grip rotation Z°',-180,180,1]]){
+    const input=document.createElement('input');input.type='number';input.min=String(min);input.max=String(max);input.step=String(step);
+    const index=key==='x'?0:key==='y'?1:key==='z'?2:key==='rx'?0:key==='ry'?1:2;
+    const source=key.startsWith('r')?priorGrip?.gripRotation?.[index]:priorGrip?.gripOffset?.[index];
+    input.value=String(key.startsWith('r')?(Number(source??0)*180/Math.PI):(source??0));field(label,input);gripFields[key]=input;
+  }
+  const physicsFields={};
+  for(const [key,label,min,max,step,fallback] of [['restitution','Ground bounce',0,0.9,0.05,0.34],['friction','Ground friction',0,0.9,0.05,0.22]]){
+    const input=document.createElement('input');input.type='number';input.min=String(min);input.max=String(max);input.step=String(step);input.value=String(priorGrip?.[key]??fallback);field(label,input);physicsFields[key]=input;
+  }
+  const propGripHint=document.createElement('p');propGripHint.className='hint';propGripHint.textContent=priorGrip?'Offsets and rotations are relative to the animated palm. Ground bounce and friction apply to the selected release cue.':'Add prop interaction cues to this scene first; palm alignment controls will then be available.';propGripPanel.append(propGripHint);propGripPanel.style.opacity=priorGrip?'1':'0.65';card.append(propGripPanel);
+  const ikPanel=document.createElement('details');ikPanel.style.cssText='margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:8px';
+  const ikSummary=document.createElement('summary');ikSummary.textContent='Advanced arm IK · reach target';ikPanel.append(ikSummary);
+  const ikEnabled=document.createElement('input');ikEnabled.type='checkbox';ikEnabled.checked=Array.isArray(scene.armTargets)&&scene.armTargets.length>0;
+  const ikEnabledLabel=document.createElement('label');ikEnabledLabel.style.cssText='display:flex;gap:8px;align-items:center;margin:8px 0;font-size:12px';ikEnabledLabel.append(ikEnabled,document.createTextNode('Animate selected hand toward a 3D target'));ikPanel.append(ikEnabledLabel);
+  const ikHand=document.createElement('select');ikHand.add(new Option('Right','right'));ikHand.add(new Option('Left','left'));ikHand.value=scene.armTargets?.[0]?.hand||'right';field('IK hand',ikHand);
+  const priorIk=Array.isArray(scene.armTargets)?scene.armTargets[0]:null;
+  const ikX=document.createElement('input');ikX.type='number';ikX.min='-4';ikX.max='4';ikX.step='0.1';ikX.value=String(priorIk?.targetX??1.2);field('IK target X',ikX);
+  const ikZ=document.createElement('input');ikZ.type='number';ikZ.min='0.25';ikZ.max='4.8';ikZ.step='0.1';ikZ.value=String(priorIk?.targetZ??2.1);field('IK target height',ikZ);
+  const ikPoleX=document.createElement('input');ikPoleX.type='number';ikPoleX.min='-5';ikPoleX.max='5';ikPoleX.step='0.1';ikPoleX.value=String(priorIk?.poleX??(ikHand.value==='right'?0.9:-0.9));field('IK elbow pole X',ikPoleX);
+  const ikPoleZ=document.createElement('input');ikPoleZ.type='number';ikPoleZ.min='0';ikPoleZ.max='6';ikPoleZ.step='0.1';ikPoleZ.value=String(priorIk?.poleZ??2.4);field('IK elbow pole height',ikPoleZ);
+  const ikHint=document.createElement('p');ikHint.className='hint';ikHint.textContent='The analytic two-bone solver bends shoulder and elbow toward this bounded scene-space target.';ikPanel.append(ikHint);card.append(ikPanel);
+  const legIkPanel=document.createElement('details');legIkPanel.style.cssText='margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:8px';
+  const legIkSummary=document.createElement('summary');legIkSummary.textContent='Advanced leg IK · planted foot target';legIkPanel.append(legIkSummary);
+  const legIkEnabled=document.createElement('input');legIkEnabled.type='checkbox';legIkEnabled.checked=Array.isArray(scene.legTargets)&&scene.legTargets.length>0;
+  const legIkLabel=document.createElement('label');legIkLabel.style.cssText='display:flex;gap:8px;align-items:center;margin:8px 0;font-size:12px';legIkLabel.append(legIkEnabled,document.createTextNode('Animate selected foot toward a 3D target'));legIkPanel.append(legIkLabel);
+  const legIkSide=document.createElement('select');legIkSide.add(new Option('Right','right'));legIkSide.add(new Option('Left','left'));legIkSide.value=scene.legTargets?.[0]?.leg||'right';field('IK leg',legIkSide);
+  const priorLegIk=Array.isArray(scene.legTargets)?scene.legTargets[0]:null;
+  const legIkY=document.createElement('input');legIkY.type='number';legIkY.min='-3';legIkY.max='3';legIkY.step='0.05';legIkY.value=String(priorLegIk?.targetY??-0.02);field('Foot depth Y',legIkY);
+  const legIkZ=document.createElement('input');legIkZ.type='number';legIkZ.min='0.08';legIkZ.max='3.5';legIkZ.step='0.05';legIkZ.value=String(priorLegIk?.targetZ??0.2);field('Foot height Z',legIkZ);
+  const legPoleY=document.createElement('input');legPoleY.type='number';legPoleY.min='-5';legPoleY.max='5';legPoleY.step='0.1';legPoleY.value=String(priorLegIk?.poleY??-0.8);field('Knee pole depth',legPoleY);
+  const legPoleZ=document.createElement('input');legPoleZ.type='number';legPoleZ.min='0';legPoleZ.max='6';legPoleZ.step='0.1';legPoleZ.value=String(priorLegIk?.poleZ??0.8);field('Knee pole height',legPoleZ);
+  const legIkHint=document.createElement('p');legIkHint.className='hint';legIkHint.textContent='The two-bone leg solver blends hip and knee rotations toward a bounded foot target for planted-foot posing.';legIkPanel.append(legIkHint);card.append(legIkPanel);
+  const fingerDetails=document.createElement('details');fingerDetails.style.cssText='margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:8px';
+  const fingerSummary=document.createElement('summary');fingerSummary.textContent='Custom finger curl · advanced';fingerDetails.append(fingerSummary);
+  const fingerHand=document.createElement('select');fingerHand.add(new Option('Left','left'));fingerHand.add(new Option('Right','right'));fingerDetails.append(fingerHand);
+  const fingerNames=['Index','Middle','Ring','Little','Thumb'],fingerSliders=[];
+  for(const name of fingerNames){
+   const wrap=document.createElement('label');wrap.style.cssText='display:block;margin:7px 0;font-size:12px;color:#e8ebf1';wrap.append(document.createTextNode(name+' curl'));
+   const slider=document.createElement('input');slider.type='range';slider.min='0';slider.max='1';slider.step='0.05';slider.value='0.5';slider.style.cssText='display:block;width:100%';wrap.append(slider);fingerDetails.append(wrap);fingerSliders.push(slider);
+  }
+  const fingerHint=document.createElement('p');fingerHint.className='hint';fingerHint.textContent='0 = straight, 1 = fully curled. When enabled, these values override the selected gesture for the chosen hand.';fingerDetails.append(fingerHint);
+  const customFingerToggle=document.createElement('input');customFingerToggle.type='checkbox';customFingerToggle.id='custom-finger-curls';
+  const customFingerLabel=document.createElement('label');customFingerLabel.style.cssText='display:flex;gap:8px;align-items:center;margin-top:8px';customFingerLabel.append(customFingerToggle,document.createTextNode('Use custom finger values'));fingerDetails.append(customFingerLabel);card.append(fingerDetails);
   const instructions=document.createElement('textarea');instructions.rows=2;instructions.maxLength=2000;instructions.placeholder='उदा. Scene मध्ये character हळू चालू दे आणि चेहऱ्यावर आश्चर्य दाखव…';field('Natural-language revision (optional)',instructions);
+  const soundscape=document.createElement('div');soundscape.style.cssText='margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:10px';
+  const soundTitle=document.createElement('strong');soundTitle.textContent='Soundscape · music / ambience / SFX';soundscape.append(soundTitle);
+  const soundHint=document.createElement('p');soundHint.className='hint';soundHint.textContent='Upload your licensed WAV or MP3 tracks. Dialogue is kept, music is ducked under speech, and the final mix is rendered locally.';soundscape.append(soundHint);
+  const duckingControls={};
+  const duckingPanel=document.createElement('details');duckingPanel.style.cssText='margin:8px 0;padding:8px;border:1px solid var(--line);border-radius:8px';
+  const duckingSummary=document.createElement('summary');duckingSummary.textContent='Advanced dialogue ducking';duckingPanel.append(duckingSummary);
+  for(const [key,label,min,max,step,value] of [['ratio','Compression ratio',1,20,0.5,8],['attackMs','Attack (ms)',1,1000,1,18],['releaseMs','Release (ms)',20,3000,10,420],['thresholdDb','Threshold (dB)',-60,-6,1,-29]]){
+   const row=document.createElement('label');row.style.cssText='display:block;margin:8px 0;font-size:12px;color:#e8ebf1';row.append(document.createTextNode(label));
+   const input=document.createElement('input');input.type='number';input.min=String(min);input.max=String(max);input.step=String(step);input.value=String(value);input.style.cssText='display:block;width:100%;margin-top:4px';row.append(input);duckingPanel.append(row);duckingControls[key]=input;
+  }
+  soundscape.append(duckingPanel);
+  const soundInputs={};
+  for(const role of ['music','ambience','sfx']){
+   const wrap=document.createElement('label');wrap.style.cssText='display:block;margin:9px 0;color:#e8ebf1;font-size:12px;font-weight:650';wrap.append(document.createTextNode(role[0].toUpperCase()+role.slice(1)+' track'));
+   const file=document.createElement('input');file.type='file';file.accept='.wav,.mp3,audio/wav,audio/mpeg';file.style.cssText='display:block;width:100%;margin-top:5px';wrap.append(file);
+   const gain=document.createElement('input');gain.type='range';gain.min='-36';gain.max='12';gain.step='1';gain.value=role==='music'?'-14':role==='ambience'?'-20':'-10';gain.style.cssText='display:block;width:100%;margin-top:5px';wrap.append(gain);
+   const gainLabel=document.createElement('span');gainLabel.textContent='Gain: '+gain.value+' dB';gain.addEventListener('input',()=>gainLabel.textContent='Gain: '+gain.value+' dB');wrap.append(gainLabel);
+   const fadeIn=document.createElement('input');fadeIn.type='number';fadeIn.min='0';fadeIn.max='30';fadeIn.step='0.1';fadeIn.value='0';fadeIn.placeholder='Fade-in seconds';fadeIn.setAttribute('aria-label',role+' fade-in seconds');fadeIn.style.cssText='display:block;width:100%;margin-top:5px';wrap.append(fadeIn);
+   const fadeOut=document.createElement('input');fadeOut.type='number';fadeOut.min='0';fadeOut.max='30';fadeOut.step='0.1';fadeOut.value='0';fadeOut.placeholder='Fade-out seconds';fadeOut.setAttribute('aria-label',role+' fade-out seconds');fadeOut.style.cssText='display:block;width:100%;margin-top:5px';wrap.append(fadeOut);
+   const duration=document.createElement('input');duration.type='number';duration.min='0.1';duration.max='3600';duration.step='0.1';duration.placeholder='Track duration (required for fade-out)';duration.setAttribute('aria-label',role+' duration seconds');duration.style.cssText='display:block;width:100%;margin-top:5px';wrap.append(duration);
+   soundInputs[role]={file,gain,fadeIn,fadeOut,duration};soundscape.append(wrap);
+  }
+  const mixButton=document.createElement('button');mixButton.type='button';mixButton.className='primary';mixButton.textContent='Mix soundscape + queue private render';
+  mixButton.addEventListener('click',async()=>{
+   const tracks=[];
+   try{
+    for(const role of ['music','ambience','sfx']){
+     const file=soundInputs[role].file.files?.[0];if(!file)continue;
+     if(file.size>8*1024*1024)throw new Error(role+' file exceeds 8 MiB.');
+     const extension=file.name.toLowerCase().split('.').pop();
+     const mimeType=file.type==='audio/wav'||file.type==='audio/x-wav'||extension==='wav'?'audio/wav':file.type==='audio/mpeg'||extension==='mp3'?'audio/mpeg':'';
+     if(!mimeType)throw new Error(role+' must be a WAV or MP3 file.');
+     const fadeInSeconds=Number(soundInputs[role].fadeIn.value),fadeOutSeconds=Number(soundInputs[role].fadeOut.value),durationText=soundInputs[role].duration.value.trim(),durationSeconds=durationText?Number(durationText):undefined;
+     if(!Number.isFinite(fadeInSeconds)||fadeInSeconds<0||fadeInSeconds>30||!Number.isFinite(fadeOutSeconds)||fadeOutSeconds<0||fadeOutSeconds>30)throw new Error(role+' fade durations must be between 0 and 30 seconds.');
+     if(fadeOutSeconds>0&&(!Number.isFinite(durationSeconds)||durationSeconds<=0||fadeOutSeconds>durationSeconds))throw new Error(role+' fade-out requires a valid track duration at least as long as the fade.');
+     if(durationSeconds!==undefined&&fadeInSeconds>durationSeconds)throw new Error(role+' fade-in cannot exceed the configured track duration.');
+     tracks.push({role,audioBase64:await audioFileToBase64(file),mimeType,startSeconds:0,gainDb:Number(soundInputs[role].gain.value),fadeInSeconds,fadeOutSeconds,...(durationSeconds?{durationSeconds}:{})});
+    }
+    if(!tracks.length)throw new Error('Choose at least one music, ambience or SFX file.');
+    mixButton.disabled=true;jobStatus.textContent='Mixing dialogue, music, ambience and SFX locally…';
+    const duckingSettings=Object.fromEntries(Object.entries(duckingControls).map(([key,input])=>[key,Number(input.value)]));
+    if(Object.values(duckingControls).some(input=>!Number.isFinite(Number(input.value))||Number(input.value)<Number(input.min)||Number(input.value)>Number(input.max)))throw new Error('Dialogue ducking controls are outside supported bounds.');
+    await callStudioTool('mix_video_scene_soundscape',{jobId:activeJobId,sceneNumber:scene.sceneNumber,tracks,ducking:true,duckingSettings});
+    await callStudioTool('revise_video_scene',{jobId:activeJobId,sceneNumber:scene.sceneNumber,patch:{}});
+    jobStatus.textContent='Scene '+scene.sceneNumber+' soundscape mixed and private render revision queued. Refresh render status when ready.';
+   }catch(error){jobStatus.textContent=error instanceof Error?error.message:'Could not mix this scene soundscape.';}
+   finally{mixButton.disabled=false;}
+  });
+  soundscape.append(mixButton);
+  const resetSound=document.createElement('button');resetSound.type='button';resetSound.className='primary';resetSound.textContent='Restore dialogue-only audio';
+  resetSound.style.marginTop='8px';
+  resetSound.addEventListener('click',async()=>{
+   resetSound.disabled=true;
+   try{
+    await callStudioTool('mix_video_scene_soundscape',{jobId:activeJobId,sceneNumber:scene.sceneNumber,tracks:[],ducking:true});
+    await callStudioTool('revise_video_scene',{jobId:activeJobId,sceneNumber:scene.sceneNumber,patch:{}});
+    jobStatus.textContent='Scene '+scene.sceneNumber+' restored to dialogue-only audio. Private render revision queued.';
+   }catch(error){jobStatus.textContent=error instanceof Error?error.message:'Could not restore dialogue-only audio.';}
+   finally{resetSound.disabled=false;}
+  });
+  soundscape.append(resetSound);card.append(soundscape);
   const save=document.createElement('button');save.type='button';save.className='primary';save.textContent='Save scene revision';save.disabled=!editable;
   save.addEventListener('click',async()=>{
    const seconds=Number(duration.value);
    if(!Number.isInteger(seconds)||seconds<3||seconds>30){jobStatus.textContent='Scene duration must be between 3 and 30 seconds.';return;}
    save.disabled=true;jobStatus.textContent='Saving scene '+scene.sceneNumber+' and queuing a private revision…';
-   const patch={narrationText:narration.value.trim(),onScreenText:caption.value.trim(),durationSeconds:seconds,characterAction:action.value,characterExpression:expression.value};
+   const cameraStarts=cameraShotRows.map(item=>({shot:item.shotSelect.value,startSeconds:Number(item.timeInput.value),targetActorId:item.targetSelect.value})).sort((a,b)=>a.startSeconds-b.startSeconds);
+   if(cameraStarts.some((item,index)=>!Number.isFinite(item.startSeconds)||item.startSeconds<0.5||item.startSeconds>seconds-0.5||(index>0&&item.startSeconds-cameraStarts[index-1].startSeconds<0.5))){jobStatus.textContent='Each additional camera shot must start at least 0.5 seconds after the previous shot and leave 0.5 seconds before the scene ends.';save.disabled=false;return;}
+   const cameraSegments=[{shot:shot.value,startSeconds:0,targetActorId:cameraTarget.value},...cameraStarts];
+   const cameraCues=cameraSegments.map((item,index)=>{const endSeconds=cameraSegments[index+1]?.startSeconds??seconds;return {shot:item.shot,startSeconds:item.startSeconds,endSeconds,blendSeconds:Math.min(0.25,(endSeconds-item.startSeconds)/2),...(item.targetActorId?{targetActorId:item.targetActorId}:{})};});
+   if(ikEnabled.checked&&(!Number.isFinite(Number(ikX.value))||Number(ikX.value)<-4||Number(ikX.value)>4||!Number.isFinite(Number(ikZ.value))||Number(ikZ.value)<0.25||Number(ikZ.value)>4.8||!Number.isFinite(Number(ikPoleX.value))||Number(ikPoleX.value)<-5||Number(ikPoleX.value)>5||!Number.isFinite(Number(ikPoleZ.value))||Number(ikPoleZ.value)<0||Number(ikPoleZ.value)>6)){jobStatus.textContent="Arm IK target or elbow pole coordinates are outside supported bounds.";save.disabled=false;return;}
+   if(legIkEnabled.checked&&(!Number.isFinite(Number(legIkY.value))||Number(legIkY.value)<-3||Number(legIkY.value)>3||!Number.isFinite(Number(legIkZ.value))||Number(legIkZ.value)<0.08||Number(legIkZ.value)>3.5||!Number.isFinite(Number(legPoleY.value))||Number(legPoleY.value)<-5||Number(legPoleY.value)>5||!Number.isFinite(Number(legPoleZ.value))||Number(legPoleZ.value)<0||Number(legPoleZ.value)>6)){jobStatus.textContent="Leg IK foot target or knee pole coordinates are outside supported bounds.";save.disabled=false;return;}
+   const pathStartSeconds=Number(pathStartTime.value),pathEndSeconds=Number(pathEndTime.value);
+   if(pathEnabled.checked&&(!Number.isFinite(pathStartSeconds)||!Number.isFinite(pathEndSeconds)||pathStartSeconds<0||pathEndSeconds<=pathStartSeconds||pathEndSeconds>seconds)){jobStatus.textContent="Camera path start/end times must fit inside the scene duration.";save.disabled=false;return;}
+   const cameraPathCues=priorCameraPaths.slice();
+   if(pathEnabled.checked){const editedPath={startSeconds:pathStartSeconds,endSeconds:pathEndSeconds,blendSeconds:Math.min(0.3,(pathEndSeconds-pathStartSeconds)/4),waypoints:pathWaypointRows.map(({inputs})=>Object.fromEntries(Object.entries(inputs).map(([key,input])=>[key,Number(input.value)])))};if(selectedPathIndex>=0)cameraPathCues[selectedPathIndex]=editedPath;else if(cameraPathCues.length<12)cameraPathCues.push(editedPath);else{jobStatus.textContent='A maximum of 12 camera paths is supported.';save.disabled=false;return;}}else if(selectedPathIndex>=0)cameraPathCues.splice(selectedPathIndex,1);
+   if(cameraPathCues.some(cue=>cue.waypoints.some(point=>![point.x,point.y,point.targetX,point.targetY,point.targetZ,point.z,point.zoom].every(Number.isFinite)||point.x < -20||point.x > 20||point.y < -20||point.y > 20||point.z < 0.2||point.z > 20||point.targetX < -20||point.targetX > 20||point.targetY < -20||point.targetY > 20||point.targetZ < -20||point.targetZ > 20||point.zoom < 0.65||point.zoom > 1.6))){jobStatus.textContent="Camera path position, focus or zoom coordinates are outside supported bounds.";save.disabled=false;return;}
+   const propGripValid=Object.values(gripFields).every(input=>Number.isFinite(Number(input.value))&&Number(input.value)>=Number(input.min)&&Number(input.value)<=Number(input.max));
+   const propPhysicsValid=Object.values(physicsFields).every(input=>Number.isFinite(Number(input.value))&&Number(input.value)>=Number(input.min)&&Number(input.value)<=Number(input.max));
+   if(priorGrip&&(!propGripValid||!propPhysicsValid)){jobStatus.textContent="Prop grip, restitution or friction values are outside supported bounds.";save.disabled=false;return;}
+   const propInteractions=priorGrip?priorPropInteractions.map(item=>item===priorGrip?{...item,gripOffset:[Number(gripFields.x.value),Number(gripFields.y.value),Number(gripFields.z.value)],gripRotation:[Number(gripFields.rx.value),Number(gripFields.ry.value),Number(gripFields.rz.value)].map(value=>value*Math.PI/180),restitution:Number(physicsFields.restitution.value),friction:Number(physicsFields.friction.value)}:item):priorPropInteractions;
+   const renderFx={...priorRenderFx,motionBlur:renderFxFields.motionBlur.checked,motionBlurShutter:Number(renderFxFields.motionBlurShutter.value),useHdri:renderFxFields.useHdri.checked,hdriPath:renderFxFields.hdriPath.value.trim(),hdriStrength:Number(renderFxFields.hdriStrength.value),hdriRotation:Number(renderFxFields.hdriRotation.value),softShadowScale:Number(renderFxFields.softShadowScale.value),materialDetail:{...(priorRenderFx.materialDetail||{}),scale:Number(renderFxFields.materialScale.value),normalStrength:Number(renderFxFields.normalStrength.value),roughnessVariation:Number(renderFxFields.roughnessVariation.value),normalMapPath:renderFxFields.normalMapPath.value.trim(),normalMapStrength:Number(renderFxFields.normalMapStrength.value),roughnessMapPath:renderFxFields.roughnessMapPath.value.trim()},renderQuality:{...(priorRenderFx.renderQuality||{}),samples:Number(renderFxFields.cyclesSamples.value),denoise:renderFxFields.cyclesDenoise.checked,adaptiveSampling:renderFxFields.cyclesAdaptive.checked,noiseThreshold:Number(renderFxFields.cyclesThreshold.value)},ambientOcclusion:{...(priorRenderFx.ambientOcclusion||{}),strength:Number(renderFxFields.aoStrength.value),distance:Number(renderFxFields.aoDistance.value)},particles:{...(priorRenderFx.particles||{}),count:Number(renderFxFields.particleCount.value),speed:Number(renderFxFields.particleSpeed.value),wind:Number(renderFxFields.particleWind.value),drag:Number(renderFxFields.particleDrag.value),restitution:Number(renderFxFields.particleBounce.value)},terrain:{...(priorRenderFx.terrain||{}),enabled:renderFxFields.terrain.checked,strength:Number(renderFxFields.terrainStrength.value),scale:Number(renderFxFields.terrainScale.value),detail:Number(renderFxFields.terrainDetail.value),ridged:renderFxFields.terrainRidged.checked},volumetricDensity:Number(renderFxFields.volumetricDensity.value),volumetricAnisotropy:Number(renderFxFields.volumetricAnisotropy.value),volumetricEmission:Number(renderFxFields.volumetricEmission.value),suspension:{...(priorRenderFx.suspension||{}),enabled:renderFxFields.suspension.checked,stiffness:Number(renderFxFields.suspensionStiffness.value),damping:Number(renderFxFields.suspensionDamping.value),wheelBase:Number(renderFxFields.suspensionWheelBase.value),trackWidth:Number(renderFxFields.suspensionTrackWidth.value),travel:Number(renderFxFields.suspensionTravel.value)},colorGrade:{...(priorRenderFx.colorGrade||{}),exposure:Number(renderFxFields.gradeExposure.value),gamma:Number(renderFxFields.gradeGamma.value),look:renderFxFields.gradeLook.value}};
+   if(![renderFx.motionBlurShutter,renderFx.materialDetail.scale,renderFx.materialDetail.normalStrength,renderFx.materialDetail.roughnessVariation,renderFx.renderQuality.samples,renderFx.renderQuality.noiseThreshold,renderFx.hdriStrength,renderFx.hdriRotation,renderFx.softShadowScale,renderFx.ambientOcclusion.strength,renderFx.ambientOcclusion.distance,renderFx.particles.count,renderFx.particles.speed,renderFx.particles.wind,renderFx.particles.drag,renderFx.particles.restitution,renderFx.suspension.wheelBase,renderFx.suspension.trackWidth,renderFx.suspension.travel,renderFx.terrain.strength,renderFx.terrain.scale,renderFx.terrain.detail,renderFx.volumetricDensity,renderFx.volumetricAnisotropy,renderFx.volumetricEmission,renderFx.suspension.stiffness,renderFx.suspension.damping,renderFx.colorGrade.exposure,renderFx.colorGrade.gamma].every(Number.isFinite)||renderFx.motionBlurShutter<0||renderFx.motionBlurShutter>1||renderFx.materialDetail.scale<0.25||renderFx.materialDetail.scale>3||renderFx.materialDetail.normalStrength<0||renderFx.materialDetail.normalStrength>2||renderFx.materialDetail.roughnessVariation<0||renderFx.materialDetail.roughnessVariation>0.5||renderFx.renderQuality.samples<12||renderFx.renderQuality.samples>128||renderFx.renderQuality.noiseThreshold<0.005||renderFx.renderQuality.noiseThreshold>0.1||renderFx.hdriStrength<0||renderFx.hdriStrength>5||renderFx.hdriRotation < -360||renderFx.hdriRotation>360||renderFx.softShadowScale<0.25||renderFx.softShadowScale>3||renderFx.ambientOcclusion.strength<0||renderFx.ambientOcclusion.strength>0.65||renderFx.ambientOcclusion.distance<0.02||renderFx.ambientOcclusion.distance>2||renderFx.particles.count<4||renderFx.particles.count>100||renderFx.particles.speed<0.1||renderFx.particles.speed>4||renderFx.particles.wind < -2||renderFx.particles.wind>2||renderFx.particles.drag<0||renderFx.particles.drag>3||renderFx.particles.restitution<0||renderFx.particles.restitution>0.9||renderFx.terrain.strength<0||renderFx.terrain.strength>1.5||renderFx.terrain.scale<0.15||renderFx.terrain.scale>8||renderFx.terrain.detail<0||renderFx.terrain.detail>6||!Number.isInteger(renderFx.terrain.detail)||renderFx.volumetricDensity<0||renderFx.volumetricDensity>0.08||renderFx.volumetricAnisotropy < -0.8||renderFx.volumetricAnisotropy>0.8||renderFx.volumetricEmission<0||renderFx.volumetricEmission>2||renderFx.suspension.stiffness<4||renderFx.suspension.stiffness>80||renderFx.suspension.damping<0.2||renderFx.suspension.damping>18||renderFx.suspension.wheelBase<1.2||renderFx.suspension.wheelBase>4||renderFx.suspension.trackWidth<0.8||renderFx.suspension.trackWidth>2.5||renderFx.suspension.travel<0.04||renderFx.suspension.travel>0.35||renderFx.colorGrade.exposure < -3||renderFx.colorGrade.exposure>3||renderFx.colorGrade.gamma<0.8||renderFx.colorGrade.gamma>1.2){jobStatus.textContent='Cinematic render FX values are outside supported bounds.';save.disabled=false;return;}
+   const patch={narrationText:narration.value.trim(),onScreenText:caption.value.trim(),durationSeconds:seconds,characterAction:action.value,characterExpression:expression.value,cameraCues,cameraPathCues,leadGazeTarget:leadGazeTarget.value,propInteractions,renderFx,armTargets:ikEnabled.checked?[{actorId:handActor.value,hand:ikHand.value,startSeconds:0,endSeconds:seconds,blendSeconds:0.2,targetX:Number(ikX.value),targetZ:Number(ikZ.value),poleX:Number(ikPoleX.value),poleZ:Number(ikPoleZ.value)}]:[],legTargets:legIkEnabled.checked?[{actorId:handActor.value,leg:legIkSide.value,startSeconds:0,endSeconds:seconds,blendSeconds:0.2,targetY:Number(legIkY.value),targetZ:Number(legIkZ.value),poleY:Number(legPoleY.value),poleZ:Number(legPoleZ.value)}]:[],rigProfile:rig.value,lookPreset:lighting.value,particleEffect:particles.value,handCues:[{actorId:handActor.value,hand:"left",pose:leftHand.value,startSeconds:0,endSeconds:seconds,blendSeconds:0.18},{actorId:handActor.value,hand:"right",pose:rightHand.value,startSeconds:0,endSeconds:seconds,blendSeconds:0.18}].filter(cue=>cue.pose!=="auto").filter(cue=>!(customFingerToggle.checked&&cue.hand===fingerHand.value)).concat(customFingerToggle.checked?[{actorId:handActor.value,hand:fingerHand.value,pose:"open",startSeconds:0,endSeconds:seconds,blendSeconds:0.18,fingerCurls:fingerSliders.map(slider=>Number(slider.value))}]:[])};
    try{
     const result=await callStudioTool('revise_video_scene',{jobId:activeJobId,sceneNumber:scene.sceneNumber,patch,...(instructions.value.trim()?{instructions:instructions.value.trim()}:{})});
-    Object.assign(scene,{narration:patch.narrationText,onScreenText:patch.onScreenText,durationSeconds:seconds,characterAction:patch.characterAction,characterExpression:patch.characterExpression});
+    Object.assign(scene,{narration:patch.narrationText,onScreenText:patch.onScreenText,durationSeconds:seconds,characterAction:patch.characterAction,characterExpression:patch.characterExpression,leadGazeTarget:patch.leadGazeTarget,cameraPathCues:patch.cameraPathCues,renderFx:patch.renderFx,armTargets:patch.armTargets,legTargets:patch.legTargets});
     heading.textContent='Scene '+scene.sceneNumber+' · '+seconds+' sec · revision '+(result.revision||'queued');
     jobStatus.textContent='Scene '+scene.sceneNumber+' revision queued. Refresh render status when it finishes.';
    }catch(error){jobStatus.textContent=error instanceof Error?error.message:'Could not save this scene revision.';save.disabled=false;}
@@ -248,7 +511,7 @@ async function pollQueuedVoice(jobId,sceneNumber,characterId){
  }
  throw new Error('Speech is still processing. Your queued job is preserved; tap Resume voice processing to continue without submitting a duplicate.');
 }
-async function addSelfHostedVoice(created,language,style,mithiVoice,provider){
+async function addSelfHostedVoice(created,language,style,mithiVoice,provider,edgeTtsVoice){
  const scenes=created.scenePlan&&Array.isArray(created.scenePlan.scenes)?created.scenePlan.scenes:[];
  if(!scenes.length)throw new Error('Storyboard scenes were not returned; cannot attach self-hosted voice.');
  await waitForInitialPreview(created.jobId);
@@ -272,26 +535,23 @@ async function addSelfHostedVoice(created,language,style,mithiVoice,provider){
    sessionStorage.setItem(marker,'1');
    return completed;
   };
-  if(provider==='mithi'){
+  if(provider==='mithi'||provider==='edge-tts'){
+   const providerArgs=provider==='edge-tts'?{ttsProvider:'edge-tts',edgeTtsVoice}: {};
    if(speakerDialogueMatches){
-    for(const actor of speakers)await callStudioTool('synthesize_video_scene_voice',{jobId:created.jobId,sceneNumber:scene.sceneNumber,language,style,mithiVoice,characterId:actor.id,startSeconds:Number(actor.dialogueStartSeconds)||0});
-    if(speakers.length>1||speakers.some(actor=>(Number(actor.dialogueStartSeconds)||0)>0))await callStudioTool('mix_video_scene_dialogue',{jobId:created.jobId,sceneNumber:scene.sceneNumber});
-    for(const actor of speakers)await callStudioTool('align_video_scene_lipsync',{jobId:created.jobId,sceneNumber:scene.sceneNumber,characterId:actor.id,language});
-   }else{
-    await callStudioTool('synthesize_video_scene_voice',{jobId:created.jobId,sceneNumber:scene.sceneNumber,language,style,mithiVoice,text:narration});
-   }
-  }else if(speakerDialogueMatches){
-   for(const actor of speakers)await submitAndWait(actor.id,undefined,Number(actor.dialogueStartSeconds)||0);
-   if(speakers.length>1||speakers.some(actor=>(Number(actor.dialogueStartSeconds)||0)>0)){
+    for(const actor of speakers)await callStudioTool('synthesize_video_scene_voice',{jobId:created.jobId,sceneNumber:scene.sceneNumber,language,style,mithiVoice,...providerArgs,characterId:actor.id,startSeconds:Number(actor.dialogueStartSeconds)||0});
     await callStudioTool('mix_video_scene_dialogue',{jobId:created.jobId,sceneNumber:scene.sceneNumber});
     for(const actor of speakers)await callStudioTool('align_video_scene_lipsync',{jobId:created.jobId,sceneNumber:scene.sceneNumber,characterId:actor.id,language});
    }else{
-    await callStudioTool('align_video_scene_lipsync',{jobId:created.jobId,sceneNumber:scene.sceneNumber,characterId:speakers[0].id,language});
+    await callStudioTool('synthesize_video_scene_voice',{jobId:created.jobId,sceneNumber:scene.sceneNumber,language,style,mithiVoice,...providerArgs,text:narration});
    }
+  }else if(speakerDialogueMatches){
+   for(const actor of speakers)await submitAndWait(actor.id,undefined,Number(actor.dialogueStartSeconds)||0);
+   await callStudioTool('mix_video_scene_dialogue',{jobId:created.jobId,sceneNumber:scene.sceneNumber});
+   for(const actor of speakers)await callStudioTool('align_video_scene_lipsync',{jobId:created.jobId,sceneNumber:scene.sceneNumber,characterId:actor.id,language});
   }else{
    await submitAndWait(undefined,narration,0);
   }
-  jobStatus.textContent='Self-hosted voice processed · scene '+(index+1)+' of '+scenes.length+'…';
+  jobStatus.textContent='Speech processed · scene '+(index+1)+' of '+scenes.length+'…';
  }
  await callStudioTool('revise_video_scene',{jobId:created.jobId,sceneNumber:scenes[0].sceneNumber,patch:{}});
  jobStatus.textContent='Self-hosted voice and eligible speaker lip-sync are attached. Audio-backed private re-render queued; refresh status to view it.';
@@ -316,6 +576,7 @@ createJobButton.addEventListener('click',async()=>{
    outputResolution:document.getElementById('resolution').value,
    frameRate:document.getElementById('fps').value,
    renderRuntime:document.getElementById('renderRuntime').value,
+   characterEngine:document.getElementById('characterEngine').value,
    transitionStyle:document.getElementById('transitions').value==='automatic'?'cut':document.getElementById('transitions').value,
    cameraMovement:document.getElementById('camera').value,
    motionIntensity:document.getElementById('motion').value,
@@ -323,7 +584,7 @@ createJobButton.addEventListener('click',async()=>{
    backgroundMusic:document.getElementById('music').value==='none'?'none':'instrumental',
    tone:document.getElementById('style').value+' animation. Keep the same character design across all scenes.',
    creativeInstructions:[document.getElementById('creative-instructions').value.trim(),
-    'Studio production preferences (honour only where supported; never claim unsupported capabilities): '+JSON.stringify({resolution:document.getElementById('resolution').value,fps:Number(document.getElementById('fps').value),renderRuntime:document.getElementById('renderRuntime').value,camera:document.getElementById('camera').value,transitions:document.getElementById('transitions').value,motion:document.getElementById('motion').value,subtitles:document.getElementById('subtitles').value,music:document.getElementById('music').value,visualStyle:document.getElementById('style').value})].filter(Boolean).join('\n'),
+    'Studio production preferences (honour only where supported; never claim unsupported capabilities): '+JSON.stringify({resolution:document.getElementById('resolution').value,fps:Number(document.getElementById('fps').value),renderRuntime:document.getElementById('renderRuntime').value,characterEngine:document.getElementById('characterEngine').value,camera:document.getElementById('camera').value,transitions:document.getElementById('transitions').value,motion:document.getElementById('motion').value,subtitles:document.getElementById('subtitles').value,music:document.getElementById('music').value,visualStyle:document.getElementById('style').value})].filter(Boolean).join('\n'),
    characterName:document.getElementById('character').value.trim()||'Create a character that fits the supplied script and reference.',
    ...(document.getElementById('saved-character').value?{savedCharacterId:document.getElementById('saved-character').value}:{}),
   });
@@ -333,21 +594,21 @@ createJobButton.addEventListener('click',async()=>{
   renderSceneEditor(created.scenePlan,false);
   if(document.getElementById('voice').value==='self-hosted'){
    jobStatus.textContent='Initial private animation queued. Waiting for it to finish before adding self-hosted speech…';
-   voiceResumeContext={created,language,style:document.getElementById('voice-style').value,mithiVoice:document.getElementById('mithi-voice').value,provider:document.getElementById('tts-provider').value};
-   await addSelfHostedVoice(created,voiceResumeContext.language,voiceResumeContext.style,voiceResumeContext.mithiVoice,voiceResumeContext.provider);
+   voiceResumeContext={created,language,style:document.getElementById('voice-style').value,mithiVoice:document.getElementById('mithi-voice').value,provider:document.getElementById('tts-provider').value,edgeTtsVoice:document.getElementById('edge-tts-voice').value};
+   await addSelfHostedVoice(created,voiceResumeContext.language,voiceResumeContext.style,voiceResumeContext.mithiVoice,voiceResumeContext.provider,voiceResumeContext.edgeTtsVoice);
    resumeVoiceButton.style.display='none';voiceResumeContext=null;
   }else{
    jobStatus.textContent='Animation job queued · '+created.jobId+'\nStage: '+created.stage+' · Status: '+created.status+'\nAI-planned scenes · reusable character rig · local frame-by-frame animation · Private preview only.';
   }
- }catch(error){const message=error instanceof Error?error.message:'Could not start animation workflow.';jobStatus.textContent=message+(activeJobId?'\nCurrent private job ID: '+activeJobId+'.':'');if(voiceResumeContext&&voiceResumeContext.provider==='indic-parler'&&(message.includes('Resume voice processing')||message.includes('Initial render is still running')))resumeVoiceButton.style.display='block';}
+ }catch(error){const message=error instanceof Error?error.message:'Could not start animation workflow.';jobStatus.textContent=message+(activeJobId?'\nCurrent private job ID: '+activeJobId+'.':'');if(voiceResumeContext&&(voiceResumeContext.provider==='indic-parler'||voiceResumeContext.provider==='edge-tts')&&(message.includes('Resume voice processing')||message.includes('Initial render is still running')))resumeVoiceButton.style.display='block';}
  finally{createJobButton.disabled=false;}
 });
 resumeVoiceButton.addEventListener('click',async()=>{
  if(!voiceResumeContext)return;
- resumeVoiceButton.disabled=true;jobStatus.textContent='Resuming queued self-hosted speech…';
+ resumeVoiceButton.disabled=true;jobStatus.textContent='Resuming queued speech…';
  try{
   const ctx=voiceResumeContext;
-  await addSelfHostedVoice(ctx.created,ctx.language,ctx.style,ctx.mithiVoice,ctx.provider);
+  await addSelfHostedVoice(ctx.created,ctx.language,ctx.style,ctx.mithiVoice,ctx.provider,ctx.edgeTtsVoice);
   resumeVoiceButton.style.display='none';voiceResumeContext=null;
  }catch(error){jobStatus.textContent=error instanceof Error?error.message:'Could not resume speech processing.';if(jobStatus.textContent.includes('Resume voice processing')||jobStatus.textContent.includes('Initial render is still running'))resumeVoiceButton.style.display='block';}
  finally{resumeVoiceButton.disabled=false;}
