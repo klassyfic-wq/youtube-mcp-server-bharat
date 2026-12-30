@@ -746,3 +746,8 @@ test("HDRI environment supports bounded world-space rotation mapping", async () 
   assert.match(source, /texture_coordinates\.outputs\["Generated"\], hdri_mapping\.inputs\["Vector"\]/);
   assert.match(source, /hdri_mapping\.outputs\["Vector"\], environment\.inputs\["Vector"\]/);
 });
+
+test("MCP render schema accepts bounded HDRI rotation in degrees", async () => {
+  const source = await readFile(new URL("../src/youtube-video-renderer-tools.ts", import.meta.url), "utf8");
+  assert.match(source, /hdriRotation:z\.number\(\)\.min\(-360\)\.max\(360\)\.optional\(\)/);
+});
