@@ -91,8 +91,12 @@ export function validateBlenderScene(scene, options = {}) {
     if ((cue.poleX !== undefined && (!Number.isFinite(cue.poleX) || cue.poleX < -5 || cue.poleX > 5)) || (cue.poleZ !== undefined && (!Number.isFinite(cue.poleZ) || cue.poleZ < 0 || cue.poleZ > 6)) || ((cue.poleX === undefined) !== (cue.poleZ === undefined))) throw new Error("Blender arm IK pole vector must include bounded poleX and poleZ together.");
     return { actorId: cue.actorId === leadActorId ? "lead" : cue.actorId, hand: cue.hand, startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, blendSeconds, targetX: cue.targetX, targetZ: cue.targetZ, ...(cue.poleX === undefined ? {} : { poleX: cue.poleX, poleZ: cue.poleZ }) };
   }).sort((a,b) => a.startSeconds - b.startSeconds) : [];
-  for (let index = 1; index < armTargets.length; index += 1) {
-    if (armTargets[index - 1].actorId === armTargets[index].actorId && armTargets[index - 1].hand === armTargets[index].hand && armTargets[index - 1].endSeconds > armTargets[index].startSeconds) throw new Error("Blender arm IK targets for the same hand must not overlap.");
+  const armTargetEnds = new Map();
+  for (const cue of armTargets) {
+    const key = cue.actorId + ":" + cue.hand;
+    const previousEnd = armTargetEnds.get(key) ?? -Infinity;
+    if (cue.startSeconds < previousEnd) throw new Error("Blender arm IK targets for the same hand must not overlap.");
+    armTargetEnds.set(key, Math.max(previousEnd, cue.endSeconds));
   }
   const legTargets = Array.isArray(scene.legTargets) ? scene.legTargets.map(cue => {
     if (!cue || typeof cue.actorId !== "string" || !/^[a-z0-9_-]{1,64}$/i.test(cue.actorId) ||
@@ -107,8 +111,12 @@ export function validateBlenderScene(scene, options = {}) {
     if ((cue.poleY !== undefined && (!Number.isFinite(cue.poleY) || cue.poleY < -5 || cue.poleY > 5)) || (cue.poleZ !== undefined && (!Number.isFinite(cue.poleZ) || cue.poleZ < 0 || cue.poleZ > 6)) || ((cue.poleY === undefined) !== (cue.poleZ === undefined))) throw new Error("Blender leg IK pole vector must include bounded poleY and poleZ together.");
     return { actorId: cue.actorId === leadActorId ? "lead" : cue.actorId, leg: cue.leg, startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, blendSeconds, targetY: cue.targetY, targetZ: cue.targetZ, ...(cue.poleY === undefined ? {} : { poleY: cue.poleY, poleZ: cue.poleZ }) };
   }).sort((a,b) => a.startSeconds - b.startSeconds) : [];
-  for (let index = 1; index < legTargets.length; index += 1) {
-    if (legTargets[index - 1].actorId === legTargets[index].actorId && legTargets[index - 1].leg === legTargets[index].leg && legTargets[index - 1].endSeconds > legTargets[index].startSeconds) throw new Error("Blender leg IK targets for the same leg must not overlap.");
+  const legTargetEnds = new Map();
+  for (const cue of legTargets) {
+    const key = cue.actorId + ":" + cue.leg;
+    const previousEnd = legTargetEnds.get(key) ?? -Infinity;
+    if (cue.startSeconds < previousEnd) throw new Error("Blender leg IK targets for the same leg must not overlap.");
+    legTargetEnds.set(key, Math.max(previousEnd, cue.endSeconds));
   }
   const handCues = Array.isArray(scene.handCues) ? scene.handCues.map(cue => {
     if (!cue || typeof cue.actorId !== "string" || !/^[a-z0-9_-]{1,64}$/i.test(cue.actorId) ||

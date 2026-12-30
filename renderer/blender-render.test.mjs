@@ -957,3 +957,10 @@ test("rejected bitmap texture datablocks are cleaned up when unreferenced", asyn
   assert.match(source, /image = None\s+try:\s+image = bpy\.data\.images\.load\(resolved_path, check_existing=True\)/);
   assert.match(source, /if image is not None and image\.users == 0:\s+bpy\.data\.images\.remove\(image\)/);
 });
+
+test("Blender IK overlap validation catches nested intervals separated by other actors", () => {
+  const arm = (actorId, startSeconds, endSeconds) => ({ actorId, hand: "left", startSeconds, endSeconds, targetX: -1, targetZ: 2 });
+  const leg = (actorId, startSeconds, endSeconds) => ({ actorId, leg: "left", startSeconds, endSeconds, targetY: 0, targetZ: 0.5 });
+  assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "other", name: "Other" }], armTargets: [arm("lead", 0, 2.5), arm("other", 0.5, 0.8), arm("lead", 1, 1.5)] }, { durationSeconds: 3 }), /arm IK targets for the same hand must not overlap/);
+  assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "other", name: "Other" }], legTargets: [leg("lead", 0, 2.5), leg("other", 0.5, 0.8), leg("lead", 1, 1.5)] }, { durationSeconds: 3 }), /leg IK targets for the same leg must not overlap/);
+});
