@@ -664,3 +664,24 @@ test('Blender materials load optional tangent-space normal and bitmap roughness 
   assert.match(source, /bitmap roughness texture/);
   assert.match(source, /roughness_image\.colorspace_settings\.name = "Non-Color"/);
 });
+
+test("Blender texture maps report missing or corrupt local assets and retain procedural fallback", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /def load_non_color_image\(texture_path, label\):/);
+  assert.match(source, /os\.path\.realpath\(texture_path\)/);
+  assert.match(source, /using procedural fallback/);
+  assert.match(source, /unable to load .* map/);
+  assert.match(source, /image\.colorspace_settings\.name = "Non-Color"/);
+});
+
+test("Blender HDRI failures fall back to procedural world lighting", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /environment_image\.size\[0\] < 16/);
+  assert.match(source, /using procedural world background/);
+  assert.match(source, /unable to load HDRI/);
+});
+
+test("Blender adapter expects at least two frames like the scene script", async () => {
+  const source = await readFile(new URL("./blender-render.mjs", import.meta.url), "utf8");
+  assert.match(source, /Math\.max\(2, Math\.ceil\(config\.durationSeconds \* config\.fps\)\)/);
+});
