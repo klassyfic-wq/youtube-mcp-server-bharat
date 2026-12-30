@@ -648,7 +648,10 @@ if suspension.get("enabled"):
         for wheel, axle, side in wheel_objects:
             wheel.location.z = 0.38 + corner_offsets[(axle, side)] * 0.72
             wheel.keyframe_insert(data_path="location", frame=frame)
-            wheel.rotation_euler[2] = math.sin(time_value * 3.5 + axle * 0.4) * 0.08
+            # Spin around the wheel axle (local Y after the cylinder's X=90° mount);
+            # front axle also receives a small deterministic steering oscillation.
+            wheel.rotation_euler[1] = time_value * 3.5
+            wheel.rotation_euler[2] = math.sin(time_value * 1.7 + side * 0.35) * 0.08 if axle == 1 else 0.0
             wheel.keyframe_insert(data_path="rotation_euler", frame=frame)
 
 # Reusable prop objects are animated on a deterministic contact timeline.
