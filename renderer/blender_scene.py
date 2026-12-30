@@ -580,22 +580,38 @@ if suspension.get("enabled"):
             wheel_objects.append((wheel, axle, side))
     # Integrate a bounded quarter-car spring-damper response against a repeatable road input.
     dt = 1.0 / float(fps)
-    displacement = 0.0
-    velocity = 0.0
     wheel_travel = max(0.04, min(0.35, float(suspension.get("travel", 0.18))))
+    corner_states = {(axle, side): {"displacement": 0.0, "velocity": 0.0}
+                     for _, axle, side in wheel_objects}
+    base_chassis_z = 0.78
     for frame in range(frames):
         time_value = frame * dt
-        road = 0.045 * math.sin(time_value * 5.2) + 0.025 * math.sin(time_value * 9.1 + 0.7)
-        acceleration = stiffness * (road - displacement) - damping * velocity
-        velocity += acceleration * dt
-        displacement += velocity * dt
-        displacement = max(-wheel_travel, min(wheel_travel, displacement))
-        chassis.location.z = 0.78 + displacement
+        corner_offsets = {}
+        for axle in (-1, 1):
+            for side in (-1, 1):
+                state = corner_states[(axle, side)]
+                phase = time_value * 5.2 + axle * 0.63 + side * 0.47
+                road = 0.045 * math.sin(phase) + 0.025 * math.sin(time_value * 9.1 + axle * 0.8 - side * 0.55)
+                acceleration = stiffness * (road - state["displacement"]) - damping * state["velocity"]
+                state["velocity"] += acceleration * dt
+                state["displacement"] += state["velocity"] * dt
+                state["displacement"] = max(-wheel_travel, min(wheel_travel, state["displacement"]))
+                corner_offsets[(axle, side)] = state["displacement"]
+        average = sum(corner_offsets.values()) / 4.0
+        front = (corner_offsets[(1, -1)] + corner_offsets[(1, 1)]) * 0.5
+        rear = (corner_offsets[(-1, -1)] + corner_offsets[(-1, 1)]) * 0.5
+        left = (corner_offsets[(-1, -1)] + corner_offsets[(1, -1)]) * 0.5
+        right = (corner_offsets[(-1, 1)] + corner_offsets[(1, 1)]) * 0.5
+        chassis.location.z = base_chassis_z + average
+        chassis.rotation_euler[1] = max(-0.12, min(0.12, (rear - front) / wheel_base))
+        chassis.rotation_euler[0] = max(-0.12, min(0.12, (right - left) / track_width))
         chassis.keyframe_insert(data_path="location", frame=frame)
+        chassis.keyframe_insert(data_path="rotation_euler", frame=frame)
         for wheel, axle, side in wheel_objects:
-            phase = time_value * 3.5 + axle * 0.4 + side * 0.2
-            wheel.location.z = 0.38 + displacement * 0.28 + 0.025 * math.sin(phase)
+            wheel.location.z = 0.38 + corner_offsets[(axle, side)] * 0.72
             wheel.keyframe_insert(data_path="location", frame=frame)
+            wheel.rotation_euler[2] = math.sin(time_value * 3.5 + axle * 0.4) * 0.08
+            wheel.keyframe_insert(data_path="rotation_euler", frame=frame)
 
 # Reusable prop objects are animated on a deterministic contact timeline.
 prop_objects = {}
