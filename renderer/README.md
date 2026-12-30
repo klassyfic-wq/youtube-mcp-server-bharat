@@ -205,3 +205,8 @@ The Studio panel exposes CPU Cycles sample count (12–128), denoising, adaptive
 ### Procedural material detail controls
 
 Studio can tune the procedural noise scale, tangent-space normal strength and roughness texture variation per render. The renderer clamps these values before building the material node graphs, preserving the self-contained procedural workflow without downloaded texture assets.
+
+
+### Volumetric lighting controls
+
+The volumetric atmosphere supports bounded density, forward/backward scattering anisotropy (-0.8 to 0.8) and emission strength (0–2). These settings are applied to Blender Principled Volume when the fog domain is enabled; emission defaults to zero to avoid washing out the scene.
