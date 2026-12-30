@@ -349,7 +349,8 @@ export async function renderBlenderScene({ scene, durationSeconds, width, height
   const configPath = path.join(workDir, "blender-scene.json");
   await writeFile(configPath, JSON.stringify({ ...config, outputDir }), { mode: 0o600 });
   const scriptPath = process.env.BLENDER_SCENE_SCRIPT || path.join(ROOT, "blender_scene.py");
-  await stat(scriptPath).catch(() => { throw new Error("Blender scene script is missing from the renderer image."); });
+  const scriptStat = await stat(scriptPath).catch(() => null);
+  if (!scriptStat || !scriptStat.isFile()) throw new Error("Blender scene script is missing or is not a regular file in the renderer image.");
   await run(process.env.BLENDER_BIN || "blender", [
     "--background", "--factory-startup", "--disable-autoexec", "--python-exit-code", "1", "--python", scriptPath, "--", configPath
   ], timeoutMs);
