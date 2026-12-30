@@ -751,3 +751,9 @@ test("MCP render schema accepts bounded HDRI rotation in degrees", async () => {
   const source = await readFile(new URL("../src/youtube-video-renderer-tools.ts", import.meta.url), "utf8");
   assert.match(source, /hdriRotation:z\.number\(\)\.min\(-360\)\.max\(360\)\.optional\(\)/);
 });
+
+test("HDRI image datablocks keep scene-linear color separate from Non-Color maps", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /environment_image = bpy\.data\.images\.load\(resolved_hdri_path, check_existing=False\)/);
+  assert.match(source, /image\.colorspace_settings\.name = "Non-Color"/);
+});
