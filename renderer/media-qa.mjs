@@ -84,8 +84,13 @@ export async function inspectMediaFile({file,expected={},ffprobeBin=process.env.
  let audioWindowRmsDb=[];
  if(audio){
   const windowResult=await execute(ffmpegBin,["-hide_banner","-i",file,"-map","0:a:0","-vn","-af","aresample=44100,asetnsamples=n=44100:p=1,astats=metadata=1:reset=1,ametadata=print:key=lavfi.astats.Overall.RMS_level","-f","null","-"],180000);
-  audioWindowRmsDb=[...windowResult.stderr.matchAll(/lavfi\.astats\.Overall\.RMS_level=(-?Infinity|-?[0-9.]+)/g)]
-   .map(match=>Number(match[1])).filter(value=>Number.isFinite(value));
+   let currentWindowTime=null;
+   for(const line of windowResult.stderr.split(/\r?\n/)){
+    const timeMatch=line.match(/pts_time:([0-9.]+)/);
+    if(timeMatch)currentWindowTime=Number(timeMatch[1]);
+    const rmsMatch=line.match(/lavfi\.astats\.Overall\.RMS_level=(-?Infinity|-?[0-9.]+)/);
+    if(rmsMatch){const rms=Number(rmsMatch[1]);if(Number.isFinite(rms))audioWindowRmsDb.push({timeSeconds:Number.isFinite(currentWindowTime)?currentWindowTime:audioWindowRmsDb.length,rmsDb:rms});}
+   }
  }
  const loudnessResult=audio?await execute(ffmpegBin,["-hide_banner","-i",file,"-map","0:a:0","-vn","-af","ebur128=peak=true","-f","null","-"],180000):{stderr:""};
  const integratedMatch=loudnessResult.stderr.match(/\bI:\s*(-?[0-9.]+)\s*LUFS/i);
@@ -97,12 +102,16 @@ export async function inspectMediaFile({file,expected={},ffprobeBin=process.env.
   truePeakDbfs:truePeakMatch?Number(truePeakMatch[1]):null
  }:null;
  const minAudioWindowRmsDb=Number.isFinite(expected.minAudioWindowRmsDb)?Math.max(-90,Math.min(-10,expected.minAudioWindowRmsDb)):-55;
- const quietAudioWindows=audioWindowRmsDb.filter(value=>value<minAudioWindowRmsDb);
+ const quietAudioWindows=audioWindowRmsDb.filter(window=>window.rmsDb<minAudioWindowRmsDb);
+ let currentQuietRun=0,longestQuietRun=0;
+ for(const window of audioWindowRmsDb){if(window.rmsDb<minAudioWindowRmsDb){currentQuietRun++;longestQuietRun=Math.max(longestQuietRun,currentQuietRun);}else currentQuietRun=0;}
  const audioWindowStats=audioWindowRmsDb.length?{
   sampleCount:audioWindowRmsDb.length,
-  minRmsDb:Number(Math.min(...audioWindowRmsDb).toFixed(2)),
-  meanRmsDb:Number((audioWindowRmsDb.reduce((sum,value)=>sum+value,0)/audioWindowRmsDb.length).toFixed(2)),
+  minRmsDb:Number(Math.min(...audioWindowRmsDb.map(window=>window.rmsDb)).toFixed(2)),
+  meanRmsDb:Number((audioWindowRmsDb.reduce((sum,window)=>sum+window.rmsDb,0)/audioWindowRmsDb.length).toFixed(2)),
   quietWindowCount:quietAudioWindows.length,
+  longestQuietRunWindows:longestQuietRun,
+  quietWindows:quietAudioWindows.map(window=>({timeSeconds:Number(window.timeSeconds.toFixed(3)),rmsDb:Number(window.rmsDb.toFixed(2))})),
   quietThresholdDb:minAudioWindowRmsDb
  }:null;
  const maxBlackSegments=Number.isInteger(expected.maxBlackSegments)?Math.max(0,Math.min(100,expected.maxBlackSegments)):0;
@@ -113,5 +122,6 @@ export async function inspectMediaFile({file,expected={},ffprobeBin=process.env.
  check("audio_clipping",Boolean(audio)&&Number.isFinite(peakDb)&&peakDb<=-0.1,`Measured audio peak ${Number.isFinite(peakDb)?peakDb.toFixed(2):"silent or unknown"} dBFS; expected at or below -0.1 dBFS.`);
  if(Number.isFinite(expected.maxSilenceSeconds)) check("long_audio_silence",Boolean(audio)&&maxSilenceSeconds<=Math.max(0,expected.maxSilenceSeconds),`Longest detected audio silence is ${maxSilenceSeconds.toFixed(2)}s; maximum is ${Math.max(0,expected.maxSilenceSeconds)}s.`);
  if(Number.isInteger(expected.maxQuietAudioWindows)) check("quiet_audio_windows",Boolean(audio)&&audioWindowStats!==null&&quietAudioWindows.length<=Math.max(0,expected.maxQuietAudioWindows),`Detected ${quietAudioWindows.length} one-second audio windows below ${minAudioWindowRmsDb} dBFS; maximum is ${Math.max(0,expected.maxQuietAudioWindows)}.`);
+ if(Number.isInteger(expected.maxConsecutiveQuietAudioWindows)) check("consecutive_quiet_audio_windows",Boolean(audio)&&audioWindowStats!==null&&longestQuietRun<=Math.max(0,expected.maxConsecutiveQuietAudioWindows),`Longest consecutive quiet run is ${longestQuietRun} one-second windows below ${minAudioWindowRmsDb} dBFS; maximum is ${Math.max(0,expected.maxConsecutiveQuietAudioWindows)}.`);
  return {status:checks.every(item=>item.status==="pass")?"pass":"fail",durationSeconds:duration,diagnostics:{blackSegments,frozenSegments:frozenSegmentsDetail,silenceSegments,visualLuminance,visualContrast,audioWindowStats,loudnessStats},video:video?{codec:video.codec_name,width:video.width,height:video.height,fps:numericFps(video.avg_frame_rate||video.r_frame_rate)}:null,audio:audio?{codec:audio.codec_name,sampleRate:audio.sample_rate,channels:audio.channels,meanVolumeDb:Number.isFinite(meanDb)?meanDb:null,peakDb:Number.isFinite(peakDb)?peakDb:null,maxSilenceSeconds}:null,checks};
 }

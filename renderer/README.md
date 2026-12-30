@@ -239,3 +239,6 @@ Generated meshes without existing UV layers are smart-unwrapped independently be
 ### Per-window audio continuity diagnostics
 
 The final media QA pass also runs a one-second-window RMS scan (asetnsamples + astats) so a loud music bed cannot conceal short quiet/dropout windows in the whole-file mean. The scan reports sample count, minimum and mean window RMS, and the count below the configurable threshold. It is diagnostic-only by default to preserve intentional pauses and quiet sound design. Set `MEDIA_QA_MAX_QUIET_AUDIO_WINDOWS` to an integer from 0–3600 on the renderer to enable a hard budget; optionally set `MEDIA_QA_MIN_WINDOW_RMS_DB` (-90 to -10 dBFS, default -55) to tune what counts as a quiet window. This gate is technical and cannot determine whether dialogue is intelligible or music is artistically balanced.
+
+
+Per-window RMS diagnostics retain quiet-window timestamps and report the longest consecutive quiet run. Set `MEDIA_QA_MAX_CONSECUTIVE_QUIET_AUDIO_WINDOWS` (0–3600) to enable a hard gate for sustained dropouts; the total quiet-window budget remains independently configurable. This distinguishes isolated pauses from sustained low-level sections, but does not identify speech or assess intelligibility.

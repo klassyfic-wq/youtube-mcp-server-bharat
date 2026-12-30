@@ -188,6 +188,8 @@ test("media QA reports one-second audio RMS windows and enforces optional quiet-
     });
     assert.equal(result.diagnostics.audioWindowStats.sampleCount, 2);
     assert.equal(result.diagnostics.audioWindowStats.quietWindowCount, 1);
+    assert.equal(result.diagnostics.audioWindowStats.longestQuietRunWindows, 1);
+    assert.deepEqual(result.diagnostics.audioWindowStats.quietWindows, [{ timeSeconds: 1, rmsDb: -68 }]);
     assert.equal(result.checks.find(item => item.name === "quiet_audio_windows").status, "fail");
   } finally {
     await rm(directory, { recursive: true, force: true });
@@ -231,4 +233,18 @@ test("media QA reports EBU R128 integrated loudness, loudness range and true pea
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+
+test("media QA rejects sustained consecutive quiet-window dropouts", async () => {
+ const directory=await mkdtemp(path.join(tmpdir(),"klassyfic-media-qa-rms-run-"));
+ try{
+  const commands=await createQaCommands(directory,"-24.0","-1.0");
+  const original=await readFile(commands.ffmpeg,"utf8");
+  await writeFile(commands.ffmpeg,original+'\\necho "frame:0 pts_time:0.000" >&2\\necho "lavfi.astats.Overall.RMS_level=-22.0" >&2\\necho "frame:1 pts_time:1.000" >&2\\necho "lavfi.astats.Overall.RMS_level=-68.0" >&2\\necho "frame:2 pts_time:2.000" >&2\\necho "lavfi.astats.Overall.RMS_level=-70.0" >&2\\n');
+  const result=await inspectMediaFile({file:path.join(directory,"dropout.mp4"),expected:{minAudioWindowRmsDb:-55,maxConsecutiveQuietAudioWindows:1},ffprobeBin:commands.ffprobe,ffmpegBin:commands.ffmpeg});
+  assert.equal(result.diagnostics.audioWindowStats.longestQuietRunWindows,2);
+  assert.equal(result.diagnostics.audioWindowStats.quietWindows[0].timeSeconds,1);
+  assert.equal(result.checks.find(item=>item.name==="consecutive_quiet_audio_windows").status,"fail");
+ }finally{await rm(directory,{recursive:true,force:true});}
 });

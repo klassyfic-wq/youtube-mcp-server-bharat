@@ -618,6 +618,12 @@ async function render(jobId, manifest, edits = {}) {
       qaExpected.minAudioWindowRmsDb = Number.isFinite(Number(process.env.MEDIA_QA_MIN_WINDOW_RMS_DB))
         ? Math.max(-90, Math.min(-10, Number(process.env.MEDIA_QA_MIN_WINDOW_RMS_DB))) : -55;
     }
+    const consecutiveQuietBudget = Number(process.env.MEDIA_QA_MAX_CONSECUTIVE_QUIET_AUDIO_WINDOWS);
+    if (Number.isInteger(consecutiveQuietBudget) && consecutiveQuietBudget >= 0 && consecutiveQuietBudget <= 3600) {
+      qaExpected.maxConsecutiveQuietAudioWindows = consecutiveQuietBudget;
+      qaExpected.minAudioWindowRmsDb = Number.isFinite(Number(process.env.MEDIA_QA_MIN_WINDOW_RMS_DB))
+        ? Math.max(-90, Math.min(-10, Number(process.env.MEDIA_QA_MIN_WINDOW_RMS_DB))) : -55;
+    }
     const qa = await inspectMediaFile({ file: localOutput, expected: qaExpected });
     if (qa.status !== "pass") throw new Error("Automated media QA failed: " + qa.checks.filter(item => item.status === "fail").map(item => item.name + ": " + item.details).join("; "));
     const bytes = await readFile(localOutput);
