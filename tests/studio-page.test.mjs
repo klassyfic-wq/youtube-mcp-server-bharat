@@ -136,3 +136,11 @@ test("Studio soundscape editor validates fade-in against an explicitly configure
   const source = await (await import("node:fs/promises")).readFile(new URL("../src/studio-page.ts", import.meta.url), "utf8");
   assert.match(source, /fade-in cannot exceed the configured track duration/);
 });
+
+
+test("Studio exposes editable two-bone leg IK foot targets", async () => {
+ const source=await (await import("node:fs/promises")).readFile(new URL("../src/studio-page.ts",import.meta.url),"utf8");
+ assert.match(source,/Advanced leg IK · planted foot target/);
+ assert.match(source,/legTargets:legIkEnabled\.checked/);
+ assert.match(source,/Knee pole depth/);
+});
