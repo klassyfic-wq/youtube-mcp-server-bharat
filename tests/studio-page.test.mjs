@@ -112,3 +112,15 @@ test("Studio arm IK editor exposes elbow pole position controls", async () => {
   assert.match(source, /poleX:Number\(ikPoleX.value\)/);
   assert.match(source, /poleZ:Number\(ikPoleZ.value\)/);
 });
+
+test("Studio prop grip editor exposes bounded palm-local offset and rotation controls", async () => {
+  const source = await (await import("node:fs/promises")).readFile(new URL("../src/studio-page.ts", import.meta.url), "utf8");
+  assert.match(source, /3D prop contact · palm alignment/);
+  assert.match(source, /Grip offset X/);
+  assert.match(source, /Grip offset Y/);
+  assert.match(source, /Grip offset Z/);
+  assert.match(source, /Grip rotation X°/);
+  assert.match(source, /gripOffset:\[Number\(gripFields\.x\.value\)/);
+  assert.match(source, /gripRotation:\[Number\(gripFields\.rx\.value\)/);
+  assert.match(source, /value\*Math\.PI\/180/);
+});
