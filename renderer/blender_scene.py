@@ -4,7 +4,7 @@ import math
 import os
 import random
 import sys
-from mathutils import Vector
+from mathutils import Vector, Matrix, Euler
 
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 if len(args) != 1:
@@ -1022,12 +1022,18 @@ for prop_id, prop in prop_objects.items():
                 previous.keyframe_insert(data_path="influence", frame=end_frame)
             scene.frame_set(start_frame)
             bpy.context.view_layer.update()
-            if not previous_constraints:
-                prop.location = hand_target.matrix_world.translation.copy()
-                prop.keyframe_insert(data_path="location", frame=start_frame)
-                bpy.context.view_layer.update()
-            prop_world_at_grip = prop.matrix_world.copy()
+            # Grip transforms are palm-local: wrist rotation now carries both
+            # prop position and orientation, including receiver-side transfers.
+            offset = interaction.get("gripOffset", [0.0, 0.0, 0.0])
+            rotation = interaction.get("gripRotation", [0.0, 0.0, 0.0])
+            local_grip = Matrix.Translation(Vector(offset)) @ Euler(tuple(rotation), "XYZ").to_matrix().to_4x4()
             hand_world_at_grip = hand_target.matrix_world.copy()
+            if not previous_constraints:
+                prop.matrix_world = hand_world_at_grip @ local_grip
+                prop.keyframe_insert(data_path="location", frame=start_frame)
+                prop.keyframe_insert(data_path="rotation_euler", frame=start_frame)
+                bpy.context.view_layer.update()
+            prop_world_at_grip = hand_world_at_grip @ local_grip
             scene.frame_set(0)
             bpy.context.view_layer.update()
             constraint = prop.constraints.new(type="CHILD_OF")
