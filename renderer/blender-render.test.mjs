@@ -851,3 +851,9 @@ test("Blender render worker disables startup auto-execution", async () => {
   const source = await readFile(new URL("./blender-render.mjs", import.meta.url), "utf8");
   assert.match(source, /"--factory-startup", "--disable-autoexec"/);
 });
+
+test("Blender adapter rejects a scene script path that is not a regular file", async () => {
+  const source = await readFile(new URL("./blender-render.mjs", import.meta.url), "utf8");
+  assert.match(source, /const scriptStat = await stat\(scriptPath\)\.catch\(\(\) => null\)/);
+  assert.match(source, /!scriptStat\.isFile\(\)/);
+});
