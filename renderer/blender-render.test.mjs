@@ -60,6 +60,32 @@ test("Blender cast validation rejects duplicate IDs, invalid timing and more tha
   assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }] }, { durationSeconds: 3 }), /up to three additional cast members/);
 });
 
+test("Blender arm IK targets are bounded, actor-scoped and non-overlapping", () => {
+  const value = validateBlenderScene({
+    ...base,
+    actors: [{ id: "friend" }],
+    armTargets: [
+      { actorId: "lead", hand: "right", startSeconds: 0.2, endSeconds: 1.2, targetX: 1.2, targetZ: 2.1 },
+      { actorId: "friend", hand: "left", startSeconds: 1.2, endSeconds: 2.2, targetX: -1.1, targetZ: 2.4 }
+    ]
+  }, { durationSeconds: 3 });
+  assert.equal(value.armTargets[0].actorId, "lead");
+  assert.equal(value.armTargets[1].actorId, "friend");
+  assert.throws(() => validateBlenderScene({ ...base, armTargets: [{ actorId: "missing", hand: "right", startSeconds: 0, endSeconds: 1, targetX: 0, targetZ: 2 }] }, { durationSeconds: 3 }), /actor that is not present/);
+  assert.throws(() => validateBlenderScene({ ...base, armTargets: [{ actorId: "lead", hand: "right", startSeconds: 0, endSeconds: 1, targetX: 8, targetZ: 2 }] }, { durationSeconds: 3 }), /arm IK target/);
+  assert.throws(() => validateBlenderScene({ ...base, armTargets: [
+    { actorId: "lead", hand: "right", startSeconds: 0, endSeconds: 1.5, targetX: 1, targetZ: 2 },
+    { actorId: "lead", hand: "right", startSeconds: 1, endSeconds: 2, targetX: 1, targetZ: 2 }
+  ] }, { durationSeconds: 3 }), /must not overlap/);
+});
+
+test("Blender scene script solves two-bone arm targets for lead and cast rigs", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /def solve_two_bone_arm\(side, target_x, target_z/);
+  assert.match(source, /ik_shoulder, ik_elbow = solve_two_bone_arm/);
+  assert.match(source, /arm_target\["targetX"\], arm_target\["targetZ"\]/);
+});
+
 test("Blender prop approach cues resolve against animated wrist transforms", async () => {
   const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
   assert.match(source, /Resolve approach\/reach\/touch positions against the animated wrist transforms/);
