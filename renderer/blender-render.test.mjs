@@ -60,6 +60,33 @@ test("Blender cast validation rejects duplicate IDs, invalid timing and more tha
   assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }] }, { durationSeconds: 3 }), /up to three additional cast members/);
 });
 
+test("Blender camera paths validate bounded smooth waypoint choreography", () => {
+  const cameraPathCues = [{
+    startSeconds: 0.2, endSeconds: 2.8,
+    waypoints: [
+      { x: 6, y: -11, z: 5, targetX: 0, targetY: 0, targetZ: 2, zoom: 1 },
+      { x: 4, y: -9, z: 4, targetX: 1, targetY: 0, targetZ: 2.2, zoom: 1.2 },
+      { x: 7, y: -12, z: 5.5, targetX: -1, targetY: 0, targetZ: 2, zoom: 0.95 }
+    ]
+  }];
+  const value = validateBlenderScene({ ...base, cameraPathCues }, { durationSeconds: 3 });
+  assert.equal(value.cameraPathCues[0].waypoints.length, 3);
+  assert.equal(value.cameraPathCues[0].waypoints[1].zoom, 1.2);
+  assert.throws(() => validateBlenderScene({ ...base, cameraPathCues: [{ startSeconds: 0, endSeconds: 1, waypoints: [{ x: 0, y: 0, z: 1, targetX: 0, targetY: 0, targetZ: 0 }] }] }, { durationSeconds: 3 }), /camera path cue/);
+  assert.throws(() => validateBlenderScene({ ...base, cameraPathCues: [{ startSeconds: 0, endSeconds: 1, waypoints: [{ x: 30, y: 0, z: 1, targetX: 0, targetY: 0, targetZ: 0 }, { x: 0, y: 0, z: 1, targetX: 0, targetY: 0, targetZ: 0 }] }] }, { durationSeconds: 3 }), /waypoint/);
+  assert.throws(() => validateBlenderScene({ ...base, cameraPathCues: [
+    { startSeconds: 0, endSeconds: 2, waypoints: [{ x: 1, y: -5, z: 2, targetX: 0, targetY: 0, targetZ: 0 }, { x: 2, y: -5, z: 2, targetX: 0, targetY: 0, targetZ: 0 }] },
+    { startSeconds: 1, endSeconds: 3, waypoints: [{ x: 1, y: -5, z: 2, targetX: 0, targetY: 0, targetZ: 0 }, { x: 2, y: -5, z: 2, targetX: 0, targetY: 0, targetZ: 0 }] }
+  ] }, { durationSeconds: 3 }), /must not overlap/);
+});
+
+test("Blender scene script samples camera path transforms with eased waypoint interpolation", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /def camera_path_sample\(cue, time_seconds\)/);
+  assert.match(source, /path_pose = camera_path_sample\(camera_path, t\)/);
+  assert.match(source, /camera_location = camera_location\.lerp\(path_location, path_weight\)/);
+});
+
 test("Blender arm IK targets are bounded, actor-scoped and non-overlapping", () => {
   const value = validateBlenderScene({
     ...base,
