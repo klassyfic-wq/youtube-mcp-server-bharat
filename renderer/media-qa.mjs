@@ -55,7 +55,7 @@ export async function inspectMediaFile({file,expected={},ffprobeBin=process.env.
   return starts.map((start,index)=>({startSeconds:start,endSeconds:ends[index]?.time??null,durationSeconds:ends[index]?.duration??null}));
  };
  const blackSegments=parseSegments(/black_start:\s*([0-9.]+)/g,/black_end:\s*([0-9.]+)\s+black_duration:\s*([0-9.]+)/g);
- const frozenSegmentsDetail=parseSegments(/freeze_start:\s*([0-9.]+)/g,/freeze_end:\s*([0-9.]+)\s+freeze_duration:\s*([0-9.]+)/g);
+ const frozenSegmentsDetail=parseSegments(/freeze_start:\s*([0-9.]+)/g,/freeze_end:\s*([0-9.]+)\s*\|?\s*freeze_duration:\s*([0-9.]+)/g);
  const silenceSegments=parseSegments(/silence_start:\s*([0-9.]+)/g,/silence_end:\s*([0-9.]+)\s*\|\s*silence_duration:\s*([0-9.]+)/g);
  const blackFrames=blackSegments.length;
  const frozenSegments=frozenSegmentsDetail.length;
