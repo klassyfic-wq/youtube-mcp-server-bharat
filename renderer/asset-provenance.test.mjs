@@ -64,3 +64,8 @@ test("canonical Creative Commons license URLs accept optional trailing slash onl
  const wrongPath={...valid,licenseUrl:"https://creativecommons.org/licenses/by/4.0/extra/"};
  assert.throws(()=>normalizeAssetProvenance([wrongPath]),/does not match the declared CC-BY-4.0/);
 });
+
+test("canonical license URL validation rejects non-standard ports", () => {
+ const nonStandardPort={...valid,licenseUrl:"https://creativecommons.org:8443/licenses/by/4.0/"};
+ assert.throws(()=>normalizeAssetProvenance([nonStandardPort]),/does not match the declared CC-BY-4.0/);
+});

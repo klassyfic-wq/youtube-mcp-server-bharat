@@ -38,7 +38,7 @@ export function normalizeAssetProvenance(input){
   const canonicalLicenseUrl=CANONICAL_LICENSE_URLS[license];
   if(canonicalLicenseUrl){
    const supplied=new URL(licenseUrl),canonical=new URL(canonicalLicenseUrl);
-   if(supplied.hostname!==canonical.hostname||supplied.pathname.replace(/\/$/,"")!==canonical.pathname.replace(/\/$/,""))throw new Error("License URL does not match the declared "+license+" identifier.");
+   if(supplied.origin!==canonical.origin||supplied.pathname.replace(/\/$/,"")!==canonical.pathname.replace(/\/$/,""))throw new Error("License URL does not match the declared "+license+" identifier.");
   }
   const sourceUrl=httpsUrl(item.sourceUrl,"source URL",{required:true});
   const sha256=cleanText(item.sha256,64,"asset SHA-256",{required:true});
