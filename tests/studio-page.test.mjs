@@ -173,3 +173,12 @@ test("Studio validates all camera path position, focus and zoom coordinates", as
  assert.match(source,/point\.targetZ > 20/);
  assert.match(source,/point\.zoom > 1\.6/);
 });
+
+
+test("Studio exposes bounded advanced dialogue ducking controls", async () => {
+  const source = await readFile(new URL("../src/studio-page.ts", import.meta.url), "utf8");
+  assert.match(source, /Advanced dialogue ducking/);
+  assert.match(source, /duckingControls\[key\]=input/);
+  assert.match(source, /duckingSettings/);
+  assert.match(source, /Dialogue ducking controls are outside supported bounds/);
+});
