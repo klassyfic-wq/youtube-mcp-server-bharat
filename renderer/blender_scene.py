@@ -26,8 +26,13 @@ scene.render.resolution_y = int(cfg["height"])
 scene.render.resolution_percentage = 100
 scene.render.engine = "CYCLES"
 scene.cycles.device = "CPU"
-scene.cycles.samples = 12
-scene.cycles.use_denoising = True
+render_quality = cfg.get("renderFx", {}).get("renderQuality", {}) if isinstance(cfg.get("renderFx", {}).get("renderQuality", {}), dict) else {}
+scene.cycles.samples = max(12, min(128, int(render_quality.get("samples", 32))))
+scene.cycles.use_denoising = bool(render_quality.get("denoise", True))
+if hasattr(scene.cycles, "use_adaptive_sampling"):
+    scene.cycles.use_adaptive_sampling = bool(render_quality.get("adaptiveSampling", True))
+if hasattr(scene.cycles, "adaptive_threshold"):
+    scene.cycles.adaptive_threshold = max(0.005, min(0.1, float(render_quality.get("noiseThreshold", 0.02))))
 scene.render.threads_mode = "FIXED"
 scene.render.threads = max(1, min(4, os.cpu_count() or 2))
 scene.render.image_settings.file_format = "PNG"
