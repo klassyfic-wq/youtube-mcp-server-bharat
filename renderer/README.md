@@ -231,3 +231,6 @@ The Blender scene renderer uses bounded CPU Cycles path tracing (12–128 config
 
 
 The Blender scene script requires Blender 3.0 or newer. It selects AgX color management when available and falls back to Filmic on earlier supported Blender builds, so the Debian-packaged runtime does not fail on an unavailable AgX transform.
+
+
+Generated meshes without existing UV layers are smart-unwrapped independently before rendering, so mounted tangent-space normal and roughness maps have usable per-object UV coordinates. UV unwrap failures are isolated to the affected mesh and reported as warnings rather than aborting the entire scene.
