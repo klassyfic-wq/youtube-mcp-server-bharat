@@ -699,3 +699,12 @@ test("Bitmap normal maps feed the bump normal input so they survive final BSDF w
   assert.match(source, /links\.new\(bump\.outputs\["Normal"\], bsdf\.inputs\["Normal"\]\)/);
   assert.doesNotMatch(source, /links\.new\(tangent_normal\.outputs\["Normal"\], bsdf\.inputs\["Normal"\]\)/);
 });
+
+test("Cycles renderer uses bounded CPU path-tracing quality and compatible denoising", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /scene\.cycles\.denoiser = "OPENIMAGEDENOISE"/);
+  assert.match(source, /\("max_bounces", 8\)/);
+  assert.match(source, /\("diffuse_bounces", 3\)/);
+  assert.match(source, /\("glossy_bounces", 4\)/);
+  assert.match(source, /scene\.cycles\.use_light_tree = True/);
+});
