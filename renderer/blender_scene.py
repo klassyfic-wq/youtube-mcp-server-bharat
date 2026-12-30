@@ -1071,12 +1071,31 @@ for prop_id, prop in prop_objects.items():
             for next_item in interactions[interaction_index + 1:]
             if next_item["state"] in ("grip", "transfer")
         ), frames - 1)
-        scene.frame_set(max(0, end_frame - 1))
+        actor_id = interaction.get("actorId", "lead")
+        hand_name = "left" if interaction.get("hand") == "left" else "right"
+        hand_target = hand_targets[actor_id][hand_name]
+        # Sample the animated wrist immediately before detachment. The released
+        # prop inherits the hand's measured world-space velocity instead of a
+        # fixed throw vector, so catches, handoffs and moving-arm releases agree.
+        previous_sample_frame = max(0, end_frame - 2)
+        release_sample_frame = max(0, end_frame - 1)
+        scene.frame_set(previous_sample_frame)
         bpy.context.view_layer.update()
+        previous_hand_position = hand_target.matrix_world.translation.copy()
+        scene.frame_set(release_sample_frame)
+        bpy.context.view_layer.update()
+        release_hand_position = hand_target.matrix_world.translation.copy()
         position = prop.matrix_world.translation.copy()
         prop.location = position
         prop.keyframe_insert(data_path="location", frame=end_frame)
-        velocity = Vector((0.10 if interaction.get("hand") == "right" else -0.10, 0.0, -0.35))
+        sample_delta = release_hand_position - previous_hand_position
+        velocity = sample_delta * fps
+        # Keep authored arm motion from producing unstable launch speeds while
+        # preserving its direction and a small natural downward release bias.
+        maximum_release_speed = 4.5
+        if velocity.length > maximum_release_speed:
+            velocity = velocity.normalized() * maximum_release_speed
+        velocity.z -= 0.12
         collision_radius = prop_radii[prop_id]
         for physics_frame in range(end_frame + 1, max(end_frame + 1, next_grip_frame)):
             velocity.z -= 9.81 / fps
