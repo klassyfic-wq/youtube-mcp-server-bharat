@@ -311,9 +311,17 @@ export async function renderBlenderScene({ scene, durationSeconds, width, height
   // Keep frame-count math identical to blender_scene.py, which enforces
   // a minimum of two frames even for very short valid scene durations.
   const expectedFrames = Math.max(2, Math.ceil(config.durationSeconds * config.fps));
-  const first = path.join(outputDir, "frame-0000.png");
-  const last = path.join(outputDir, "frame-" + String(expectedFrames - 1).padStart(4, "0") + ".png");
-  await stat(first).catch(() => { throw new Error("Blender did not produce the first expected frame."); });
-  await stat(last).catch(() => { throw new Error("Blender did not produce the final expected frame."); });
+  for (let frameIndex = 0; frameIndex < expectedFrames; frameIndex += 1) {
+    const framePath = path.join(outputDir, "frame-" + String(frameIndex).padStart(4, "0") + ".png");
+    let frameStat;
+    try {
+      frameStat = await stat(framePath);
+    } catch {
+      throw new Error("Blender did not produce expected frame " + frameIndex + " of " + expectedFrames + ".");
+    }
+    if (!frameStat.isFile() || frameStat.size < 128) {
+      throw new Error("Blender produced an empty or invalid PNG frame at index " + frameIndex + ".");
+    }
+  }
   return { framePattern: path.join(outputDir, "frame-%04d.png"), frameCount: expectedFrames, outputDir };
 }
