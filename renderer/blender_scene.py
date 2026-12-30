@@ -1021,13 +1021,16 @@ for frame in range(0, frames):
                 curl = 0.10 + 0.06*math.sin(phase*2 + finger_index)
             if hand_cue:
                 curl = curl * (1.0 - hand_weight) + float(hand_values[finger_index]) * hand_weight
-            key(finger_pivot, frame, rotation=[curl * 0.62 * blend_weight, 0, 0])
+            # A subtle fan gives each digit independent lateral spacing at its MCP joint.
+            finger_spread = (finger_index - 1.5) * 0.045 * sign
+            key(finger_pivot, frame, rotation=[curl * 0.62 * blend_weight, finger_spread * blend_weight, 0])
             distal_pivot = arm["fingerTips"][finger_index]
             key(distal_pivot, frame, rotation=[curl * 0.78 * blend_weight, 0, 0])
         thumb_curl = 0.34 if action == "point" and label == "R" else 0.12 + 0.05*math.sin(phase*2)
         if hand_cue:
             thumb_curl = thumb_curl * (1.0 - hand_weight) + float(hand_values[4]) * hand_weight
-        key(arm["thumbPivot"], frame, rotation=[thumb_curl * blend_weight, 0, math.radians(sign * 18) * blend_weight])
+        thumb_opposition = math.radians(sign * (18 + 9 * min(1.0, thumb_curl)))
+        key(arm["thumbPivot"], frame, rotation=[thumb_curl * blend_weight, 0, thumb_opposition * blend_weight])
         leg = legs[label]
         if action in ("walk", "run"):
             key(leg["hip"], frame, rotation=[math.radians(30*gait*sign*intensity), 0, 0])
@@ -1372,13 +1375,16 @@ if cast:
                         curl = 0.10 + 0.06 * math.sin(phase_actor * 2 + finger_index)
                     if hand_cue:
                         curl = curl * (1.0 - hand_weight) + float(hand_values[finger_index]) * hand_weight
-                    key(finger_pivot, frame, rotation=[curl * 0.62 * actor_blend, 0, 0])
+                    # Match lead-rig MCP fan and independent distal curl on every cast hand.
+                    finger_spread = (finger_index - 1.5) * 0.045 * sign
+                    key(finger_pivot, frame, rotation=[curl * 0.62 * actor_blend, finger_spread * actor_blend, 0])
                     distal_pivot = actor_finger_tips[label][finger_index]
                     key(distal_pivot, frame, rotation=[curl * 0.78 * actor_blend, 0, 0])
                 thumb_curl = 0.34 if actor_action == "point" and label == "R" else 0.12 + 0.05 * math.sin(phase_actor * 2)
                 if hand_cue:
                     thumb_curl = thumb_curl * (1.0 - hand_weight) + float(hand_values[4]) * hand_weight
-                key(actor_thumbs[label], frame, rotation=[thumb_curl * actor_blend, 0, math.radians(sign * 18) * actor_blend])
+                thumb_opposition = math.radians(sign * (18 + 9 * min(1.0, thumb_curl)))
+                key(actor_thumbs[label], frame, rotation=[thumb_curl * actor_blend, 0, thumb_opposition * actor_blend])
                 if actor_action in ("walk", "run"):
                     hip_angle = math.radians(30 * gait_actor * sign * actor_blend)
                     knee_angle = math.radians(max(0, -gait_actor * sign) * 35 * actor_blend)
