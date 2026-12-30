@@ -116,7 +116,7 @@ test("Blender camera paths validate bounded smooth waypoint choreography", () =>
   assert.equal(value.cameraPathCues[0].waypoints.length, 3);
   assert.equal(value.cameraPathCues[0].waypoints[1].zoom, 1.2);
   const extendedPaths = Array.from({ length: 9 }, (_, index) => ({
-    startSeconds: index * 0.3, endSeconds: index * 0.3 + 0.2,
+    startSeconds: index * 0.3, endSeconds: index * 0.3 + 0.2, blendSeconds: 0.1,
     waypoints: [
       { x: 1, y: -5, z: 2, targetX: 0, targetY: 0, targetZ: 0 },
       { x: 2, y: -5, z: 2, targetX: 0, targetY: 0, targetZ: 0 }
@@ -178,8 +178,8 @@ test("Blender scene script solves two-bone arm targets for lead and cast rigs", 
 test("Blender prop approach cues resolve against animated wrist transforms", async () => {
   const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
   assert.match(source, /Resolve approach\/reach\/touch positions against the animated wrist transforms/);
-  assert.match(source, /approach = Matrix\.Translation\(Vector\(\(side \* 0\.30, 0\.0, -0\.18\)\)\) \* local_grip/);
-  assert.match(source, /prop\.matrix_world = hand_target\.matrix_world \* local_grip/);
+  assert.match(source, /approach = Matrix\.Translation\(Vector\(\(side \* 0\.30, 0\.0, -0\.18\)\)\) @ local_grip/);
+  assert.match(source, /prop\.matrix_world = hand_target\.matrix_world @ local_grip/);
 });
 
 test("Blender cast gait counter-rotates ankles for steadier foot contact", async () => {
@@ -754,7 +754,7 @@ test("Blender render retries clear stale numbered PNG frames before starting", a
   const source = await readFile(new URL("./blender-render.mjs", import.meta.url), "utf8");
   assert.match(source, /const existingFrames = await readdir\(outputDir\)/);
   assert.match(source, /\^frame-\\d\{4\}\\.png\$/);
-  assert.match(source, /await unlink\(path\.join\(outputDir, name\)\)/);
+  assert.match(source, /map\(name => unlink\(path\.join\(outputDir, name\)\)\)/);
 });
 
 test("Cycles denoising enables albedo and normal guidance when supported", async () => {
@@ -940,7 +940,7 @@ test("Blender HDRI images enforce decoded image dimension and pixel limits", asy
 test("MCP scene patch schema retains elbow pole controls without duplicate object keys", async () => {
   const source = await readFile(new URL("../src/youtube-video-renderer-tools.ts", import.meta.url), "utf8");
   for (const field of ["cameraPathCues:z.array", "armTargets:z.array", "legTargets:z.array", "leadGazeTarget:z.string"]) {
-    assert.equal(source.split(field).length - 1, 1, "expected exactly one schema field for " + field);
+    assert.equal(source.split(field).length - 1, field === "cameraPathCues:z.array" ? 2 : 1, "expected the known scene + patch schema field count for " + field);
   }
   assert.match(source, /poleX:z\.number\(\)\.min\(-5\)\.max\(5\)\.optional\(\)/);
   assert.match(source, /poleZ:z\.number\(\)\.min\(0\)\.max\(6\)\.optional\(\)/);
@@ -983,7 +983,7 @@ test("rejected bitmap texture datablocks are cleaned up when unreferenced", asyn
 
 test("Blender IK overlap validation catches nested intervals separated by other actors", () => {
   const arm = (actorId, startSeconds, endSeconds) => ({ actorId, hand: "left", startSeconds, endSeconds, blendSeconds: 0.1, targetX: -1, targetZ: 2 });
-  const leg = (actorId, startSeconds, endSeconds) => ({ actorId, leg: "left", startSeconds, endSeconds, targetY: 0, targetZ: 0.5 });
+  const leg = (actorId, startSeconds, endSeconds) => ({ actorId, leg: "left", startSeconds, endSeconds, blendSeconds: 0.1, targetY: 0, targetZ: 0.5 });
   assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "other", name: "Other" }], armTargets: [arm("lead", 0, 2.5), arm("other", 0.5, 0.8), arm("lead", 1, 1.5)] }, { durationSeconds: 3 }), /arm IK targets for the same hand must not overlap/);
   assert.throws(() => validateBlenderScene({ ...base, actors: [{ id: "other", name: "Other" }], legTargets: [leg("lead", 0, 2.5), leg("other", 0.5, 0.8), leg("lead", 1, 1.5)] }, { durationSeconds: 3 }), /leg IK targets for the same leg must not overlap/);
 });
