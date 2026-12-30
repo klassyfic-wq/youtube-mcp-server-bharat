@@ -228,3 +228,6 @@ Optional tangent-space normal maps, roughness maps, and HDRI images are read onl
 ### Blender Cycles render quality
 
 The Blender scene renderer uses bounded CPU Cycles path tracing (12–128 configurable samples), adaptive sampling, OpenImageDenoise when exposed by the installed Blender build, and albedo/normal denoising guides when supported. Bounce depth is capped for predictable CPU render cost. The adapter clears stale numbered frames before retries and verifies every expected PNG signature and exact output dimensions before handing the sequence to FFmpeg.
+
+
+The Blender scene script requires Blender 3.0 or newer. It selects AgX color management when available and falls back to Filmic on earlier supported Blender builds, so the Debian-packaged runtime does not fail on an unavailable AgX transform.
