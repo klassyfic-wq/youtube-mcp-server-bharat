@@ -611,7 +611,14 @@ async function render(jobId, manifest, edits = {}) {
     const sceneDurationTotal = actualDurations.reduce((total, seconds) => total + seconds, 0);
     const transitionOverlap = renderConfig.renderRuntime === "hyperframes" ? 0 : tracks.slice(1).reduce((total, track) => total + ((track.transition ?? "cut") === "cut" ? 0.01 : 0.35), 0);
     const expectedDurationSeconds = Number(Math.max(0.001, sceneDurationTotal - transitionOverlap).toFixed(3));
-    const qa = await inspectMediaFile({ file: localOutput, expected: { width, height, fps, durationSeconds: expectedDurationSeconds, durationToleranceSeconds: Math.max(0.25, 1 / fps), maxSilenceSeconds: 8 } });
+    const quietWindowBudget = Number(process.env.MEDIA_QA_MAX_QUIET_AUDIO_WINDOWS);
+    const qaExpected = { width, height, fps, durationSeconds: expectedDurationSeconds, durationToleranceSeconds: Math.max(0.25, 1 / fps), maxSilenceSeconds: 8 };
+    if (Number.isInteger(quietWindowBudget) && quietWindowBudget >= 0 && quietWindowBudget <= 3600) {
+      qaExpected.maxQuietAudioWindows = quietWindowBudget;
+      qaExpected.minAudioWindowRmsDb = Number.isFinite(Number(process.env.MEDIA_QA_MIN_WINDOW_RMS_DB))
+        ? Math.max(-90, Math.min(-10, Number(process.env.MEDIA_QA_MIN_WINDOW_RMS_DB))) : -55;
+    }
+    const qa = await inspectMediaFile({ file: localOutput, expected: qaExpected });
     if (qa.status !== "pass") throw new Error("Automated media QA failed: " + qa.checks.filter(item => item.status === "fail").map(item => item.name + ": " + item.details).join("; "));
     const bytes = await readFile(localOutput);
     if (!bytes.length) throw new Error("FFmpeg returned an empty render preview.");
