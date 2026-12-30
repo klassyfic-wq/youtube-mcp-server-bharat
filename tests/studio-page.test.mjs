@@ -37,6 +37,9 @@ test("Studio page serves a no-store HTML brief preview on GET", async () => {
   assert.match(html, /Follow active speaker/);
   assert.match(html, /leadGazeTarget:leadGazeTarget\\.value/);
   assert.match(html, /Additional camera shots · up to 8 total/);
+  assert.match(html, /fadeInSeconds/);
+  assert.match(html, /fadeOutSeconds/);
+  assert.match(html, /required for fade-out/);
   assert.match(html, /long-limbed/);
   assert.match(html, /miniature/);
   assert.match(html, /athletic/);
