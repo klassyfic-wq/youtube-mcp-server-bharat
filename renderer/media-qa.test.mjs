@@ -1,9 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { inspectMediaFile } from "./media-qa.mjs";
-import { mkdtemp, writeFile, chmod, rm } from "node:fs/promises";
+import { mkdtemp, writeFile, chmod, rm, readFile } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
+
+test("media QA diagnostic parsers use whitespace-aware FFmpeg metadata patterns", async () => {
+  const source = await readFile(new URL("./media-qa.mjs", import.meta.url), "utf8");
+  assert.match(source, /black_start:\\s\*/);
+  assert.match(source, /black_end:\\s\*\(\[0-9\.\]\+\)\\s\+/);
+  assert.match(source, /freeze_start:\\s\*/);
+  assert.match(source, /silence_end:\\s\*\(\[0-9\.\]\+\)\\s\*\\\\\|/);
+});
 
 test("media QA rejects missing file input without spawning external tools", async () => {
   await assert.rejects(() => inspectMediaFile({}), /file path/);
