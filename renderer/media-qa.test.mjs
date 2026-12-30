@@ -158,3 +158,17 @@ test("media QA returns timestamped black, freeze and silence diagnostics with co
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+
+test("media QA detects audio/video stream start-time drift", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "klassyfic-media-qa-sync-"));
+  try {
+    const commands = await createQaCommands(directory, "-24.0", "-1.0");
+    let source = await readFile(commands.ffprobe, "utf8");
+    source = source.replace('"avg_frame_rate":"24/1","duration":"3"', '"avg_frame_rate":"24/1","duration":"3","start_time":"0.0"');
+    source = source.replace('"sample_rate":"44100","channels":2,"duration":"3"', '"sample_rate":"44100","channels":2,"duration":"3","start_time":"0.4"');
+    await writeFile(commands.ffprobe, source);
+    const result = await inspectMediaFile({ file: path.join(directory, "drift.mp4"), ffprobeBin: commands.ffprobe, ffmpegBin: commands.ffmpeg });
+    assert.equal(result.checks.find(item => item.name === "stream_start_alignment").status, "fail");
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
