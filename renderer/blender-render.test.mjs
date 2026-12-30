@@ -951,3 +951,9 @@ test("Blender render blocks external assets with stale rights verification", () 
   };
   assert.throws(() => validateBlenderScene({ ...base, assetProvenance: [asset] }, { durationSeconds: 3 }), /current, verified commercial and derivative-use rights/);
 });
+
+test("rejected bitmap texture datablocks are cleaned up when unreferenced", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /image = None\s+try:\s+image = bpy\.data\.images\.load\(resolved_path, check_existing=True\)/);
+  assert.match(source, /if image is not None and image\.users == 0:\s+bpy\.data\.images\.remove\(image\)/);
+});

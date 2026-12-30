@@ -250,6 +250,7 @@ def material(name, color, roughness=0.72, metallic=0.0, texture_scale=32.0, bump
         if not is_allowed_asset_path(resolved_path):
             print("Blender material warning: " + label + " map is outside BLENDER_ASSET_ROOTS or does not exist; using procedural fallback: " + resolved_path, file=sys.stderr)
             return None
+        image = None
         try:
             image = bpy.data.images.load(resolved_path, check_existing=True)
             width, height = (int(image.size[0]), int(image.size[1]))
@@ -260,6 +261,10 @@ def material(name, color, roughness=0.72, metallic=0.0, texture_scale=32.0, bump
             image.colorspace_settings.name = "Non-Color"
             return image
         except (RuntimeError, OSError, ValueError) as error:
+            # A rejected image may already have been decoded into Blender's
+            # datablocks. Remove it only when no material/node owns it.
+            if image is not None and image.users == 0:
+                bpy.data.images.remove(image)
             print("Blender material warning: unable to load " + label + " map " + resolved_path + ": " + str(error), file=sys.stderr)
             return None
 
