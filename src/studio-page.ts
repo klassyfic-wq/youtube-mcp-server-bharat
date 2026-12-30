@@ -311,7 +311,7 @@ function renderSceneEditor(scenePlan,editable=false){
   addRenderFxNumber('gradeExposure','Color grade exposure',-3,3,0.1,priorRenderFx.colorGrade?.exposure??0);
   addRenderFxNumber('gradeGamma','Color grade gamma',0.8,1.2,0.01,priorRenderFx.colorGrade?.gamma??1);
   const gradeLook=document.createElement('select');
-  for(const value of ['AgX - Medium High Contrast','AgX - Medium High Contrast','AgX - High Contrast','AgX - Medium Low Contrast','AgX - Base Contrast'])gradeLook.add(new Option(value,value));
+  for(const value of ['AgX - Medium High Contrast','AgX - High Contrast','AgX - Medium Low Contrast','AgX - Base Contrast'])gradeLook.add(new Option(value,value));
   gradeLook.value=priorRenderFx.colorGrade?.look||'AgX - Medium High Contrast';
   field('Cinematic color grade look',gradeLook);renderFxFields.gradeLook=gradeLook;
   card.append(renderFxPanel);
