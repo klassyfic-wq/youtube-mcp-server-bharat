@@ -92,6 +92,22 @@ export function validateBlenderScene(scene, options = {}) {
   for (let index = 1; index < armTargets.length; index += 1) {
     if (armTargets[index - 1].actorId === armTargets[index].actorId && armTargets[index - 1].hand === armTargets[index].hand && armTargets[index - 1].endSeconds > armTargets[index].startSeconds) throw new Error("Blender arm IK targets for the same hand must not overlap.");
   }
+  const legTargets = Array.isArray(scene.legTargets) ? scene.legTargets.map(cue => {
+    if (!cue || typeof cue.actorId !== "string" || !/^[a-z0-9_-]{1,64}$/i.test(cue.actorId) ||
+        !["left","right"].includes(cue.leg) || !Number.isFinite(cue.startSeconds) || !Number.isFinite(cue.endSeconds) ||
+        cue.startSeconds < 0 || cue.endSeconds <= cue.startSeconds || cue.endSeconds > durationSeconds ||
+        !Number.isFinite(cue.targetY) || cue.targetY < -3 || cue.targetY > 3 ||
+        !Number.isFinite(cue.targetZ) || cue.targetZ < 0.08 || cue.targetZ > 3.5) {
+      throw new Error("Blender leg IK target is invalid or outside the scene bounds.");
+    }
+    const blendSeconds = cue.blendSeconds === undefined ? 0.2 : cue.blendSeconds;
+    if (!Number.isFinite(blendSeconds) || blendSeconds < 0 || blendSeconds > 1 || blendSeconds * 2 > cue.endSeconds - cue.startSeconds) throw new Error("Blender leg IK blendSeconds must fit inside the cue.");
+    if ((cue.poleY !== undefined && (!Number.isFinite(cue.poleY) || cue.poleY < -5 || cue.poleY > 5)) || (cue.poleZ !== undefined && (!Number.isFinite(cue.poleZ) || cue.poleZ < 0 || cue.poleZ > 6)) || ((cue.poleY === undefined) !== (cue.poleZ === undefined))) throw new Error("Blender leg IK pole vector must include bounded poleY and poleZ together.");
+    return { actorId: cue.actorId === leadActorId ? "lead" : cue.actorId, leg: cue.leg, startSeconds: cue.startSeconds, endSeconds: cue.endSeconds, blendSeconds, targetY: cue.targetY, targetZ: cue.targetZ, ...(cue.poleY === undefined ? {} : { poleY: cue.poleY, poleZ: cue.poleZ }) };
+  }).sort((a,b) => a.startSeconds - b.startSeconds) : [];
+  for (let index = 1; index < legTargets.length; index += 1) {
+    if (legTargets[index - 1].actorId === legTargets[index].actorId && legTargets[index - 1].leg === legTargets[index].leg && legTargets[index - 1].endSeconds > legTargets[index].startSeconds) throw new Error("Blender leg IK targets for the same leg must not overlap.");
+  }
   const handCues = Array.isArray(scene.handCues) ? scene.handCues.map(cue => {
     if (!cue || typeof cue.actorId !== "string" || !/^[a-z0-9_-]{1,64}$/i.test(cue.actorId) ||
         !["left","right"].includes(cue.hand) || !["open","fist","point","grip","pinch","wave"].includes(cue.pose) ||
@@ -169,6 +185,7 @@ export function validateBlenderScene(scene, options = {}) {
   }) : [];
   if (actors.length > 3) throw new Error("A Blender scene supports up to four characters including the lead character.");
   const validActorTargets = new Set(["lead", ...actors.map(actor => actor.id)]);
+  for (const cue of legTargets) if (!validActorTargets.has(cue.actorId)) throw new Error("Leg IK target references a character that is not present in this scene.");
   for (const actor of actors) if (actor.gazeTarget !== "camera" && !validActorTargets.has(actor.gazeTarget)) throw new Error("Cast gazeTarget references a character that is not present in this scene.");
   const leadGazeTarget = scene.leadGazeTarget === undefined ? "speaker" : scene.leadGazeTarget;
   if (typeof leadGazeTarget !== "string" || !/^(speaker|camera|[a-z0-9_-]{1,64})$/i.test(leadGazeTarget) || leadGazeTarget === "lead" || (leadGazeTarget !== "speaker" && leadGazeTarget !== "camera" && !validActorTargets.has(leadGazeTarget))) throw new Error("Lead gaze target must be speaker, camera or a character present in this scene.");
@@ -207,7 +224,7 @@ export function validateBlenderScene(scene, options = {}) {
   const palette = scene.character.palette ?? {};
   const color = (value, fallback) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
   return {
-    name, action, expression, durationSeconds, width, height, fps, motionProfile, motionCues, propInteractions, armTargets, handCues: resolvedHandCues, expressionCues, cameraCues, cameraPathCues, rigProfile, leadGazeTarget, lookPreset, particleEffect, assetProvenance, assetRights, actors,
+    name, action, expression, durationSeconds, width, height, fps, motionProfile, motionCues, propInteractions, armTargets, legTargets, handCues: resolvedHandCues, expressionCues, cameraCues, cameraPathCues, rigProfile, leadGazeTarget, lookPreset, particleEffect, assetProvenance, assetRights, actors,
     colors: {
       skin: color(palette.body, "#d9a06c"),
       hair: color(palette.hair, "#342b2a"),
