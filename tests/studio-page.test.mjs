@@ -287,3 +287,11 @@ test('Studio exposes mounted bitmap normal and roughness map paths', async () =>
   assert.match(source, /normalMapPath:renderFxFields\.normalMapPath\.value\.trim\(\)/);
   assert.match(source, /roughnessMapPath:renderFxFields\.roughnessMapPath\.value\.trim\(\)/);
 });
+
+
+test('Studio exposes bounded HDRI environment rotation', async () => {
+  const source = await readFile(new URL('../src/studio-page.ts', import.meta.url), 'utf8');
+  assert.match(source, /HDRI environment rotation \(degrees\)/);
+  assert.match(source, /hdriRotation:Number\(renderFxFields\.hdriRotation\.value\)/);
+  assert.match(source, /renderFx\.hdriRotation < -360/);
+});

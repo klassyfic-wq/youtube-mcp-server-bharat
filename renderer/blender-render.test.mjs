@@ -739,3 +739,10 @@ test("Cycles denoising enables albedo and normal guidance when supported", async
   assert.match(source, /denoising_input_passes/);
   assert.match(source, /RGB_ALBEDO_NORMAL/);
 });
+
+test("HDRI environment supports bounded world-space rotation mapping", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /hdri_mapping\.inputs\["Rotation"\]\.default_value\[2\] = math\.radians/);
+  assert.match(source, /texture_coordinates\.outputs\["Generated"\], hdri_mapping\.inputs\["Vector"\]/);
+  assert.match(source, /hdri_mapping\.outputs\["Vector"\], environment\.inputs\["Vector"\]/);
+});
