@@ -168,3 +168,8 @@ Soundscape dialogue ducking can be tuned with optional `ratio` (1–20), `attack
 
 
 Released props support per-interaction ground restitution (0–0.9, default 0.34) and friction (0–0.9, default 0.22). The Blender release simulation applies these values to bounce, horizontal energy loss and spin damping. This remains a deterministic simplified rigid-body approximation; it is not a general-purpose multi-body physics solver.
+
+
+### Multi-path camera choreography in Studio
+
+Studio scene editing supports selecting and editing any saved camera path, creating additional paths, deleting a selected path, and retaining the remaining paths when one is changed. Each path has its own time window and 2–12 position/focus/zoom waypoints; the scene supports up to 12 path cues. Existing shot-level camera cues remain available alongside path choreography. Path windows are validated against scene duration and renderer cue-overlap rules. This completes the Studio authoring surface for the supported camera choreography model; it does not add real-time viewport preview or imported camera-rig retargeting.
