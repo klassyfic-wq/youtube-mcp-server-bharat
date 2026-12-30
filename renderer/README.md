@@ -200,3 +200,8 @@ Procedural materials expose bounded AO distance and strength in addition to the 
 ### Cycles render quality
 
 The Studio panel exposes CPU Cycles sample count (12–128), denoising, adaptive sampling and a bounded noise threshold (0.005–0.1). The renderer retains CPU execution for predictable self-hosted operation; adaptive sampling and denoising are enabled by default, while higher sample counts trade render time for lower noise.
+
+
+### Procedural material detail controls
+
+Studio can tune the procedural noise scale, tangent-space normal strength and roughness texture variation per render. The renderer clamps these values before building the material node graphs, preserving the self-contained procedural workflow without downloaded texture assets.
