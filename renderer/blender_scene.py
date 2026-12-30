@@ -1610,7 +1610,11 @@ def ensure_generated_mesh_uvs():
             bpy.context.view_layer.objects.active = obj
             bpy.ops.object.mode_set(mode="EDIT")
             bpy.ops.mesh.select_all(action="SELECT")
-            bpy.ops.uv.smart_project(island_margin=0.025, area_weight=0.0, correct_aspect=True)
+            try:
+                bpy.ops.uv.smart_project(island_margin=0.025, area_weight=0.0, correct_aspect=True)
+            except TypeError:
+                # Older supported Blender builds omit the area_weight option.
+                bpy.ops.uv.smart_project(island_margin=0.025, correct_aspect=True)
             bpy.ops.object.mode_set(mode="OBJECT")
             if len(obj.data.uv_layers) == 0:
                 print("Blender UV warning: smart unwrap did not create UVs for " + obj.name, file=sys.stderr)
