@@ -22,7 +22,7 @@ async function createQaCommands(directory, mean, peak, videoDuration = 3, audioD
   const ffprobe = path.join(directory, "ffprobe-mock");
   const ffmpeg = path.join(directory, "ffmpeg-mock");
   await writeFile(ffprobe, '#!/bin/sh\nprintf \'%s\' \'{"format":{"duration":"3"},"streams":[{"codec_type":"video","codec_name":"h264","width":1280,"height":720,"avg_frame_rate":"24/1","duration":"' + videoDuration + '"},{"codec_type":"audio","codec_name":"mp3","sample_rate":"44100","channels":2,"duration":"' + audioDuration + '"}]}\'\n');
-  await writeFile(ffmpeg, '#!/bin/sh\necho "mean_volume: '+mean+' dB" >&2\necho "max_volume: '+peak+' dB" >&2\n');
+  await writeFile(ffmpeg, '#!/bin/sh\necho "mean_volume: '+mean+' dB" >&2\necho "max_volume: '+peak+' dB" >&2\necho "lavfi.signalstats.YAVG=120.0" >&2\n');
   await chmod(ffprobe, 0o755);
   await chmod(ffmpeg, 0o755);
   return { ffprobe, ffmpeg };
@@ -36,6 +36,7 @@ test("media QA reports audio loudness and passes a valid audible preview", async
     assert.equal(result.status, "pass");
     assert.equal(result.audio.meanVolumeDb, -24);
     assert.equal(result.audio.peakDb, -1);
+    assert.equal(result.diagnostics.visualLuminance.mean, 120);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
