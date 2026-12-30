@@ -714,7 +714,10 @@ for frame in range(0, frames):
     # Expression micro-motion: subtle blink pulses and mouth movement.
     blink = blink_envelope(frame, fps)
     # Expression-specific eyelid tension adds a second facial channel beyond brows and mouth.
-    eye_tension = {"happy": 0.91, "sad": 0.88, "surprised": 1.12, "angry": 0.76, "thinking": 0.86, "neutral": 1.0}.get(frame_expression, 1.0)
+    eye_tension_profiles = {"happy": 0.91, "sad": 0.88, "surprised": 1.12, "angry": 0.76, "thinking": 0.86, "neutral": 1.0}
+    base_eye_tension = eye_tension_profiles.get(expression, 1.0)
+    target_eye_tension = eye_tension_profiles.get(frame_expression, 1.0)
+    eye_tension = base_eye_tension + (target_eye_tension - base_eye_tension) * expression_weight
     for obj in eye_parts:
         base_eye_height = 0.18 if obj.name.startswith("Eye white") else 0.095
         obj.scale.z = base_eye_height * blink * eye_tension
@@ -994,7 +997,10 @@ if cast:
                     current_ankle = actor_ankles[label].rotation_euler.x
                     key(actor_ankles[label], frame, rotation=[current_ankle * (1.0 - ik_weight) - (ik_hip + ik_knee * 0.45) * ik_weight, 0, 0])
             blink_actor = blink_envelope(frame, fps, offset=(actor_index + 1) * max(2, fps // 3))
-            actor_eye_tension = {"happy": 0.91, "sad": 0.88, "surprised": 1.12, "angry": 0.76, "thinking": 0.86, "neutral": 1.0}.get(actor_frame_expression, 1.0)
+            actor_eye_tension_profiles = {"happy": 0.91, "sad": 0.88, "surprised": 1.12, "angry": 0.76, "thinking": 0.86, "neutral": 1.0}
+            actor_base_eye_tension = actor_eye_tension_profiles.get(actor_expression, 1.0)
+            actor_target_eye_tension = actor_eye_tension_profiles.get(actor_frame_expression, 1.0)
+            actor_eye_tension = actor_base_eye_tension + (actor_target_eye_tension - actor_base_eye_tension) * actor_expression_weight
             for eye in actor_eyes:
                 eye.scale.z = (0.18 if eye.name.startswith("Eye white") else 0.095) * blink_actor * actor_eye_tension
                 eye.keyframe_insert(data_path="scale", frame=frame)
