@@ -41,3 +41,13 @@ test("requires creator or attribution for attribution-based Creative Commons lic
  assert.throws(()=>normalizeAssetProvenance([{...valid,creator:null,attribution:null}]),/creator or attribution/);
  assert.equal(normalizeAssetProvenance([{...valid,creator:"Artist"}])[0].creator,"Artist");
 });
+
+test("asset rights summary flags verification evidence older than the review window",()=>{
+ const now=Date.parse("2026-12-30T00:00:00.000Z");
+ const result=summarizeAssetRights([{...valid,verifiedAt:"2025-01-01T00:00:00.000Z"}],{maxVerificationAgeDays:180,now});
+ assert.equal(result.staleVerificationCount,1);
+ assert.deepEqual(result.staleAssetIds,["forest-texture"]);
+ const fresh=summarizeAssetRights([{...valid,verifiedAt:"2026-12-29T00:00:00.000Z"}],{maxVerificationAgeDays:180,now});
+ assert.equal(fresh.staleVerificationCount,0);
+ assert.throws(()=>summarizeAssetRights([valid],{maxVerificationAgeDays:0}),/verification-age policy/);
+});
