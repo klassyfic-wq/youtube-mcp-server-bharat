@@ -465,7 +465,7 @@ for interaction in sorted(cfg.get("propInteractions", []), key=lambda item: (ite
         prop.keyframe_insert(data_path="location", frame=start_frame)
 
 def camera_path_sample(cue, time_seconds):
-    """Smoothly sample a bounded sequence of camera transform waypoints."""
+    """Sample a camera path with Catmull-Rom continuity through authored waypoints."""
     duration = max(0.001, cue["endSeconds"] - cue["startSeconds"])
     progress = max(0.0, min(1.0, (time_seconds - cue["startSeconds"]) / duration))
     points = cue["waypoints"]
@@ -473,9 +473,18 @@ def camera_path_sample(cue, time_seconds):
     index = min(len(points) - 2, int(scaled))
     local = scaled - index
     local = local * local * (3.0 - 2.0 * local)
-    left, right = points[index], points[index + 1]
-    return {key: float(left[key]) + (float(right[key]) - float(left[key])) * local
-            for key in ("x", "y", "z", "targetX", "targetY", "targetZ", "zoom")}
+    p0 = points[max(0, index - 1)]
+    p1 = points[index]
+    p2 = points[index + 1]
+    p3 = points[min(len(points) - 1, index + 2)]
+    result = {}
+    for key in ("x", "y", "z", "targetX", "targetY", "targetZ", "zoom"):
+        a, b, c, d = (float(point[key]) for point in (p0, p1, p2, p3))
+        value = 0.5 * ((2.0 * b) + (-a + c) * local +
+                       (2.0*a - 5.0*b + 4.0*c - d) * local**2 +
+                       (-a + 3.0*b - 3.0*c + d) * local**3)
+        result[key] = max(0.65, min(1.6, value)) if key == "zoom" else value
+    return result
 
 # Animate character root, arms, hands and legs. Frames are deterministic.
 base_action = cfg["action"]
