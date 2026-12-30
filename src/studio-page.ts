@@ -249,7 +249,8 @@ function renderSceneEditor(scenePlan,editable=false){
   const addCameraShotButton=document.createElement('button');addCameraShotButton.type='button';addCameraShotButton.className='secondary';addCameraShotButton.textContent='Add camera shot';addCameraShotButton.addEventListener('click',()=>addCameraShot());cameraTimeline.append(addCameraShotButton);card.append(cameraTimeline);
   const cameraPathPanel=document.createElement('details');cameraPathPanel.style.cssText='margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:8px';
   const cameraPathSummary=document.createElement('summary');cameraPathSummary.textContent='Advanced 3D camera path · start/end framing';cameraPathPanel.append(cameraPathSummary);
-  const priorPath=Array.isArray(scene.cameraPathCues)?scene.cameraPathCues[0]:null;
+  const priorCameraPaths=Array.isArray(scene.cameraPathCues)?scene.cameraPathCues:[];
+  const priorPath=priorCameraPaths[0]||null;
   const priorPoints=Array.isArray(priorPath?.waypoints)?priorPath.waypoints:[];
   const pathStart=priorPoints[0]||{x:6,y:-11,z:5};
   const pathEnd=priorPoints[priorPoints.length-1]||{x:4.5,y:-9.5,z:4.5};
@@ -391,7 +392,7 @@ function renderSceneEditor(scenePlan,editable=false){
    if(legIkEnabled.checked&&(!Number.isFinite(Number(legIkY.value))||Number(legIkY.value)<-3||Number(legIkY.value)>3||!Number.isFinite(Number(legIkZ.value))||Number(legIkZ.value)<0.08||Number(legIkZ.value)>3.5||!Number.isFinite(Number(legPoleY.value))||Number(legPoleY.value)<-5||Number(legPoleY.value)>5||!Number.isFinite(Number(legPoleZ.value))||Number(legPoleZ.value)<0||Number(legPoleZ.value)>6)){jobStatus.textContent="Leg IK foot target or knee pole coordinates are outside supported bounds.";save.disabled=false;return;}
    const pathStartSeconds=Number(pathStartTime.value),pathEndSeconds=Number(pathEndTime.value);
    if(pathEnabled.checked&&(!Number.isFinite(pathStartSeconds)||!Number.isFinite(pathEndSeconds)||pathStartSeconds<0||pathEndSeconds<=pathStartSeconds||pathEndSeconds>seconds)){jobStatus.textContent="Camera path start/end times must fit inside the scene duration.";save.disabled=false;return;}
-   const cameraPathCues=pathEnabled.checked?[{startSeconds:pathStartSeconds,endSeconds:pathEndSeconds,blendSeconds:Math.min(0.3,(pathEndSeconds-pathStartSeconds)/4),waypoints:pathWaypointRows.map(({inputs})=>Object.fromEntries(Object.entries(inputs).map(([key,input])=>[key,Number(input.value)])))}]:[];
+   const cameraPathCues=(pathEnabled.checked?[{startSeconds:pathStartSeconds,endSeconds:pathEndSeconds,blendSeconds:Math.min(0.3,(pathEndSeconds-pathStartSeconds)/4),waypoints:pathWaypointRows.map(({inputs})=>Object.fromEntries(Object.entries(inputs).map(([key,input])=>[key,Number(input.value)])))}]:[]).concat(priorCameraPaths.slice(1,12));
    if(cameraPathCues.some(cue=>cue.waypoints.some(point=>!Number.isFinite(point.x)||!Number.isFinite(point.z)||point.x < -20||point.x > 20||point.z < 0.2||point.z > 20))){jobStatus.textContent="Camera path coordinates are outside supported bounds.";save.disabled=false;return;}
    const propGripValid=Object.values(gripFields).every(input=>Number.isFinite(Number(input.value))&&Number(input.value)>=Number(input.min)&&Number(input.value)<=Number(input.max));
    if(priorGrip&&!propGripValid){jobStatus.textContent="Prop grip offset or rotation is outside supported bounds.";save.disabled=false;return;}
