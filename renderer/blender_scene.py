@@ -129,6 +129,8 @@ def configure_world_and_render():
     hdri_path = render_fx.get("hdriPath")
     if not hdri_path and render_fx.get("useHdri", True):
         hdri_path = os.environ.get("BLENDER_HDRI_PATH")
+    if render_fx.get("useHdri", True) and not hdri_path:
+        print("Blender world warning: HDRI is enabled but no mounted HDRI path was supplied; using procedural world background.", file=sys.stderr)
     if isinstance(hdri_path, str) and hdri_path:
         resolved_hdri_path = os.path.realpath(hdri_path)
         if is_allowed_asset_path(resolved_hdri_path, max_bytes=128 * 1024 * 1024):
