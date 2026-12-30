@@ -225,5 +225,9 @@ test('3D Studio exposes HDRI, soft-shadow and cinematic grade controls', async (
   assert.match(source, /HDRI environment strength/);
   assert.match(source, /Soft shadow size multiplier/);
   assert.match(source, /Cinematic color grade look/);
+  assert.match(source, /Motion blur shutter angle/);
+  assert.match(source, /Suspension wheelbase/);
+  assert.match(source, /Suspension track width/);
+  assert.match(source, /Suspension travel/);
   assert.match(source, /useHdri:renderFxFields\.useHdri\.checked/);
 });
