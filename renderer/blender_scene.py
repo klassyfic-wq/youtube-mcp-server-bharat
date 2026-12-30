@@ -990,14 +990,20 @@ for prop_id, prop in prop_objects.items():
         side = -1.0 if hand_name == "left" else 1.0
         start_frame = max(0, min(frames - 1, int(round(interaction["startSeconds"] * fps))))
         end_frame = max(start_frame + 1, min(frames - 1, int(round(interaction["endSeconds"] * fps))))
+        offset = interaction.get("gripOffset", [0.0, 0.0, 0.0])
+        rotation = interaction.get("gripRotation", [0.0, 0.0, 0.0])
+        local_grip = Matrix.Translation(Vector(offset)) @ Euler(tuple(rotation), "XYZ").to_matrix().to_4x4()
         scene.frame_set(start_frame)
         bpy.context.view_layer.update()
-        prop.location = hand_target.matrix_world.translation + Vector((side * 0.30, 0, -0.18))
+        approach = Matrix.Translation(Vector((side * 0.30, 0.0, -0.18))) @ local_grip
+        prop.matrix_world = hand_target.matrix_world @ approach
         prop.keyframe_insert(data_path="location", frame=start_frame)
+        prop.keyframe_insert(data_path="rotation_euler", frame=start_frame)
         scene.frame_set(end_frame)
         bpy.context.view_layer.update()
-        prop.location = hand_target.matrix_world.translation + Vector((side * 0.08, 0, 0))
+        prop.matrix_world = hand_target.matrix_world @ local_grip
         prop.keyframe_insert(data_path="location", frame=end_frame)
+        prop.keyframe_insert(data_path="rotation_euler", frame=end_frame)
 scene.frame_set(0)
 bpy.context.view_layer.update()
 
