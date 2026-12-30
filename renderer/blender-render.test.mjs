@@ -583,3 +583,14 @@ test('Blender scene supports HDRI, shadow softness and per-corner suspension', a
   assert.match(source, /corner_states/);
   assert.match(source, /corner_offsets/);
 });
+
+
+test('Blender material and particle systems consume bounded AO and particle settings', async () => {
+  const source = await readFile(new URL('./blender_scene.py', import.meta.url), 'utf8');
+  assert.match(source, /ao_settings = cfg\.get\("renderFx"/);
+  assert.match(source, /ao_settings\.get\("distance"/);
+  assert.match(source, /particle_settings = render_fx\.get\("particles"/);
+  assert.match(source, /particle_settings\.get\("count"/);
+  assert.match(source, /particle_settings\.get\("speed"/);
+  assert.match(source, /particle_settings\.get\("wind"/);
+});
