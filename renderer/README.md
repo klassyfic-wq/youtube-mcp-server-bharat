@@ -223,3 +223,8 @@ For assets mounted into the renderer container, Studio accepts an optional tange
 ### Blender local texture and HDRI assets
 
 Optional tangent-space normal maps, roughness maps, and HDRI images are read only from paths under `BLENDER_ASSET_ROOTS`. The container defaults this allowlist to `/data`; mount/copy approved assets there and pass their absolute paths in the render settings. Multiple roots may be supplied as a platform path-separated environment value. Paths outside the allowlist, missing files, and unreadable images fall back to procedural materials or the procedural world background with a warning. The renderer never downloads texture or HDRI files.
+
+
+### Blender Cycles render quality
+
+The Blender scene renderer uses bounded CPU Cycles path tracing (12–128 configurable samples), adaptive sampling, OpenImageDenoise when exposed by the installed Blender build, and albedo/normal denoising guides when supported. Bounce depth is capped for predictable CPU render cost. The adapter clears stale numbered frames before retries and verifies every expected PNG signature and exact output dimensions before handing the sequence to FFmpeg.
