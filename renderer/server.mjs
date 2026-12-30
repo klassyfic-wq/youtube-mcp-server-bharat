@@ -624,11 +624,15 @@ async function render(jobId, manifest, edits = {}) {
       qaExpected.minAudioWindowRmsDb = Number.isFinite(Number(process.env.MEDIA_QA_MIN_WINDOW_RMS_DB))
         ? Math.max(-90, Math.min(-10, Number(process.env.MEDIA_QA_MIN_WINDOW_RMS_DB))) : -55;
     }
-    const truePeakCeiling = Number(process.env.MEDIA_QA_MAX_TRUE_PEAK_DBFS);
+    const readOptionalQaNumber = (name) => {
+      const raw = process.env[name];
+      return typeof raw === "string" && raw.trim() !== "" ? Number(raw) : Number.NaN;
+    };
+    const truePeakCeiling = readOptionalQaNumber("MEDIA_QA_MAX_TRUE_PEAK_DBFS");
     if (Number.isFinite(truePeakCeiling)) qaExpected.maxTruePeakDbfs = Math.max(-9, Math.min(0, truePeakCeiling));
-    const minIntegratedLufs = Number(process.env.MEDIA_QA_MIN_INTEGRATED_LUFS);
+    const minIntegratedLufs = readOptionalQaNumber("MEDIA_QA_MIN_INTEGRATED_LUFS");
     if (Number.isFinite(minIntegratedLufs)) qaExpected.minIntegratedLufs = Math.max(-40, Math.min(-5, minIntegratedLufs));
-    const maxIntegratedLufs = Number(process.env.MEDIA_QA_MAX_INTEGRATED_LUFS);
+    const maxIntegratedLufs = readOptionalQaNumber("MEDIA_QA_MAX_INTEGRATED_LUFS");
     if (Number.isFinite(maxIntegratedLufs)) qaExpected.maxIntegratedLufs = Math.max(-40, Math.min(-5, maxIntegratedLufs));
     if (Number.isFinite(qaExpected.minIntegratedLufs) && Number.isFinite(qaExpected.maxIntegratedLufs) && qaExpected.minIntegratedLufs > qaExpected.maxIntegratedLufs) {
       throw new Error("MEDIA_QA_MIN_INTEGRATED_LUFS must not exceed MEDIA_QA_MAX_INTEGRATED_LUFS.");

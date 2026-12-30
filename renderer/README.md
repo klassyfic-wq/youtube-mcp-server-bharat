@@ -247,3 +247,6 @@ Per-window RMS diagnostics retain quiet-window timestamps and report the longest
 ### Optional EBU R128 delivery gates
 
 The QA pass reports integrated LUFS, loudness range and EBU true peak. Optional hard gates can be enabled per renderer deployment with `MEDIA_QA_MAX_TRUE_PEAK_DBFS` (bounded -9 to 0 dBFS), `MEDIA_QA_MIN_INTEGRATED_LUFS` and `MEDIA_QA_MAX_INTEGRATED_LUFS` (each bounded -40 to -5 LUFS). The integrated-loudness bounds must be ordered. These gates are disabled when unset so existing mixes and intentional creative loudness are not silently re-mastered or rejected.
+
+
+The optional EBU parser treats integrated loudness, loudness range and true peak as independent measurements. A missing integrated-LUFS summary no longer suppresses an otherwise available true-peak measurement. Empty environment values are treated as unset rather than accidentally becoming numeric zero.

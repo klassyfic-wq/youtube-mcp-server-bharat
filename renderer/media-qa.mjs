@@ -96,8 +96,8 @@ export async function inspectMediaFile({file,expected={},ffprobeBin=process.env.
  const integratedMatch=loudnessResult.stderr.match(/\bI:\s*(-?[0-9.]+)\s*LUFS/i);
  const rangeMatch=loudnessResult.stderr.match(/\bLRA:\s*([0-9.]+)\s*LU/i);
  const truePeakMatch=loudnessResult.stderr.match(/\bPeak:\s*(-?[0-9.]+)\s*dBFS/i);
- const loudnessStats=integratedMatch?{
-  integratedLufs:Number(integratedMatch[1]),
+ const loudnessStats=(integratedMatch||rangeMatch||truePeakMatch)?{
+  integratedLufs:integratedMatch?Number(integratedMatch[1]):null,
   loudnessRangeLu:rangeMatch?Number(rangeMatch[1]):null,
   truePeakDbfs:truePeakMatch?Number(truePeakMatch[1]):null
  }:null;
