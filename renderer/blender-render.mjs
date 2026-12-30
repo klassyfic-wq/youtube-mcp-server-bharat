@@ -308,7 +308,9 @@ export async function renderBlenderScene({ scene, durationSeconds, width, height
   await run(process.env.BLENDER_BIN || "blender", [
     "--background", "--factory-startup", "--python", scriptPath, "--", configPath
   ], timeoutMs);
-  const expectedFrames = Math.ceil(config.durationSeconds * config.fps);
+  // Keep frame-count math identical to blender_scene.py, which enforces
+  // a minimum of two frames even for very short valid scene durations.
+  const expectedFrames = Math.max(2, Math.ceil(config.durationSeconds * config.fps));
   const first = path.join(outputDir, "frame-0000.png");
   const last = path.join(outputDir, "frame-" + String(expectedFrames - 1).padStart(4, "0") + ".png");
   await stat(first).catch(() => { throw new Error("Blender did not produce the first expected frame."); });
