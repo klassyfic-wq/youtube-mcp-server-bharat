@@ -198,7 +198,8 @@ test("Studio supports selecting, creating and deleting multiple camera paths", a
   const html = await response.text();
   assert.match(html, /New camera path/);
   assert.match(html, /Delete selected path/);
-  assert.match(html, /Camera path \+\(index\+1\)/);
+  assert.match(html, /refreshPathOptions/);
+  assert.match(html, /priorCameraPaths\.forEach/);
   assert.match(html, /cameraPathCues\[selectedPathIndex\]=editedPath/);
   assert.match(html, /cameraPathCues\.splice\(selectedPathIndex,1\)/);
   assert.match(html, /maximum of 12 camera paths is supported/);
