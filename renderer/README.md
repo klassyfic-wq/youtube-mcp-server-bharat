@@ -61,6 +61,8 @@ The renderer creates 24-fps SVG character frames and per-scene procedural enviro
 
 The `characterSpec` is intentionally independent of any named character. A free-only multimodal planning model can produce it from a text description and an optional reference image; the renderer validates and animates the resulting structured rig. The built-in deterministic description helper is only a basic fallback/prototype: it selects a limited set of archetypes and appearance traits. It is not a general-purpose image-to-rig reconstruction system and does not guarantee a faithful reconstruction of arbitrary images. The current rig is a stylized 2D starter, not photorealistic animation.
 
+The optional four-corner suspension demo uses fixed four-step semi-implicit spring integration per output frame. At bounded travel stops it removes outward corner velocity to avoid accumulating spring energy; it remains a deterministic spring-damper demonstration, not a full tire/contact vehicle solver.
+
 ## Persistent character library and version history
 
 The private character library is stored below `/data/characters/<owner-hash>/`. Each save creates an immutable JSON snapshot under `versions/<character-id>/<8-digit-version>.json`; the latest record is also available as `<character-id>.json`. Reference images are stored as version-specific PNG/JPEG/WebP assets so a later reference upload does not overwrite an earlier version. Deleting a character removes its snapshots and associated reference-image files. Writes are serialized within each renderer process; until a storage-backed distributed lock is deployed, run the character-library API through a single renderer service instance to prevent cross-instance version races.
