@@ -68,11 +68,14 @@ export function validatePropInteractions(items, durationSeconds) {
     propTypes.set(item.propId, item.propType);
     const gripOffset = item.gripOffset === undefined ? [0, 0, 0] : item.gripOffset;
     const gripRotation = item.gripRotation === undefined ? [0, 0, 0] : item.gripRotation;
+    const restitution = item.restitution === undefined ? 0.34 : item.restitution;
+    const friction = item.friction === undefined ? 0.22 : item.friction;
+    if (!Number.isFinite(restitution) || restitution < 0 || restitution > 0.9 || !Number.isFinite(friction) || friction < 0 || friction > 0.9) throw new Error("Prop restitution and friction must be between 0 and 0.9.");
     if (!Array.isArray(gripOffset) || gripOffset.length !== 3 || gripOffset.some(value => !Number.isFinite(value) || value < -0.5 || value > 0.5)) throw new Error("Prop gripOffset must contain three bounded local-space values.");
     if (!Array.isArray(gripRotation) || gripRotation.length !== 3 || gripRotation.some(value => !Number.isFinite(value) || value < -Math.PI || value > Math.PI)) throw new Error("Prop gripRotation must contain three bounded radians values.");
     return { actorId: item.actorId, propId: item.propId, propType: item.propType, state: item.state,
       startSeconds: item.startSeconds, endSeconds: item.endSeconds,
-      hand: item.hand === "left" ? "left" : "right", gripOffset: [...gripOffset], gripRotation: [...gripRotation] };
+      hand: item.hand === "left" ? "left" : "right", gripOffset: [...gripOffset], gripRotation: [...gripRotation], restitution, friction };
   }).sort((a,b) => a.startSeconds - b.startSeconds);
   const heldByProp = new Map(), lastEndByProp = new Map();
   for (const item of normalized) {
