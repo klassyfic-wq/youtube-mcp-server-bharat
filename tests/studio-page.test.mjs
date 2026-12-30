@@ -278,3 +278,12 @@ test('Studio exposes volumetric scattering and glow controls', async () => {
   assert.match(source, /Volumetric glow/);
   assert.match(source, /volumetricAnisotropy:Number/);
 });
+
+
+test('Studio exposes mounted bitmap normal and roughness map paths', async () => {
+  const source = await readFile(new URL('../src/studio-page.ts', import.meta.url), 'utf8');
+  assert.match(source, /Tangent-space normal map path/);
+  assert.match(source, /Bitmap roughness map path/);
+  assert.match(source, /normalMapPath:renderFxFields\.normalMapPath\.value\.trim\(\)/);
+  assert.match(source, /roughnessMapPath:renderFxFields\.roughnessMapPath\.value\.trim\(\)/);
+});
