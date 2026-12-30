@@ -386,6 +386,18 @@ def blink_envelope(frame, fps, offset=0):
         return 0.08 + 0.92 * smooth((phase - 3.0) / 3.0)
     return 1.0
 
+def micro_saccade(time_seconds, actor_seed):
+    """Small deterministic gaze jumps with smooth settle; avoids perfectly sinusoidal eye drift."""
+    cycle = 1.7
+    phase = (float(time_seconds) + (int(actor_seed) % 11) * 0.137) % cycle
+    centers = (0.22, 0.83, 1.31)
+    weights = (0.72, -0.48, 0.36)
+    pulse = 0.0
+    for center, weight in zip(centers, weights):
+        distance = min(abs(phase - center), cycle - abs(phase - center))
+        pulse += weight * math.exp(-((distance / 0.075) ** 2))
+    return max(-1.0, min(1.0, pulse))
+
 def key(obj, frame, location=None, rotation=None, scale=None):
     if location is not None:
         obj.location = location
@@ -1405,8 +1417,9 @@ if cast:
                 0.0
             )
             actor_center_gaze = max(-0.035, min(0.035, (target_x - actor_x) * 0.018))
-            actor_gaze_x = actor_center_gaze + 0.012 * math.sin(time_seconds * 1.9)
-            actor_gaze_y = 0.006 * math.sin(time_seconds * 0.8)
+            actor_saccade = micro_saccade(time_seconds, actor_index + 1)
+            actor_gaze_x = max(-0.055, min(0.055, actor_center_gaze + 0.006 * math.sin(time_seconds * 1.9) + 0.009 * actor_saccade))
+            actor_gaze_y = max(-0.025, min(0.025, 0.003 * math.sin(time_seconds * 0.8) + 0.004 * actor_saccade))
             for pupil in actor_pupils:
                 pupil.location = actor_pupil_bases[pupil] + Vector((actor_gaze_x, actor_gaze_y, 0))
                 pupil.keyframe_insert(data_path="location", frame=frame)
