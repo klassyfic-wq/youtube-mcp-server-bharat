@@ -53,10 +53,17 @@ export async function mixSoundscapeTracks({tracks,outputDir=tmpdir(),ffmpegBin=p
    const isMp3=track.mimeType==="audio/mpeg"&&bytes.length>=3&&(bytes.toString("ascii",0,3)==="ID3"||(bytes[0]===255&&(bytes[1]&224)===224));
    if(!isWav&&!isMp3)throw new Error("Soundscape track MIME type does not match a supported WAV or MP3 file.");
    const start=track.startSeconds??0,gain=track.gainDb??0;
+   const fadeIn=track.fadeInSeconds??0,fadeOut=track.fadeOutSeconds??0,duration=track.durationSeconds;
    if(!Number.isFinite(start)||start<0||start>3600||!Number.isFinite(gain)||gain < -36||gain>12)throw new Error("Soundscape timing or gain is outside safe limits.");
+   if(!Number.isFinite(fadeIn)||fadeIn<0||fadeIn>30||!Number.isFinite(fadeOut)||fadeOut<0||fadeOut>30)throw new Error("Soundscape fade durations must be between 0 and 30 seconds.");
+   if(fadeOut>0&&(!Number.isFinite(duration)||duration<=0||fadeOut>duration))throw new Error("A soundscape fade-out requires a duration at least as long as the fade.");
+   if(Number.isFinite(duration)&&(duration<=0||duration>3600))throw new Error("Soundscape duration must be between 0 and 3600 seconds.");
    const file=path.join(dir,"track-"+i+(isWav?".wav":".mp3"));await writeFile(file,bytes);inputs.push(file);
-   const label="s"+i,delay=Math.round(start*1000);
-   filters.push("["+i+":a]aresample=48000,adelay="+delay+":all=1,volume="+gain+"dB["+label+"]");
+   const label="s"+i,delay=Math.round(start*1000),trackFilters=["aresample=48000","volume="+gain+"dB"];
+   if(fadeIn>0)trackFilters.push("afade=t=in:st=0:d="+fadeIn);
+   if(fadeOut>0)trackFilters.push("afade=t=out:st="+Number((duration-fadeOut).toFixed(3))+":d="+fadeOut);
+   trackFilters.push("adelay="+delay+":all=1");
+   filters.push("["+i+":a]"+trackFilters.join(",")+"["+label+"]");
    if(track.role==="dialogue")dialogue.push("["+label+"]");
    else if(track.role==="sfx")effects.push("["+label+"]");
    else beds.push("["+label+"]");
@@ -78,6 +85,6 @@ export async function mixSoundscapeTracks({tracks,outputDir=tmpdir(),ffmpegBin=p
   args.push("-filter_complex",filters.concat(parts).join(";"),"-map","[out]","-codec:a","libmp3lame","-q:a","2",output);
   await run(ffmpegBin,args,240000);
   const bytes=await readFile(output);if(!bytes.length)throw new Error("FFmpeg produced an empty soundscape mix.");
-  return {bytes,mimeType:"audio/mpeg",provider:"ffmpeg-soundscape-mix",trackCount:tracks.length,ducking:ducking&&beds.length>0};
+  return {bytes,mimeType:"audio/mpeg",provider:"ffmpeg-soundscape-mix",trackCount:tracks.length,ducking:ducking&&beds.length>0,fadeTrackCount:tracks.filter(track=>(track.fadeInSeconds??0)>0||(track.fadeOutSeconds??0)>0).length};
  }finally{await rm(dir,{recursive:true,force:true});}
 }
