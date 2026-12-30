@@ -115,7 +115,7 @@ def configure_world_and_render():
         hdri_path = os.environ.get("BLENDER_HDRI_PATH")
     if isinstance(hdri_path, str) and hdri_path:
         resolved_hdri_path = os.path.realpath(hdri_path)
-        if is_allowed_asset_path(resolved_hdri_path) and os.path.isfile(resolved_hdri_path):
+        if is_allowed_asset_path(resolved_hdri_path, max_bytes=128 * 1024 * 1024):
             try:
                 # Keep the HDRI's scene-linear color interpretation separate from
                 # Non-Color texture-map datablocks, even if paths are reused.
@@ -225,7 +225,7 @@ def material(name, color, roughness=0.72, metallic=0.0, texture_scale=32.0, bump
         if not isinstance(texture_path, str) or not texture_path.strip():
             return None
         resolved_path = os.path.realpath(texture_path)
-        if not is_allowed_asset_path(resolved_path) or not os.path.isfile(resolved_path):
+        if not is_allowed_asset_path(resolved_path):
             print("Blender material warning: " + label + " map is outside BLENDER_ASSET_ROOTS or does not exist; using procedural fallback: " + resolved_path, file=sys.stderr)
             return None
         try:
@@ -279,11 +279,18 @@ def material(name, color, roughness=0.72, metallic=0.0, texture_scale=32.0, bump
         links.new(ao_mix.outputs["Color"], bsdf.inputs["Base Color"])
     return mat
 
-def is_allowed_asset_path(candidate_path):
-    """Allow Blender image assets only from explicitly mounted asset roots."""
+def is_allowed_asset_path(candidate_path, max_bytes=64 * 1024 * 1024):
+    """Allow bounded Blender image assets only from explicitly mounted roots."""
     if not isinstance(candidate_path, str) or not candidate_path.strip():
         return False
     resolved = os.path.realpath(candidate_path)
+    if os.path.splitext(resolved)[1].lower() not in {".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".exr", ".hdr", ".bmp"}:
+        return False
+    try:
+        if not os.path.isfile(resolved) or os.path.getsize(resolved) <= 0 or os.path.getsize(resolved) > max_bytes:
+            return False
+    except OSError:
+        return False
     configured_roots = os.environ.get("BLENDER_ASSET_ROOTS", "/data")
     roots = [os.path.realpath(item.strip()) for item in configured_roots.split(os.pathsep) if item.strip()]
     for root_path in roots:
