@@ -713,9 +713,11 @@ for frame in range(0, frames):
     camera.data.keyframe_insert(data_path="ortho_scale", frame=frame)
     # Expression micro-motion: subtle blink pulses and mouth movement.
     blink = blink_envelope(frame, fps)
+    # Expression-specific eyelid tension adds a second facial channel beyond brows and mouth.
+    eye_tension = {"happy": 0.91, "sad": 0.88, "surprised": 1.12, "angry": 0.76, "thinking": 0.86, "neutral": 1.0}.get(frame_expression, 1.0)
     for obj in eye_parts:
         base_eye_height = 0.18 if obj.name.startswith("Eye white") else 0.095
-        obj.scale.z = base_eye_height * blink
+        obj.scale.z = base_eye_height * blink * eye_tension
         obj.keyframe_insert(data_path="scale", frame=frame)
     # Small deterministic gaze shifts add life without noisy, frame-random motion.
     speaking_cast_member = next((
@@ -992,8 +994,9 @@ if cast:
                     current_ankle = actor_ankles[label].rotation_euler.x
                     key(actor_ankles[label], frame, rotation=[current_ankle * (1.0 - ik_weight) - (ik_hip + ik_knee * 0.45) * ik_weight, 0, 0])
             blink_actor = blink_envelope(frame, fps, offset=(actor_index + 1) * max(2, fps // 3))
+            actor_eye_tension = {"happy": 0.91, "sad": 0.88, "surprised": 1.12, "angry": 0.76, "thinking": 0.86, "neutral": 1.0}.get(actor_frame_expression, 1.0)
             for eye in actor_eyes:
-                eye.scale.z = (0.18 if eye.name.startswith("Eye white") else 0.095) * blink_actor
+                eye.scale.z = (0.18 if eye.name.startswith("Eye white") else 0.095) * blink_actor * actor_eye_tension
                 eye.keyframe_insert(data_path="scale", frame=frame)
             actor_x = float(actor_cfg.get("positionX", 0))
             gaze_target = actor_cfg.get("gazeTarget", "camera")
