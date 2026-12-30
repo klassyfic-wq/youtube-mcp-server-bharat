@@ -331,6 +331,14 @@ function renderSceneEditor(scenePlan,editable=false){
   const soundscape=document.createElement('div');soundscape.style.cssText='margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:10px';
   const soundTitle=document.createElement('strong');soundTitle.textContent='Soundscape · music / ambience / SFX';soundscape.append(soundTitle);
   const soundHint=document.createElement('p');soundHint.className='hint';soundHint.textContent='Upload your licensed WAV or MP3 tracks. Dialogue is kept, music is ducked under speech, and the final mix is rendered locally.';soundscape.append(soundHint);
+  const duckingControls={};
+  const duckingPanel=document.createElement('details');duckingPanel.style.cssText='margin:8px 0;padding:8px;border:1px solid var(--line);border-radius:8px';
+  const duckingSummary=document.createElement('summary');duckingSummary.textContent='Advanced dialogue ducking';duckingPanel.append(duckingSummary);
+  for(const [key,label,min,max,step,value] of [['ratio','Compression ratio',1,20,0.5,8],['attackMs','Attack (ms)',1,1000,1,18],['releaseMs','Release (ms)',20,3000,10,420],['thresholdDb','Threshold (dB)',-60,-6,1,-29]]){
+   const row=document.createElement('label');row.style.cssText='display:block;margin:8px 0;font-size:12px;color:#e8ebf1';row.append(document.createTextNode(label));
+   const input=document.createElement('input');input.type='number';input.min=String(min);input.max=String(max);input.step=String(step);input.value=String(value);input.style.cssText='display:block;width:100%;margin-top:4px';row.append(input);duckingPanel.append(row);duckingControls[key]=input;
+  }
+  soundscape.append(duckingPanel);
   const soundInputs={};
   for(const role of ['music','ambience','sfx']){
    const wrap=document.createElement('label');wrap.style.cssText='display:block;margin:9px 0;color:#e8ebf1;font-size:12px;font-weight:650';wrap.append(document.createTextNode(role[0].toUpperCase()+role.slice(1)+' track'));
@@ -360,7 +368,9 @@ function renderSceneEditor(scenePlan,editable=false){
     }
     if(!tracks.length)throw new Error('Choose at least one music, ambience or SFX file.');
     mixButton.disabled=true;jobStatus.textContent='Mixing dialogue, music, ambience and SFX locally…';
-    await callStudioTool('mix_video_scene_soundscape',{jobId:activeJobId,sceneNumber:scene.sceneNumber,tracks,ducking:true});
+    const duckingSettings=Object.fromEntries(Object.entries(duckingControls).map(([key,input])=>[key,Number(input.value)]));
+    if(Object.values(duckingControls).some(input=>!Number.isFinite(Number(input.value))||Number(input.value)<Number(input.min)||Number(input.value)>Number(input.max)))throw new Error('Dialogue ducking controls are outside supported bounds.');
+    await callStudioTool('mix_video_scene_soundscape',{jobId:activeJobId,sceneNumber:scene.sceneNumber,tracks,ducking:true,duckingSettings});
     await callStudioTool('revise_video_scene',{jobId:activeJobId,sceneNumber:scene.sceneNumber,patch:{}});
     jobStatus.textContent='Scene '+scene.sceneNumber+' soundscape mixed and private render revision queued. Refresh render status when ready.';
    }catch(error){jobStatus.textContent=error instanceof Error?error.message:'Could not mix this scene soundscape.';}
