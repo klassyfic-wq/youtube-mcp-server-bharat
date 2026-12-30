@@ -138,8 +138,11 @@ def configure_world_and_render():
                 # Keep the HDRI's scene-linear color interpretation separate from
                 # Non-Color texture-map datablocks, even if paths are reused.
                 environment_image = bpy.data.images.load(resolved_hdri_path, check_existing=False)
-                if environment_image.size[0] < 16 or environment_image.size[1] < 8:
+                hdri_width, hdri_height = (int(environment_image.size[0]), int(environment_image.size[1]))
+                if hdri_width < 16 or hdri_height < 8:
                     raise ValueError("HDRI image dimensions are too small for environment lighting")
+                if hdri_width > 32768 or hdri_height > 16384 or hdri_width * hdri_height > 134217728:
+                    raise ValueError("HDRI decoded dimensions exceed the 32K / 128-megapixel safety limit")
                 environment = world_nodes.new("ShaderNodeTexEnvironment")
                 environment.image = environment_image
                 texture_coordinates = world_nodes.new("ShaderNodeTexCoord")
@@ -248,6 +251,11 @@ def material(name, color, roughness=0.72, metallic=0.0, texture_scale=32.0, bump
             return None
         try:
             image = bpy.data.images.load(resolved_path, check_existing=True)
+            width, height = (int(image.size[0]), int(image.size[1]))
+            # Bound decoded dimensions as well as compressed file size: a tiny
+            # highly-compressed image can otherwise expand into a huge allocation.
+            if width < 1 or height < 1 or width > 16384 or height > 16384 or width * height > 67108864:
+                raise ValueError("decoded texture dimensions exceed the 16K / 64-megapixel safety limit")
             image.colorspace_settings.name = "Non-Color"
             return image
         except (RuntimeError, OSError, ValueError) as error:
