@@ -104,6 +104,14 @@ test("Blender camera paths validate bounded smooth waypoint choreography", () =>
   const value = validateBlenderScene({ ...base, cameraPathCues }, { durationSeconds: 3 });
   assert.equal(value.cameraPathCues[0].waypoints.length, 3);
   assert.equal(value.cameraPathCues[0].waypoints[1].zoom, 1.2);
+  const extendedPaths = Array.from({ length: 9 }, (_, index) => ({
+    startSeconds: index * 0.3, endSeconds: index * 0.3 + 0.2,
+    waypoints: [
+      { x: 1, y: -5, z: 2, targetX: 0, targetY: 0, targetZ: 0 },
+      { x: 2, y: -5, z: 2, targetX: 0, targetY: 0, targetZ: 0 }
+    ]
+  }));
+  assert.equal(validateBlenderScene({ ...base, cameraPathCues: extendedPaths }, { durationSeconds: 3 }).cameraPathCues.length, 9);
   assert.throws(() => validateBlenderScene({ ...base, cameraPathCues: [{ startSeconds: 0, endSeconds: 1, waypoints: [{ x: 0, y: 0, z: 1, targetX: 0, targetY: 0, targetZ: 0 }] }] }, { durationSeconds: 3 }), /camera path cue/);
   assert.throws(() => validateBlenderScene({ ...base, cameraPathCues: [{ startSeconds: 0, endSeconds: 1, waypoints: [{ x: 30, y: 0, z: 1, targetX: 0, targetY: 0, targetZ: 0 }, { x: 0, y: 0, z: 1, targetX: 0, targetY: 0, targetZ: 0 }] }] }, { durationSeconds: 3 }), /waypoint/);
   assert.throws(() => validateBlenderScene({ ...base, cameraPathCues: [
