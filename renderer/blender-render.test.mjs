@@ -188,6 +188,8 @@ test("Blender cast gait counter-rotates ankles for steadier foot contact", async
 
 test("Blender fingers have independently animated proximal and distal joints", async () => {
   const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  assert.match(source, /finger_spread = \(finger_index - 1\.5\) \* 0\.045 \* sign/);
+  assert.match(source, /thumb_opposition = math\.radians\(sign \* \(18 \+ 9 \* min\(1\.0, thumb_curl\)\)\)/);
   assert.match(source, /Finger distal pivot /);
   assert.match(source, /"fingerTips": finger_tips/);
   assert.match(source, /distal_pivot = arm\["fingerTips"\]\[finger_index\]/);
