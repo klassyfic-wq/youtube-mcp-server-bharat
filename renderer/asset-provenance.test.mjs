@@ -57,3 +57,10 @@ test("asset provenance rejects a license URL that conflicts with its declared SP
  const record={...valid,license:"CC-BY-4.0",licenseUrl:"https://creativecommons.org/licenses/by-sa/4.0/"};
  assert.throws(()=>normalizeAssetProvenance([record]),/does not match the declared CC-BY-4.0/);
 });
+
+test("canonical Creative Commons license URLs accept optional trailing slash only", () => {
+ const withoutSlash={...valid,licenseUrl:"https://creativecommons.org/licenses/by/4.0"};
+ assert.equal(normalizeAssetProvenance([withoutSlash])[0].license,"CC-BY-4.0");
+ const wrongPath={...valid,licenseUrl:"https://creativecommons.org/licenses/by/4.0/extra/"};
+ assert.throws(()=>normalizeAssetProvenance([wrongPath]),/does not match the declared CC-BY-4.0/);
+});
