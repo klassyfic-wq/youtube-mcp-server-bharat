@@ -306,7 +306,7 @@ function renderSceneEditor(scenePlan,editable=false){
   addRenderFxNumber('materialScale','Procedural material texture scale',0.25,3,0.05,priorRenderFx.materialDetail?.scale??1);
   addRenderFxNumber('normalStrength','Procedural normal intensity',0,2,0.05,priorRenderFx.materialDetail?.normalStrength??1);
   addRenderFxNumber('roughnessVariation','Roughness texture variation',0,0.5,0.01,priorRenderFx.materialDetail?.roughnessVariation??0.18);
-  const addRenderFxPath=(key,label,value)=>{const input=document.createElement('input');input.type='text';input.maxLength=1024;input.placeholder='/mounted/assets/texture.png';input.value=typeof value==='string'?value:'';field(label,input);renderFxPanel.append(input.parentElement);renderFxFields[key]=input;};
+  const addRenderFxPath=(key,label,value)=>{const input=document.createElement('input');input.type='text';input.maxLength=1024;input.placeholder='/data/assets/texture.png';input.value=typeof value==='string'?value:'';field(label,input);renderFxPanel.append(input.parentElement);renderFxFields[key]=input;};
   addRenderFxPath('normalMapPath','Tangent-space normal map path',priorRenderFx.materialDetail?.normalMapPath);
   addRenderFxNumber('normalMapStrength','Normal map strength',0,2,0.05,priorRenderFx.materialDetail?.normalMapStrength??1);
   addRenderFxPath('roughnessMapPath','Bitmap roughness map path',priorRenderFx.materialDetail?.roughnessMapPath);
