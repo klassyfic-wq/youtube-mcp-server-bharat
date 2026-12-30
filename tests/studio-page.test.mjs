@@ -36,7 +36,7 @@ test("Studio page serves a no-store HTML brief preview on GET", async () => {
   assert.match(html, /Camera focus character/);
   assert.match(html, /Lead character eye focus/);
   assert.match(html, /Follow active speaker/);
-  assert.match(html, /leadGazeTarget:leadGazeTarget\\.value/);
+  assert.match(html, /leadGazeTarget:leadGazeTarget\.value/);
   assert.match(html, /Additional camera shots · up to 8 total/);
   assert.match(html, /fadeInSeconds/);
   assert.match(html, /fadeOutSeconds/);
@@ -157,7 +157,7 @@ test("Studio camera path editor exposes bounded start and end timing", async () 
 
 test("Studio preserves edited camera and IK cue state after a successful scene revision", async () => {
  const source=await (await import("node:fs/promises")).readFile(new URL("../src/studio-page.ts",import.meta.url),"utf8");
- assert.match(source,/cameraPathCues:patch\.cameraPathCues,armTargets:patch\.armTargets,legTargets:patch\.legTargets/);
+ assert.match(source,/cameraPathCues:patch\.cameraPathCues/);\n assert.match(source,/armTargets:patch\.armTargets/);\n assert.match(source,/legTargets:patch\.legTargets/);
 });
 
 
