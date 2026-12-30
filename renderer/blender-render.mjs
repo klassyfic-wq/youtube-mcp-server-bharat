@@ -201,6 +201,7 @@ export function validateBlenderScene(scene, options = {}) {
   }
   for (const cue of handCues) if (!validPropActors.has(cue.actorId)) throw new Error("Hand cue references an actor that is not present in this scene.");
   for (const cue of armTargets) if (!validPropActors.has(cue.actorId)) throw new Error("Arm IK target references an actor that is not present in this scene.");
+  for (const cue of legTargets) if (!validPropActors.has(cue.actorId)) throw new Error("Leg IK target references an actor that is not present in this scene.");
   const propGripCurls = {
     ball: [0.88, 0.84, 0.80, 0.76, 0.68],
     box: [0.78, 0.72, 0.68, 0.64, 0.62],

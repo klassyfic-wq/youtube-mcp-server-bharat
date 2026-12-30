@@ -931,3 +931,8 @@ test("Blender scene validation bounds arm and leg IK cue collections", () => {
   assert.throws(() => validateBlenderScene({ ...base, armTargets: Array(65).fill(validArm) }, { durationSeconds: 3 }), /arm IK targets must be an array of at most 64/);
   assert.throws(() => validateBlenderScene({ ...base, legTargets: Array(65).fill(validLeg) }, { durationSeconds: 3 }), /leg IK targets must be an array of at most 64/);
 });
+
+test("Blender leg IK targets must reference an actor in the scene", () => {
+  const target = { actorId: "missing-actor", leg: "left", startSeconds: 0, endSeconds: 1, targetY: 0, targetZ: 0.5 };
+  assert.throws(() => validateBlenderScene({ ...base, legTargets: [target] }, { durationSeconds: 3 }), /Leg IK target references an actor/);
+});
