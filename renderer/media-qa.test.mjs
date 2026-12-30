@@ -211,3 +211,24 @@ test("media QA leaves per-window quiet budget optional for intentional pauses", 
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("media QA reports EBU R128 integrated loudness, loudness range and true peak diagnostics", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "klassyfic-media-qa-loudness-"));
+  try {
+    const commands = await createQaCommands(directory, "-24.0", "-1.0");
+    const original = await readFile(commands.ffmpeg, "utf8");
+    await writeFile(commands.ffmpeg, original + '\\necho "I: -18.5 LUFS" >&2\\necho "LRA: 6.2 LU" >&2\\necho "Peak: -1.3 dBFS" >&2\\n');
+    const result = await inspectMediaFile({
+      file: path.join(directory, "loudness.mp4"),
+      ffprobeBin: commands.ffprobe,
+      ffmpegBin: commands.ffmpeg
+    });
+    assert.deepEqual(result.diagnostics.loudnessStats, {
+      integratedLufs: -18.5,
+      loudnessRangeLu: 6.2,
+      truePeakDbfs: -1.3
+    });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
