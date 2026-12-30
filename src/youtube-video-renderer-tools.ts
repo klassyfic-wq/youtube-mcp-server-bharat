@@ -392,7 +392,7 @@ export function registerVideoRendererTools(server:McpServer,authProps:Props|unde
     description:"Mix an existing private scene dialogue track with user-supplied licensed music, ambience and SFX using the local FFmpeg soundscape mixer. Dialogue ducking is supported. No paid media provider is used.",
     inputSchema:{
       jobId:z.string().uuid(),sceneNumber:z.number().int().positive(),
-      tracks:z.array(z.object({role:z.enum(["music","ambience","sfx"]),audioBase64:z.string().min(4).max(11200000),mimeType:z.enum(["audio/wav","audio/mpeg"]),startSeconds:z.number().min(0).max(3600).default(0),gainDb:z.number().min(-36).max(12).default(0)})).max(11).default([]),
+      tracks:z.array(z.object({role:z.enum(["music","ambience","sfx"]),audioBase64:z.string().min(4).max(11200000),mimeType:z.enum(["audio/wav","audio/mpeg"]),startSeconds:z.number().min(0).max(3600).default(0),gainDb:z.number().min(-36).max(12).default(0),fadeInSeconds:z.number().min(0).max(30).optional(),fadeOutSeconds:z.number().min(0).max(30).optional(),durationSeconds:z.number().min(0.1).max(3600).optional().describe("Required when fadeOutSeconds is set.")})).max(11).default([]),
       ducking:z.boolean().default(true)
     },
   },async({jobId,sceneNumber,tracks,ducking})=>{
