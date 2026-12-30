@@ -757,3 +757,12 @@ test("HDRI image datablocks keep scene-linear color separate from Non-Color maps
   assert.match(source, /environment_image = bpy\.data\.images\.load\(resolved_hdri_path, check_existing=False\)/);
   assert.match(source, /image\.colorspace_settings\.name = "Non-Color"/);
 });
+
+test("Blender adapter forwards every Studio render FX group into scene configuration", async () => {
+  const source = await readFile(new URL("./blender-render.mjs", import.meta.url), "utf8");
+  for (const field of ["useHdri:", "hdriStrength:", "hdriRotation:", "softShadowScale:", "materialDetail:", "renderQuality:", "ambientOcclusion:", "particles:", "volumetricAnisotropy:", "volumetricEmission:", "colorGrade:"]) {
+    assert.ok(source.includes(field), "missing Blender renderFx forwarding field " + field);
+  }
+  assert.match(source, /normalMapPath: localPath\(detail\.normalMapPath\)/);
+  assert.match(source, /roughnessMapPath: localPath\(detail\.roughnessMapPath\)/);
+});
