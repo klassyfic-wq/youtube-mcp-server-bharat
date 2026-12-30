@@ -154,6 +154,27 @@ EXPRESSION_BROW_ANGLES = {
     "angry": (-5, 4), "surprised": (-3, 0), "thinking": (2, -4)
 }
 
+def solve_two_bone_arm(side, target_x, target_z, shoulder_width=1.0, arm_length=1.0):
+    """Return local shoulder/elbow Y rotations for a planar two-bone reach."""
+    shoulder_x = side * 0.60 * shoulder_width
+    shoulder_z = 2.62
+    elbow_x = side * 0.98 * arm_length
+    elbow_z = 2.05
+    wrist_x = side * 1.05 * arm_length
+    wrist_z = 1.55
+    upper_length = max(0.05, math.hypot(elbow_x - shoulder_x, elbow_z - shoulder_z))
+    lower_length = max(0.05, math.hypot(wrist_x - elbow_x, wrist_z - elbow_z))
+    dx, dz = target_x - shoulder_x, target_z - shoulder_z
+    distance = math.hypot(dx, dz)
+    distance = max(abs(upper_length - lower_length) + 0.001,
+                   min(upper_length + lower_length - 0.001, distance))
+    target_angle = math.atan2(dx, -dz)
+    rest_angle = math.atan2(elbow_x - shoulder_x, shoulder_z - elbow_z)
+    cosine = max(-1.0, min(1.0, (upper_length**2 + lower_length**2 - distance**2) /
+                           (2.0 * upper_length * lower_length)))
+    bend = math.pi - math.acos(cosine)
+    return target_angle - rest_angle, (bend if side > 0 else -bend)
+
 def hand_cue_weight(cue, time_seconds):
     blend = float(cue.get("blendSeconds", 0.18))
     if blend <= 0:
@@ -516,6 +537,12 @@ for frame in range(0, frames):
         upper_rot = [value * blend_weight for value in upper_rot]
         elbow_rot = [value * blend_weight for value in elbow_rot]
         wrist_rot = [value * blend_weight for value in wrist_rot]
+        arm_target = next((cue for cue in cfg.get("armTargets", []) if cue["actorId"] == "lead" and cue["hand"] == ("left" if label == "L" else "right") and cue["startSeconds"] <= t < cue["endSeconds"]), None)
+        if arm_target:
+            ik_shoulder, ik_elbow = solve_two_bone_arm(sign, arm_target["targetX"], arm_target["targetZ"], shoulder_width, arm_length)
+            ik_weight = hand_cue_weight(arm_target, t)
+            upper_rot[1] = upper_rot[1] * (1.0 - ik_weight) + ik_shoulder * ik_weight
+            elbow_rot[1] = elbow_rot[1] * (1.0 - ik_weight) + ik_elbow * ik_weight
         key(arm["shoulder"], frame, rotation=upper_rot)
         key(arm["elbow"], frame, rotation=elbow_rot)
         key(arm["wrist"], frame, rotation=wrist_rot)
@@ -825,6 +852,12 @@ if cast:
                 arm_rotation = [value * actor_blend for value in arm_rotation]
                 elbow_rotation = [value * actor_blend for value in elbow_rotation]
                 wrist_rotation = [value * actor_blend for value in wrist_rotation]
+                arm_target = next((item for item in cfg.get("armTargets", []) if item["actorId"] == actor_cfg["id"] and item["hand"] == ("left" if label == "L" else "right") and item["startSeconds"] <= time_seconds < item["endSeconds"]), None)
+                if arm_target:
+                    ik_shoulder, ik_elbow = solve_two_bone_arm(sign, arm_target["targetX"], arm_target["targetZ"])
+                    ik_weight = hand_cue_weight(arm_target, time_seconds)
+                    arm_rotation[1] = arm_rotation[1] * (1.0 - ik_weight) + ik_shoulder * ik_weight
+                    elbow_rotation[1] = elbow_rotation[1] * (1.0 - ik_weight) + ik_elbow * ik_weight
                 key(actor_shoulders[label], frame, rotation=arm_rotation)
                 key(actor_elbows[label], frame, rotation=elbow_rotation)
                 key(actor_wrists[label], frame, rotation=wrist_rotation)
