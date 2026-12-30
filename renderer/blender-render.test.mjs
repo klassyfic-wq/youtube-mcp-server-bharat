@@ -266,6 +266,9 @@ test("Blender prop interactions require a valid actor reference and accept timed
   assert.deepEqual(offsetScene.propInteractions[0].gripRotation, [0.2, 0, 1.1]);
   assert.equal(value.handCues.length, 3);
   assert.deepEqual(value.handCues.map(cue => cue.pose), ["grip", "grip", "open"]);
+  assert.deepEqual(value.handCues[0].fingerCurls, [0.88, 0.84, 0.80, 0.76, 0.68]);
+  assert.deepEqual(value.handCues[1].fingerCurls, [0.88, 0.84, 0.80, 0.76, 0.68]);
+  assert.equal(value.handCues[2].fingerCurls, undefined);
   assert.throws(() => validateBlenderScene({
     ...base,
     propInteractions: [{ actorId: "missing", propId: "ball", propType: "ball", state: "grip", startSeconds: 0, endSeconds: 1 }]
