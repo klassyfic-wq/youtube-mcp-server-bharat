@@ -258,3 +258,6 @@ Reusable rig proportions now separate shoulder width from hip width. Cast hip pi
 
 
 Prop-to-prop overlap relaxation runs up to eight deterministic Gauss-Seidel passes per frame and exits early when a pass makes no corrections. Held props remain fixed while unheld props are moved away from overlaps; this is a bounded overlap-relaxation approximation, not a general rigid-body solver.
+
+
+Released Blender props now apply configured ground friction to both horizontal velocity axes during bounce and settling, while angular damping remains separately tuned. This prevents sideways depth-axis drift from surviving contact with the ground; the interaction remains a bounded deterministic approximation rather than a full rigid-body solver.
