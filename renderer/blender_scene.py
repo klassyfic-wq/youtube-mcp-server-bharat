@@ -6,6 +6,9 @@ import random
 import sys
 from mathutils import Vector, Matrix, Euler, Quaternion
 
+if bpy.app.version < (3, 0, 0):
+    raise RuntimeError("Blender 3.0 or newer is required for the cinematic AgX renderer.")
+
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 if len(args) != 1:
     raise RuntimeError("Expected one scene config path")
