@@ -512,11 +512,14 @@ test("soundscape mixer stores a dialogue-backed private mix and disables duplica
   try{
     const result=parse(await server.handlers.get("mix_video_scene_soundscape")({
       jobId,sceneNumber:1,ducking:true,
-      tracks:[{role:"music",audioBase64:"SUQz",mimeType:"audio/mpeg",startSeconds:0,gainDb:-14}]
+      tracks:[{role:"music",audioBase64:"SUQz",mimeType:"audio/mpeg",startSeconds:0,gainDb:-14,fadeInSeconds:1.2,fadeOutSeconds:1.5,durationSeconds:8}]
     }));
     assert.equal(result.status,"saved");
     assert.equal(sent.soundscapeTracks[0].role,"dialogue");
     assert.equal(sent.soundscapeTracks[1].role,"music");
+    assert.equal(sent.soundscapeTracks[1].fadeInSeconds,1.2);
+    assert.equal(sent.soundscapeTracks[1].fadeOutSeconds,1.5);
+    assert.equal(sent.soundscapeTracks[1].durationSeconds,8);
     assert.equal(sent.ducking,true);
     assert.equal(kv.values.get(`youtube:video-soundscape-source:${userId}:${jobId}:1`),"audio");
     const saved=JSON.parse(kv.values.get(manifestKeyValue));
