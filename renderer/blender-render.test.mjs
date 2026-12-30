@@ -479,3 +479,13 @@ test("Blender cast validation rejects overlapping action, expression and viseme 
     ] }]
   }, { durationSeconds: 3 }), /mouth cues must not overlap/);
 });
+
+
+test("camera path sampler preserves continuous Catmull-Rom waypoint velocity", async () => {
+  const source = await readFile(new URL("./blender_scene.py", import.meta.url), "utf8");
+  const sampler = source.slice(source.indexOf("def camera_path_sample"), source.indexOf("# Animate character root"));
+  assert.match(sampler, /Catmull-Rom continuity/);
+  assert.match(sampler, /local = scaled - index/);
+  assert.doesNotMatch(sampler, /local = local \* local \* \(3\.0 - 2\.0 \* local\)/);
+  assert.match(sampler, /2\.0\*a - 5\.0\*b \+ 4\.0\*c - d/);
+});
