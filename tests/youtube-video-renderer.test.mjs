@@ -558,3 +558,10 @@ test("render schema and Blender validator accept up to twelve camera path cues",
   assert.ok(schema.includes("})).max(12).optional(),\n  armTargets"));
   assert.ok(renderer.includes("cameraPathCues.length > 12"));
 });
+
+
+test("renderer validates bounded leg IK targets and forwards them to Blender", async () => {
+ const source=await (await import("node:fs/promises")).readFile(new URL("../renderer/blender-render.mjs",import.meta.url),"utf8");
+ assert.match(source,/Blender leg IK target is invalid/);
+ assert.match(source,/legTargets, handCues/);
+});
